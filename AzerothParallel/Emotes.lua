@@ -109,7 +109,8 @@ local EMOTES = {
         name = "打招呼",
         desc = "向周围的人打个招呼。",
         emote = "HELLO",
-        icon = GetPlayerRaceIcon()
+        -- 用内置气球图标代替种族图标，避免部分客户端显示成问号
+        icon = "Interface\\Icons\\INV_Misc_Balloon_01"
     },
     {
         name = "再见",
@@ -353,6 +354,35 @@ local function FriendlyTargetUnit()
     return nil
 end
 
+-- 客户端对单条聊天有字节上限（约 255 字节），自定义说话/表情写太长会报
+-- 「Chat message limits exceeded」。这里按 UTF-8 字符边界安全截断再发。
+local function Utf8Truncate(text, maxBytes)
+    if type(text) ~= "string" then return "" end
+    local i, bytes, total = 1, 0, #text
+    while i <= total do
+        local b = text:byte(i)
+        local charLen = 1
+        if b >= 0xF0 then charLen = 4
+        elseif b >= 0xE0 then charLen = 3
+        elseif b >= 0xC0 then charLen = 2 end
+        if bytes + charLen > maxBytes then
+            return text:sub(1, i - 1)
+        end
+        bytes = bytes + charLen
+        i = i + charLen
+    end
+    return text
+end
+
+local function SafeSendChat(text, chatType)
+    local msg = Utf8Truncate(text, 200)
+    local ok = pcall(SendChatMessage, msg, chatType)
+    if not ok then
+        -- 某些客户端限制更严，再缩到 120 字节重试一次
+        pcall(SendChatMessage, Utf8Truncate(text, 120), chatType)
+    end
+end
+
 -- 自定义按钮的内容如果以 / 开头，就当作表情执行。
 -- 例：/moon -> DoEmote("MOON")；/dance -> DoEmote("DANCE")。
 -- 注意：不能用 RunMacroText，它在 WoW 里是受保护函数，插件调用必定失败。
@@ -384,10 +414,10 @@ local function Perform(entry)
             RunSlashText(entry.text)
         elseif entry.customIsEmote then
             -- 自定义表情槽：等同于 /e 文本
-            SendChatMessage(entry.text, "EMOTE")
+            SafeSendChat(entry.text, "EMOTE")
         else
             -- 自定义说话槽：在说话频道带 RP 前缀
-            SendChatMessage(RP_PREFIX .. entry.text, "SAY")
+            SafeSendChat(RP_PREFIX .. entry.text, "SAY")
         end
     elseif entry.lines and #entry.lines > 0 then
         -- 兜底：随机挑一句，并且不和上一句重复（「要说的话」实际走的是选择列表）
@@ -398,7 +428,7 @@ local function Perform(entry)
         local channel = entry.channel or "SAY"
         local text = entry.lines[i]
         if channel == "SAY" then text = RP_PREFIX .. text end
-        SendChatMessage(text, channel)
+        SafeSendChat(text, channel)
     end
 end
 
@@ -1781,7 +1811,7 @@ function UI.PickItem(item)
         pcall(DoEmote, item.token, FriendlyTargetUnit())
         RecordEmote(item.token)
     else
-        SendChatMessage(RP_PREFIX .. item.text, "SAY")
+        SafeSendChat(RP_PREFIX .. item.text, "SAY")
     end
     picker:Hide()
 end
