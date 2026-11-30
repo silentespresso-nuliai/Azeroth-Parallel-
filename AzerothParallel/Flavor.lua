@@ -65,6 +65,17 @@ local function IsCrossFaction(f)
     return false
 end
 
+-- 命运系统 5 级选完流派后，异类判定以 AP_DB.fate.alienFaction 为准；
+-- 老存档没有命运记录时，退回原来的跨阵营判断。
+local function IsAlienFaction(f)
+    if not f then return false end
+    local fate = AP_DB.fate
+    if fate and fate.factionChosen then
+        return fate.alienFaction == f.id
+    end
+    return IsCrossFaction(f)
+end
+
 local function FindFaction(classData, factionID)
     if not classData or not classData.factions then return nil end
     for _, f in ipairs(classData.factions) do
@@ -143,8 +154,13 @@ function FlavorManager.ConvertFaction(newFactionID)
     local newData = FindFaction(FlavorData[AP_DB.flavor.currentClass], newFactionID)
     if not newData then return end
 
+    local oldFactionID = AP_DB.flavor.currentFaction
     AP_DB.flavor.currentFaction = newFactionID
     AP_DB.flavor.rep[newFactionID] = 0
+    -- 通知命运系统：记录转投、5 级改成新流派、5 级之后的抉择全部返还
+    if AP_Fate and AP_Fate.HandleFactionConvert then
+        AP_Fate.HandleFactionConvert(newFactionID, oldFactionID)
+    end
     DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 你已正式转投 " .. newData.name .. "，声望已清零。")
     UIErrorsFrame:AddMessage("你已转投 " .. newData.name, 1, 0.82, 0, 1)
     FlavorManager.AddHistory("转投了 " .. newData.name)
@@ -155,9 +171,9 @@ function FlavorManager.AddReputation(amount)
     local selectedData = FlavorManager.GetCurrentFactionData()
     if not selectedData then return end
 
-    -- 异类惩罚：跨阵营流派的声望成长减半（只作用于正向收益）
+    -- 异类惩罚：异类流派的声望成长减半（只作用于正向收益）
     local gain = amount
-    if amount > 0 and IsCrossFaction(selectedData) then
+    if amount > 0 and IsAlienFaction(selectedData) then
         gain = math.max(1, math.floor(amount * 0.5))
     end
 
@@ -186,7 +202,7 @@ AP_FlavorManager = FlavorManager
 
 -- 转化流派前弹出确认框（声望清零不可逆）
 StaticPopupDialogs["AP_FLAVOR_CONVERT_CONFIRM"] = {
-    text = "确定要转投 |cffffd700%s|r 吗？\n\n你在当前流派的声望将会清零。",
+    text = "确定要转投 |cffffd700%s|r 吗？\n\n你在当前流派的声望将会清零。\n第五年之后的命运抉择会全部返还，需要重新选择；灵魂武器会保留。",
     button1 = ACCEPT,
     button2 = CANCEL,
     OnAccept = function(self, data)
@@ -200,7 +216,7 @@ StaticPopupDialogs["AP_FLAVOR_CONVERT_CONFIRM"] = {
 
 -- 跨阵营转投：额外弹“异类”确认，之后声望/熟练度成长减半
 StaticPopupDialogs["AP_FLAVOR_HERETIC_CONFIRM"] = {
-    text = "|cffff2020异类！|r\n\n你做出了一个非同常人的选择。\n你在该流派的熟练度以及声望成长将会更加困难，确定吗？\n\n|cff888888（转投后，当前流派声望仍会清零）|r\n\n|cffffd700%s|r",
+    text = "|cffff2020异类！|r\n\n你做出了一个非同常人的选择。\n你在该流派的熟练度以及声望成长将会更加困难，确定吗？\n\n|cff888888（转投后，当前流派声望仍会清零；第五年之后的命运抉择会全部返还，灵魂武器会保留）|r\n\n|cffffd700%s|r",
     button1 = "我确定",
     button2 = CANCEL,
     OnAccept = function(self, data)
@@ -1125,9 +1141,9 @@ profFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
         chance = 0.10
     end
 
-    -- 异类惩罚：跨阵营流派时，熟练度成长概率减半（核心等级由熟练度换算，也会同步变慢）
+    -- 异类惩罚：异类流派时，熟练度成长概率减半（核心等级由熟练度换算，也会同步变慢）
     local factionData = FlavorManager.GetCurrentFactionData()
-    if IsCrossFaction(factionData) then
+    if IsAlienFaction(factionData) then
         chance = chance * 0.5
     end
 

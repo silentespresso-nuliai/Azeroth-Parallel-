@@ -1,12 +1,12 @@
 -- ==========================================
--- Fate.lua: 命运抉择（第四个书签「敬请期待」系列）
+-- Fate.lua: 命运抉择（第四个书签「灵魂武器」系列）
 -- ==========================================
 -- 玩法说明（小白版）：
 --   1. 角色升到指定等级时，屏幕中央会压暗并弹出一张「抉择卡片」；
 --   2. 卡片里的选项全部来自德鲁伊.xlsx，目前只实装 1 级（大战之后第一年）；
 --   3. 1 级抉择按「种族」决定看哪一组：暗夜精灵/牛头人/巨魔/天裔各三选一；
 --   4. 选完之后永久记录，不可以改；弹窗不会写进书页；
---   5. 书页第四个书签（现在叫「敬请期待」）：
+--   5. 书页第四个书签（现在叫「灵魂武器」）：
 --        左页 → 给「灵魂武器」留位置；
 --        右页 → 记录玩家做过的每一次抉择。
 --   6. 以后加 2 级、5 级、8 级……时，只要往 LEVEL_DATA 里补数据即可。
@@ -23,6 +23,7 @@ local function EnsureFateDB()
     AP_DB = AP_DB or {}
     AP_DB.fate = AP_DB.fate or {}
     AP_DB.fate.choices = AP_DB.fate.choices or {}
+    AP_DB.fate.conversions = AP_DB.fate.conversions or {}
 end
 
 -- 第四个书签对应的面板号是 3（视觉顺序里排最后）。
@@ -60,6 +61,43 @@ local FACTION_NAMES = {
     Nightclaw  = "夜爪德鲁伊",
 }
 
+-- 属性名只在“选择之后”的结果里出现，选项卡片上只显示故事标题。
+local ATTRIBUTE_NAMES = {
+    luck    = "幸运",
+    charm   = "魅力",
+    bravery = "勇猛",
+    cunning = "狡诈",
+}
+
+-- 第十年的灵魂武器：按 5 级选定的流派生成名字与描述。
+local WEAPONS = {
+    Cenarius  = { name = "月影之泪", type = "法杖",
+                  desc = "一柄被月光灌注的橡木杖，每一片叶脉都呼吸着翡翠梦境。" },
+    Runetotem = { name = "地母之誓", type = "单手锤",
+                  desc = "图腾棒上的符文流转着先祖的低语，沉重如莫高雷的群山。" },
+    Loa       = { name = "贡克之獠", type = "匕首",
+                  desc = "骨刃上涂抹着永不褪色的巫毒，隐约能听见丛林深处的嘶吼。" },
+    Nightclaw = { name = "无光之喙", type = "匕首",
+                  desc = "夜色凝结的利刃，不带一丝反光，却能割裂最深邃的阴影。" },
+}
+
+-- 武器图标：不再借用技能图标，直接用游戏里的武器图标。
+local WEAPON_ICONS = {
+    Cenarius  = "Interface\\Icons\\INV_Staff_13",
+    Runetotem = "Interface\\Icons\\INV_Hammer_04",
+    Loa       = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+    Nightclaw = "Interface\\Icons\\INV_Weapon_ShortBlade_15",
+}
+
+-- 第十年的故事：这只是一件用着顺手的旧武器，玩家还不知道它以后意味着什么。
+-- 第一年选的过去会接进来，最后收在“就到此为止”。
+local WEAPON_STORIES = {
+    Cenarius  = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧橡木枝。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+    Runetotem = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧图腾棒。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+    Loa       = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧骨刃。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+    Nightclaw = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧匕首。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+}
+
 -- 文本只写当前等级的背景故事，不提前透露后面会得到的武器或解锁内容。
 -- 武器系统以后再做，这里先把文本和选择完整记录下来。
 local LEVEL_DATA = {
@@ -70,7 +108,7 @@ local LEVEL_DATA = {
             Cenarius = {
                 {
                     title = "海加尔哨兵",
-                    icon = "Interface\\Icons\\Spell_Nature_StarFall",
+                    icon = "Interface\\Icons\\INV_Staff_13",
                     text = "你曾是海加尔山防线的一名哨兵，你的家族世代守护着世界之树的根须。",
                 },
                 {
@@ -87,7 +125,7 @@ local LEVEL_DATA = {
             Runetotem = {
                 {
                     title = "莫高雷之子",
-                    icon = "Interface\\Icons\\Spell_Nature_StrengthOfEarthTotem02",
+                    icon = "Interface\\Icons\\INV_Hammer_04",
                     text = "你在莫高雷辽阔的草原上与科多兽一同长大，感知着大地的震颤。",
                 },
                 {
@@ -109,7 +147,7 @@ local LEVEL_DATA = {
                 },
                 {
                     title = "贡克巫医",
-                    icon = "Interface\\Icons\\Ability_Druid_TigersRoar",
+                    icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
                     text = "你曾是被贡克选中的巫医学徒，但在一次献祭中，你看到了野兽的真形。",
                 },
                 {
@@ -121,7 +159,7 @@ local LEVEL_DATA = {
             Nightclaw = {
                 {
                     title = "泽风隐士",
-                    icon = "Interface\\Icons\\Ability_Druid_Rake",
+                    icon = "Interface\\Icons\\INV_Weapon_ShortBlade_15",
                     text = "你是泽风岛上一名被流放的隐士，无法认同族人分裂为两派的现状。",
                 },
                 {
@@ -135,6 +173,158 @@ local LEVEL_DATA = {
                     text = "你是申多雷血脉的看护者，试图唤醒那种几乎断绝的古老本能。",
                 },
             },
+        },
+    },
+
+    -- 第二年：选择第二故乡。四个流派都能选；选本族是“留在故乡”，
+    -- 选其他流派就是第二故乡，5 级再选它不算异类。
+    [2] = {
+        title = "大战之后 · 第二年",
+        prompt = "选择你的第二故乡。",
+        mode = "hometown",
+        factions = {
+            Cenarius = {
+                title = "塞纳里奥",
+                icon = "Interface\\Icons\\INV_Staff_13",
+                textHome = "你生来便流淌着月光，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但机缘巧合下你随着难民来到了这里，玛法里奥的视线恰好落在了你身上。",
+            },
+            Runetotem = {
+                title = "符文图腾",
+                icon = "Interface\\Icons\\INV_Hammer_04",
+                textHome = "你生来便流淌着大地的血液，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但机缘巧合下你随着难民来到了这里，大地母亲的视线恰好落在了你身上。",
+            },
+            Loa = {
+                title = "洛阿德鲁伊",
+                icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+                textHome = "你生来便流淌着神灵的契约，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但机缘巧合下你随着难民来到了这里，洛阿的视线恰好落在了你身上。",
+            },
+            Nightclaw = {
+                title = "夜爪德鲁伊",
+                icon = "Interface\\Icons\\INV_Weapon_ShortBlade_15",
+                textHome = "你生来便流淌着荒野的低语，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但机缘巧合下你随着难民来到了这里，高等精灵长老的视线恰好落在了你身上。",
+            },
+        },
+    },
+
+    -- 第五年：流派开启。选本族默认流派或第二故乡都正常；
+    -- 其他流派会标为异类，成长速度减半。
+    [5] = {
+        title = "大战之后 · 第五年",
+        prompt = "流派在这一年开启。",
+        mode = "faction",
+        factions = {
+            Cenarius = {
+                title = "塞纳里奥",
+                icon = "Interface\\Icons\\INV_Staff_13",
+                text = "你宣誓加入议会，翡翠梦境的微风拂过你的额头。",
+                alienText = "议会长老对你皱眉，你感到异类般的排挤。",
+            },
+            Runetotem = {
+                title = "符文图腾",
+                icon = "Interface\\Icons\\INV_Hammer_04",
+                text = "你通过了图腾试炼，大地母亲认可了你作为子嗣的忠诚。",
+                alienText = "你触碰图腾时，大地传来了微弱的抗拒。",
+            },
+            Loa = {
+                title = "洛阿德鲁伊",
+                icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+                text = "你与洛阿签下真名契约，从此你的獠牙将为其而战。",
+                alienText = "洛阿对你发出了警告的低吼。",
+            },
+            Nightclaw = {
+                title = "夜爪德鲁伊",
+                icon = "Interface\\Icons\\INV_Weapon_ShortBlade_15",
+                text = "你步入影风森林深处，暗影与利爪接纳了你的灵魂。",
+                alienText = "荒野的阴影对你感到陌生。",
+            },
+        },
+    },
+
+    -- 以下等级都是四属性抉择。卡片上只写故事标题，不把属性名暴露给玩家；
+    -- 选完才在聊天框和右页显示“幸运 +5”这类结果。神器属性效果以后再做。
+    [8] = {
+        title = "大战之后 · 第八年",
+        prompt = "巡逻时遭遇一头受伤的古老野兽。",
+        mode = "attribute",
+        options = {
+            { title = "止血草", attribute = "luck", bonus = 5,
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你恰巧在草丛里摸到了一株止血草，顺手救了它。" },
+            { title = "轻声安抚", attribute = "charm", bonus = 5,
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你柔声安抚了它，它温顺地向你低下了头。" },
+            { title = "正面相持", attribute = "bravery", bonus = 5,
+              icon = "Interface\\Icons\\INV_Sword_04",
+              text = "你拔剑与它展开对峙，用纯力量击退了它。" },
+            { title = "可疑血迹", attribute = "cunning", bonus = 5,
+              icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+              text = "你看出这是敌人的陷阱，顺着血迹找到了幕后黑手。" },
+        },
+    },
+    [9] = {
+        title = "大战之后 · 第九年",
+        prompt = "长老派你去取圣物，路遇塌方。",
+        mode = "attribute",
+        options = {
+            { title = "发光宝石", attribute = "luck", bonus = 5,
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你毫发无伤，甚至在碎石中捡到一块发光的宝石。" },
+            { title = "土元素", attribute = "charm", bonus = 5,
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "路过的土元素感受到了你的善意，为你搬开了巨石。" },
+            { title = "徒手开路", attribute = "bravery", bonus = 5,
+              icon = "Interface\\Icons\\INV_Sword_04",
+              text = "你硬生生用双手挖开了通道，毫发无伤。" },
+            { title = "绕过正门", attribute = "cunning", bonus = 5,
+              icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+              text = "你没有挖，而是绕道从敌人的后门偷偷溜了进去。" },
+        },
+    },
+    [10] = {
+        title = "大战之后 · 第十年",
+        prompt = "你给自己弄了把顺手的旧武器。",
+        mode = "weapon",
+    },
+    [11] = {
+        title = "大战之后 · 第十一年",
+        prompt = "你发现了一处正在被伐木机破坏的古树。",
+        mode = "attribute",
+        options = {
+            { title = "没油的机器", attribute = "luck", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "伐木机刚好没油了。" },
+            { title = "地精司机", attribute = "charm", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你感化了伐木机里的地精司机，他答应换个地方。" },
+            { title = "手撕铁壳", attribute = "bravery", bonus = 1,
+              icon = "Interface\\Icons\\INV_Sword_04",
+              text = "你手撕了伐木机。" },
+            { title = "卡住齿轮", attribute = "cunning", bonus = 1,
+              icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+              text = "你破坏了机器的齿轮，让它自己砸向了敌人。" },
+        },
+    },
+    [12] = {
+        title = "大战之后 · 第十二年",
+        prompt = "你在暴风雨中遇到一个迷路的旅人。",
+        mode = "attribute",
+        options = {
+            { title = "大炼金师", attribute = "luck", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "他是著名的大炼金师，送你一瓶珍贵药剂。" },
+            { title = "篝火营地", attribute = "charm", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你把他安全带到了营地，获得了一段深厚的友谊。" },
+            { title = "泥石流", attribute = "bravery", bonus = 1,
+              icon = "Interface\\Icons\\INV_Sword_04",
+              text = "你背着他硬生生扛过了泥石流。" },
+            { title = "稀有矿石", attribute = "cunning", bonus = 1,
+              icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+              text = "你趁他睡着，偷偷拿走了他包裹里的一块稀有矿石。" },
         },
     },
 }
@@ -204,6 +394,106 @@ local function IsDruid()
     return classFile == "DRUID"
 end
 
+-- 第十年的武器数据：按 5 级流派取名字与描述，再把 8/9/11/12 的属性汇总。
+-- 攻击力先给一个基础值，等神器系统实装后再细调。
+local function BuildWeapon()
+    EnsureFateDB()
+    local faction = (AP_DB.fate.choices[5] and AP_DB.fate.choices[5].faction)
+        or (AP_DB.flavor and AP_DB.flavor.currentFaction)
+        or GetPlayerFaction()
+    local info = WEAPONS[faction] or WEAPONS[GetPlayerFaction()]
+
+    local totals, order = {}, {}
+    for _, lv in ipairs({ 8, 9, 11, 12, 13, 14 }) do
+        local c = AP_DB.fate.choices[lv]
+        if c and c.attributeName and (c.bonus or 0) > 0 then
+            if not totals[c.attributeName] then
+                totals[c.attributeName] = 0
+                table.insert(order, c.attributeName)
+            end
+            totals[c.attributeName] = totals[c.attributeName] + c.bonus
+        end
+    end
+
+    local attrLines = {}
+    for _, name in ipairs(order) do
+        table.insert(attrLines, name .. " +" .. totals[name])
+    end
+
+    -- 把第一年选的那段过去接进第十年的故事里
+    local originTitle = (AP_DB.fate.choices[1] and AP_DB.fate.choices[1].title) or "出身"
+    local storyTemplate = WEAPON_STORIES[faction] or WEAPON_STORIES.Cenarius
+    local story = string.format(storyTemplate, originTitle, info.name)
+
+    return {
+        faction = faction,
+        icon = WEAPON_ICONS[faction] or WEAPON_ICONS.Cenarius,
+        name = info.name,
+        type = info.type or "武器",
+        desc = info.desc,
+        story = story,
+        attack = 15,
+        attributes = attrLines,
+        owner = UnitName("player") or "",
+        time = time(),
+    }
+end
+
+-- 四个德鲁伊流派固定顺序，2/5 级弹窗按这个顺序排卡。
+local FACTION_ORDER = { "Cenarius", "Runetotem", "Loa", "Nightclaw" }
+
+-- 把 2 级文本里的占位符换成玩家实际种族名。
+local function ReplaceRaceToken(text)
+    local raceName = UnitRace("player")
+    return (text or ""):gsub("（你的种族）", raceName or "你的种族")
+end
+
+-- 2 级：四个流派各一张卡。选本族显示“默认种族”文本，选他族显示“非默认种族”文本。
+local function BuildHometownOptions(data)
+    local playerDefault = GetPlayerFaction()
+    local options = {}
+    for _, id in ipairs(FACTION_ORDER) do
+        local info = data.factions[id]
+        if info then
+            local isHome = (id == playerDefault)
+            table.insert(options, {
+                title = info.title,
+                icon = info.icon,
+                text = isHome and info.textHome or ReplaceRaceToken(info.textOutsider),
+                faction = id,
+                isHome = isHome,
+            })
+        end
+    end
+    return options
+end
+
+-- 5 级：四个流派各一张卡。本族默认和第二故乡都正常，其余标记为异类。
+local function BuildFactionOptions(data)
+    EnsureFateDB()
+    local playerDefault = GetPlayerFaction()
+    local hometown = (AP_DB.fate.choices[2] and AP_DB.fate.choices[2].faction) or playerDefault
+    local options = {}
+    for _, id in ipairs(FACTION_ORDER) do
+        local info = data.factions[id]
+        if info then
+            local alien = (id ~= playerDefault and id ~= hometown)
+            local text = info.text or ""
+            if alien and info.alienText then
+                text = text .. "\n\n" .. info.alienText
+            end
+            table.insert(options, {
+                title = info.title,
+                icon = info.icon,
+                text = text,
+                faction = id,
+                alien = alien,
+            })
+        end
+    end
+    return options
+end
+
 -- ==========================================
 -- 2. 书页：左页灵魂武器占位，右页抉择历史
 -- ==========================================
@@ -231,10 +521,145 @@ local function NewPageBody(page, text, y)
     return fs
 end
 
-NewPageTitle(leftPage, "灵魂武器")
-NewPageBody(leftPage,
-    "（预留）\n\n这里会放你的灵魂武器。\n\n你在大战之后第一年选择的那段过去，将成为它的第一缕轮廓。\n\n——敬请期待。",
-    -70)
+NewPageTitle(leftPage, "武器")
+
+local weaponEmptyText = leftPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponEmptyText:SetPoint("TOP", leftPage, "TOP", 0, -80)
+weaponEmptyText:SetWidth(340)
+weaponEmptyText:SetJustifyH("CENTER")
+weaponEmptyText:SetJustifyV("TOP")
+weaponEmptyText:SetSpacing(4)
+weaponEmptyText:SetFont(weaponEmptyText:GetFont(), 14, "")
+AP_Theme.Paint(weaponEmptyText, "inkSoft")
+weaponEmptyText:SetText("尚未获得。\n\n当你走过第十年，它会在这里显现。")
+
+local weaponNameText = leftPage:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+weaponNameText:SetPoint("TOP", leftPage, "TOP", 0, -64)
+weaponNameText:SetFont(weaponNameText:GetFont(), 36, "OUTLINE")
+-- 普通品质灰字：现在它只是一件用着顺手的旧武器
+weaponNameText:SetTextColor(0.62, 0.62, 0.62)
+weaponNameText:Hide()
+
+local weaponDescText = leftPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponDescText:SetPoint("TOP", leftPage, "TOP", 0, -112)
+weaponDescText:SetWidth(340)
+weaponDescText:SetJustifyH("CENTER")
+weaponDescText:SetSpacing(4)
+weaponDescText:SetFont(weaponDescText:GetFont(), 18, "")
+AP_Theme.Paint(weaponDescText, "ink")
+weaponDescText:Hide()
+
+-- 物品属性提示框：借用暴雪自带的 tooltip 背景与边框纹理，整体左右居中
+local weaponTip = CreateFrame("Frame", nil, leftPage, "BackdropTemplate")
+weaponTip:SetSize(240, 360)
+weaponTip:SetPoint("TOP", leftPage, "TOP", 0, -168)
+weaponTip:SetBackdrop({
+    bgFile   = "Interface\\Tooltips\\UI-Tooltip-Background",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 16, edgeSize = 16,
+    insets = { left = 5, right = 5, top = 5, bottom = 5 },
+})
+weaponTip:SetBackdropColor(0, 0, 0, 0.92)
+weaponTip:SetBackdropBorderColor(1, 0.82, 0.5, 0.9)
+weaponTip:Hide()
+
+-- 图标放在提示框内部的左上角
+local weaponIconRing = weaponTip:CreateTexture(nil, "ARTWORK")
+weaponIconRing:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+weaponIconRing:SetSize(64, 64)
+weaponIconRing:SetPoint("TOPLEFT", weaponTip, "TOPLEFT", 10, -10)
+weaponIconRing:SetVertexColor(0.85, 0.68, 0.35)
+weaponIconRing:Hide()
+
+local weaponIconTex = weaponTip:CreateTexture(nil, "ARTWORK")
+weaponIconTex:SetSize(46, 46)
+weaponIconTex:SetPoint("CENTER", weaponIconRing, "CENTER", 0, 0)
+weaponIconTex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+weaponIconTex:Hide()
+
+local tipNameText = weaponTip:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+tipNameText:SetPoint("TOPLEFT", weaponTip, "TOPLEFT", 82, -12)
+tipNameText:SetWidth(146)
+tipNameText:SetJustifyH("LEFT")
+tipNameText:SetFont(tipNameText:GetFont(), 24, "OUTLINE")
+tipNameText:SetTextColor(0.62, 0.62, 0.62)
+
+local tipTypeText = weaponTip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+tipTypeText:SetPoint("TOPLEFT", weaponTip, "TOPLEFT", 82, -46)
+tipTypeText:SetWidth(146)
+tipTypeText:SetJustifyH("LEFT")
+tipTypeText:SetFont(tipTypeText:GetFont(), 16, "")
+tipTypeText:SetTextColor(0.66, 0.66, 0.66)
+
+local tipAttackText = weaponTip:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+tipAttackText:SetPoint("TOPLEFT", weaponTip, "TOPLEFT", 12, -88)
+tipAttackText:SetWidth(216)
+tipAttackText:SetJustifyH("LEFT")
+tipAttackText:SetFont(tipAttackText:GetFont(), 22, "")
+tipAttackText:SetTextColor(1, 1, 1)
+
+local tipAttrText = weaponTip:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+tipAttrText:SetPoint("TOPLEFT", weaponTip, "TOPLEFT", 12, -120)
+tipAttrText:SetWidth(216)
+tipAttrText:SetJustifyH("LEFT")
+tipAttrText:SetSpacing(8)
+tipAttrText:SetFont(tipAttrText:GetFont(), 22, "")
+tipAttrText:SetTextColor(1, 1, 1)
+
+-- 署名两行：吐槽居左，玩家名居右，都放在提示框内部最下面
+local weaponSignLeft = weaponTip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+weaponSignLeft:SetPoint("BOTTOMLEFT", weaponTip, "BOTTOMLEFT", 12, 34)
+weaponSignLeft:SetWidth(216)
+weaponSignLeft:SetJustifyH("LEFT")
+weaponSignLeft:SetFont(weaponSignLeft:GetFont(), 18, "")
+weaponSignLeft:SetTextColor(0.66, 0.62, 0.56)
+weaponSignLeft:SetText("这破玩意能用吗")
+weaponSignLeft:Hide()
+
+local weaponSignRight = weaponTip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+weaponSignRight:SetPoint("BOTTOMRIGHT", weaponTip, "BOTTOMRIGHT", -12, 10)
+weaponSignRight:SetWidth(216)
+weaponSignRight:SetJustifyH("RIGHT")
+weaponSignRight:SetFont(weaponSignRight:GetFont(), 18, "")
+weaponSignRight:SetTextColor(0.66, 0.62, 0.56)
+weaponSignRight:Hide()
+
+local function RefreshWeaponPage()
+    EnsureFateDB()
+    local w = AP_DB.fate.weapon
+    if not w then
+        weaponEmptyText:Show()
+        weaponIconRing:Hide()
+        weaponIconTex:Hide()
+        weaponNameText:Hide()
+        weaponDescText:Hide()
+        weaponTip:Hide()
+        weaponSignLeft:Hide()
+        weaponSignRight:Hide()
+        return
+    end
+
+    weaponEmptyText:Hide()
+    weaponIconTex:SetTexture(w.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    weaponIconRing:Show()
+    weaponIconTex:Show()
+
+    weaponNameText:SetText(w.name or "")
+    weaponDescText:SetText(w.desc or "")
+
+    tipNameText:SetText(w.name or "")
+    tipTypeText:SetText(w.type or "武器")
+    tipAttackText:SetText("攻击力 " .. tostring(w.attack or 0))
+    -- 和真实武器提示一样，一条属性一行，不并排
+    tipAttrText:SetText(table.concat(w.attributes or {}, "\n"))
+
+    weaponNameText:Show()
+    weaponDescText:Show()
+    weaponTip:Show()
+    weaponSignLeft:Show()
+    weaponSignRight:SetText("———— " .. (w.owner or ""))
+    weaponSignRight:Show()
+end
 
 NewPageTitle(rightPage, "抉择记录")
 
@@ -254,21 +679,33 @@ openPendingBtn:SetPoint("TOP", rightPage, "TOP", 0, -84)
 openPendingBtn:SetText("开启抉择")
 openPendingBtn:Hide()
 
-local historyText = rightPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-historyText:SetPoint("TOP", rightPage, "TOP", 0, -64)
-historyText:SetWidth(350)
+-- 历史记录用滚动框：内容多了可以下拉，不会把右页撑破。
+local historyScroll = CreateFrame("ScrollFrame", "AP_FateHistoryScroll", rightPage, "UIPanelScrollFrameTemplate")
+historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, -64)
+historyScroll:SetSize(360, 446)
+
+local historyChild = CreateFrame("Frame", nil, historyScroll)
+historyChild:SetWidth(330)
+historyScroll:SetScrollChild(historyChild)
+
+local historyText = historyChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+historyText:SetPoint("TOPLEFT", historyChild, "TOPLEFT", 0, 0)
+historyText:SetWidth(326)
 historyText:SetJustifyH("LEFT")
 historyText:SetSpacing(5)
 historyText:SetFont(historyText:GetFont(), 13, "")
 
 -- 找当前等级里最早的一个“已解锁但还没选”的抉择。
--- 目前 LEVEL_DATA 只有 1 级；以后补 5、8、9 级，这里会自动跟着变。
+-- 目前有 1、2、5、8、9、11、12 级；以后继续补数据，这里会自动跟着变。
 local function GetPendingLevel()
     EnsureFateDB()
+    if not IsDruid() then return nil end
     local playerLevel = UnitLevel("player") or 1
     local best = nil
     for level in pairs(LEVEL_DATA) do
-        if level <= playerLevel and not AP_DB.fate.choices[level] then
+        -- 第十年只要武器已经获得，就不再要求重做
+        local done = AP_DB.fate.choices[level] or (level == 10 and AP_DB.fate.weapon)
+        if level <= playerLevel and not done then
             if not best or level < best then best = level end
         end
     end
@@ -280,15 +717,21 @@ local function RefreshPendingEntry()
     if level then
         pendingText:SetText("你有一个抉择点，可以开启。")
         pendingText:Show()
-        openPendingBtn:SetText("开启" .. LevelToYearText(level) .. "抉择")
+        if level == 10 then
+            openPendingBtn:SetText("看看那把旧武器")
+        else
+            openPendingBtn:SetText("开启" .. LevelToYearText(level) .. "抉择")
+        end
         openPendingBtn:Show()
-        historyText:ClearAllPoints()
-        historyText:SetPoint("TOP", rightPage, "TOP", 0, -132)
+        historyScroll:ClearAllPoints()
+        historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, -132)
+        historyScroll:SetSize(360, 378)
     else
         pendingText:Hide()
         openPendingBtn:Hide()
-        historyText:ClearAllPoints()
-        historyText:SetPoint("TOP", rightPage, "TOP", 0, -64)
+        historyScroll:ClearAllPoints()
+        historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, -64)
+        historyScroll:SetSize(360, 446)
     end
 end
 
@@ -302,17 +745,39 @@ end)
 local function RefreshHistory()
     EnsureFateDB()
     local choices = AP_DB.fate.choices
+    local conversions = AP_DB.fate.conversions or {}
     local lines = {}
     for level = 1, 60 do
+        -- 转投故事跟着发生的年份一起显示；同一年里先写转投，再写新的抉择
+        for _, conv in ipairs(conversions) do
+            if (conv.level or 5) == level then
+                table.insert(lines, "【" .. LevelToYearText(level) .. " · 转投】")
+                table.insert(lines, conv.text or
+                    ("你从「" .. (conv.fromName or "?") .. "」转投「" .. (conv.toName or "?") .. "」。"))
+                table.insert(lines, "")
+            end
+        end
+
         local c = choices[level]
         if c then
-            local factionName = c.factionName or FACTION_NAMES[c.faction] or "未知流派"
-            table.insert(lines, "【" .. LevelToYearText(level) .. " · " .. factionName .. "】")
-            if c.title then table.insert(lines, "「" .. c.title .. "」") end
+            local tag = c.factionName or c.title
+            local headline = "【" .. LevelToYearText(level)
+            if tag then headline = headline .. " · " .. tag end
+            table.insert(lines, headline .. "】")
+            if c.title and c.title ~= c.factionName and c.title ~= tag then
+                table.insert(lines, "「" .. c.title .. "」")
+            end
             table.insert(lines, c.text or "")
+            if c.attributeName and (c.bonus or 0) > 0 then
+                table.insert(lines, "|cffd4af5a" .. c.attributeName .. " +" .. c.bonus .. "|r")
+            end
+            if c.weaponStats and c.weaponStats ~= "" then
+                table.insert(lines, "|cffd4af5a" .. c.weaponStats .. "|r")
+            end
             table.insert(lines, "")
         end
     end
+
     if #lines == 0 then
         historyText:SetText("命运尚未留下痕迹。\n\n当你在旅途中做出第一次抉择，它会被记在这里。")
         AP_Theme.Paint(historyText, "inkSoft")
@@ -320,10 +785,15 @@ local function RefreshHistory()
         historyText:SetText(table.concat(lines, "\n"))
         AP_Theme.Paint(historyText, "ink")
     end
+
+    -- 根据文字高度撑开滚动子层，并回到顶部
+    historyChild:SetHeight(math.max(1, historyText:GetStringHeight()))
+    historyScroll:SetVerticalScroll(0)
 end
 
 RefreshPendingEntry()
 RefreshHistory()
+RefreshWeaponPage()
 
 -- ==========================================
 -- 3. 弹窗：暗幕 + 居中卡片
@@ -375,6 +845,7 @@ local optionButtons = {}
 local selectedIndex = nil
 local currentLevel = nil    -- 当前弹窗正在处理的等级（调试面板可跳级打开）
 local currentFaction = nil  -- 当前弹窗使用的流派（调试面板可强制预览其他种族）
+local currentOptions = nil  -- 当前弹窗实际显示的选项（属性抉择会打乱顺序）
 
 local function UpdateOptionVisuals()
     for i, btn in ipairs(optionButtons) do
@@ -394,35 +865,96 @@ end
 
 local confirmBtn
 
+-- 按等级取选项：1 级按种族取三条渊源，2/5 级动态生成四张流派卡。
+local function GetOptionsFor(data, faction)
+    if data.options then return data.options end
+    if data.mode == "hometown" then return BuildHometownOptions(data) end
+    if data.mode == "faction" then return BuildFactionOptions(data) end
+    return data.factions[faction]
+end
+
+-- 属性抉择每次都打乱四张卡的顺序，避免玩家发现“第一个总是幸运”。
+local function ShuffleOptions(options)
+    local copy = {}
+    for i, v in ipairs(options) do copy[i] = v end
+    for i = #copy, 2, -1 do
+        local j = math.random(i)
+        copy[i], copy[j] = copy[j], copy[i]
+    end
+    return copy
+end
+
 local function CommitChoice(level)
     EnsureFateDB()
     local d = LEVEL_DATA[level]
-    local faction = currentFaction or GetPlayerFaction()
-    local options = d and d.factions[faction]
-    if not options or not selectedIndex or not options[selectedIndex] then return end
+    if not d then return end
 
-    AP_DB.fate.choices[level] = {
-        faction = faction,
-        factionName = FACTION_NAMES[faction] or faction,
+    local faction = currentFaction or GetPlayerFaction()
+    local options = currentOptions or GetOptionsFor(d, faction)
+    local opt = options and selectedIndex and options[selectedIndex]
+    if not opt then return end
+
+    -- 1 级没有单独的流派字段，用当前种族流派补上；
+    -- 8/9/11/12 是属性抉择，不记录流派。
+    local chosen = opt.faction
+    if not chosen and level == 1 then
+        chosen = faction
+    end
+
+    local record = {
         option = selectedIndex,
-        title = options[selectedIndex].title,
-        text = options[selectedIndex].text,
+        title = opt.title,
+        text = opt.text,
         time = time(),
     }
+    if chosen then
+        record.faction = chosen
+        record.factionName = FACTION_NAMES[chosen] or chosen
+    end
+    if opt.attribute then
+        record.attribute = opt.attribute
+        record.attributeName = ATTRIBUTE_NAMES[opt.attribute] or opt.attribute
+        record.bonus = opt.bonus or 0
+    end
+
+    if level == 2 then
+        record.isHome = opt.isHome
+    elseif level == 5 and chosen then
+        record.alien = opt.alien
+        -- 把 5 级选择同步到职业流派页
+        AP_DB.flavor = AP_DB.flavor or {}
+        AP_DB.flavor.currentFaction = chosen
+        AP_DB.flavor.previewFaction = chosen
+        AP_DB.flavor.rep = AP_DB.flavor.rep or {}
+        if AP_DB.flavor.rep[chosen] == nil then AP_DB.flavor.rep[chosen] = 0 end
+        -- 5 级之后，成长减半完全按命运记录判断，不再看阵营
+        AP_DB.fate.factionChosen = true
+        AP_DB.fate.alienFaction = opt.alien and chosen or nil
+        if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+    end
+
+    AP_DB.fate.choices[level] = record
 
     CloseFateOverlay()
     RefreshPendingEntry()
     RefreshHistory()
 
+    local suffix = (level == 5 and opt.alien) and "（异类）" or ""
+    local label = record.factionName or opt.title or "未知"
+    local gainText = ""
+    if record.attributeName and (record.bonus or 0) > 0 then
+        gainText = "，" .. record.attributeName .. " +" .. record.bonus
+    end
     DEFAULT_CHAT_FRAME:AddMessage("|cffd4af5a[艾泽拉斯平行宇宙]|r 你已做出抉择：" ..
-        (FACTION_NAMES[faction] or faction) .. "。")
+        label .. gainText .. suffix .. "。")
 end
 
 -- 三张竖卡并排，参考 sample.png：顶部标题、圆形图标、下方正文。
 -- 尺寸按 660 宽的卡片算：180×3 + 18×2 = 576，左右各留 42。
 local CARD_W, CARD_H, CARD_GAP = 190, 400, 18
 
-for i = 1, 3 do
+-- 先建 4 张卡；1 级只有 3 条渊源时，第 4 张会自动隐藏。
+for i = 1, 4 do
     local btn = CreateFrame("Button", nil, card, "BackdropTemplate")
     btn:SetSize(CARD_W, CARD_H)
     -- 以卡片水平中心为基准，向左、中、右排开
@@ -492,7 +1024,120 @@ confirmBtn:SetScript("OnClick", function()
     CommitChoice(currentLevel)
 end)
 
--- 显示指定等级的抉择。正式流程只会传 1；调试面板可以传入任意已实装等级。
+-- ==========================================
+-- 第十年：灵魂武器展示卡
+-- ==========================================
+-- 这不是选择题，而是武器成型后的展示；玩家点「收下」才会写入存档。
+local weaponCard = CreateFrame("Frame", nil, card, "BackdropTemplate")
+weaponCard:SetSize(190, 470)
+weaponCard:SetPoint("CENTER", card, "CENTER", 0, -8)
+weaponCard:SetBackdrop({
+    bgFile   = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 2,
+})
+weaponCard:SetBackdropColor(0.09, 0.08, 0.07, 0.98)
+weaponCard:SetBackdropBorderColor(0.72, 0.55, 0.25, 1)
+weaponCard:Hide()
+
+local weaponRing = weaponCard:CreateTexture(nil, "ARTWORK")
+weaponRing:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+weaponRing:SetSize(76, 76)
+weaponRing:SetPoint("TOP", weaponCard, "TOP", 0, -30)
+weaponRing:SetVertexColor(0.85, 0.68, 0.35)
+
+local weaponPreviewIcon = weaponCard:CreateTexture(nil, "ARTWORK")
+weaponPreviewIcon:SetSize(54, 54)
+weaponPreviewIcon:SetPoint("CENTER", weaponRing, "CENTER", 0, 0)
+weaponPreviewIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+
+local weaponNameFS = weaponCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+weaponNameFS:SetPoint("TOP", weaponCard, "TOP", 0, -110)
+weaponNameFS:SetWidth(166)
+weaponNameFS:SetJustifyH("CENTER")
+weaponNameFS:SetFont(weaponNameFS:GetFont(), 18, "OUTLINE")
+weaponNameFS:SetTextColor(0.70, 0.70, 0.70)
+
+local weaponStoryFS = weaponCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponStoryFS:SetPoint("TOP", weaponCard, "TOP", 0, -142)
+weaponStoryFS:SetWidth(166)
+weaponStoryFS:SetJustifyH("CENTER")
+weaponStoryFS:SetSpacing(3)
+weaponStoryFS:SetFont(weaponStoryFS:GetFont(), 14, "")
+weaponStoryFS:SetTextColor(0.85, 0.82, 0.75)
+
+local pendingWeapon = nil
+
+local function ShowWeapon()
+    local w = BuildWeapon()
+    pendingWeapon = w
+
+    weaponNameFS:SetText(w.name)
+    weaponStoryFS:SetText(w.story or w.desc or "")
+    weaponPreviewIcon:SetTexture(w.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+
+    cardTitle:Hide()
+    cardPrompt:Hide()
+    for _, btn in ipairs(optionButtons) do btn:Hide() end
+    confirmBtn:Hide()
+    weaponCard:Show()
+
+    bookWasShownBeforeChoice = AP_MainFrame and AP_MainFrame:IsShown() or false
+    if AP_MainFrame and bookWasShownBeforeChoice then
+        AP_MainFrame:Hide()
+    end
+    overlay:Show()
+end
+
+local acceptWeaponBtn = CreateFrame("Button", nil, weaponCard, "UIPanelButtonTemplate")
+acceptWeaponBtn:SetSize(160, 32)
+acceptWeaponBtn:SetPoint("BOTTOM", weaponCard, "BOTTOM", 0, 22)
+acceptWeaponBtn:SetText("收下")
+acceptWeaponBtn:SetScript("OnClick", function()
+    if not pendingWeapon then return end
+    EnsureFateDB()
+    local w = pendingWeapon
+    pendingWeapon = nil
+
+    AP_DB.fate.weapon = w
+    AP_DB.fate.choices[10] = {
+        faction = w.faction,
+        title = w.name,
+        -- 书页上只留一句“弄了把顺手的旧武器”，具体描述和属性放在左页
+        text = "你给自己弄了把顺手的旧武器。",
+        weaponName = w.name,
+        icon = w.icon,
+        story = w.story,
+        attack = w.attack,
+        attributes = w.attributes,
+        time = time(),
+    }
+
+    CloseFateOverlay()
+    RefreshWeaponPage()
+    RefreshPendingEntry()
+    RefreshHistory()
+    print("|cffffd700[AP]|r 你得到了「" .. tostring(w.name) .. "」，暂时用得顺手。")
+end)
+
+-- 3 张卡时用 190 宽，4 张卡时用 150 宽；始终保持整体居中。
+local function LayoutOptionButtons(count)
+    local width = (count >= 4) and 150 or 190
+    local gap = (count >= 4) and 14 or 18
+    for i, btn in ipairs(optionButtons) do
+        if i <= count then
+            btn:SetSize(width, CARD_H)
+            btn:ClearAllPoints()
+            btn:SetPoint("TOP", card, "TOP", (i - (count + 1) / 2) * (width + gap), -92)
+            btn.text:SetWidth(width - 24)
+            btn:Show()
+        else
+            btn:Hide()
+        end
+    end
+end
+
+-- 显示指定等级的抉择。正式流程按等级传入；调试面板可以强制预览其他流派。
 local function ShowChoice(level, factionOverride)
     local d = LEVEL_DATA[level]
     if not d then
@@ -500,25 +1145,42 @@ local function ShowChoice(level, factionOverride)
         return
     end
 
+    -- 第十年不是选择题，单独走武器展示卡
+    if d.mode == "weapon" then
+        ShowWeapon()
+        return
+    end
+
     local faction = factionOverride or GetPlayerFaction()
-    local options = d.factions[faction]
-    if not options then return end
+    local options = GetOptionsFor(d, faction)
+    if not options or #options == 0 then return end
+
+    -- 属性类抉择打乱顺序；普通抉择保持固定顺序
+    if d.mode == "attribute" then
+        options = ShuffleOptions(options)
+    end
+    currentOptions = options
 
     currentLevel = level
     currentFaction = faction
     selectedIndex = nil
+
+    -- 从第十年回到普通抉择时，把展示卡收起来、恢复标题和确认按钮
+    cardTitle:Show()
+    cardPrompt:Show()
+    weaponCard:Hide()
+    confirmBtn:Show()
+
     cardTitle:SetText(d.title or ("大战之后 · 第 " .. level .. " 年"))
     cardPrompt:SetText(d.prompt or "")
 
+    LayoutOptionButtons(#options)
     for i, btn in ipairs(optionButtons) do
         local opt = options[i]
         if opt then
             btn.title:SetText(opt.title or "")
             btn.text:SetText(opt.text or "")
             btn.icon:SetTexture(opt.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-            btn:Show()
-        else
-            btn:Hide()
         end
     end
     confirmBtn:SetAlpha(0.4)
@@ -545,6 +1207,8 @@ end
 
 -- 升级后只在聊天框提醒，玩家方便时再打开书页做抉择。
 local function NotifyLevelUp()
+    -- 升到 5 级时解锁职业流派书签
+    if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
     if not IsDruid() then return end
     if GetPendingLevel() then
         print("|cffffd700[AP]|r 你有一个新的抉择点，打开 /AP 查看。")
@@ -700,6 +1364,7 @@ clearBtn:SetText("清空全部抉择")
 clearBtn:SetScript("OnClick", function()
     EnsureFateDB()
     AP_DB.fate.choices = {}
+    AP_DB.fate.conversions = {}
     RefreshPendingEntry()
     RefreshHistory()
     print("|cffffd700[AP]|r 已清空全部抉择记录。")
@@ -752,5 +1417,76 @@ AP_Fate = {
     -- 书页右页的「开启抉择」按钮会调用这个入口
     OpenChoice = function(level, faction)
         ShowChoice(level, faction)
+    end,
+    -- 玩家从职业流派页转投时，由 Flavor.lua 调用：
+    --   1. 保留 1、2 级（出身与第二故乡）；
+    --   2. 5 级直接改成新流派，并重新判断是否异类；
+    --   3. 5 级之后的抉择（8、9、10……）全部返还，等玩家重新做；
+    --   4. 灵魂武器不在这里清理，旧武器继续保留。
+    HandleFactionConvert = function(newFactionID, oldFactionID)
+        EnsureFateDB()
+        local fate = AP_DB.fate
+
+        -- 转投记录写进当年的抉择历史，不单独开小节
+        if oldFactionID and oldFactionID ~= newFactionID then
+            local oldName = FACTION_NAMES[oldFactionID] or oldFactionID
+            local newName = FACTION_NAMES[newFactionID] or newFactionID
+            local templates = {
+                "你再三考虑，最终还是背弃了「%s」，转身投入「%s」的门下。",
+                "你背叛了「%s」，在旧日同伴的注视下走向「%s」。",
+                "你与「%s」的缘分到此为止，从今往后，你属于「%s」。",
+            }
+            local index = (#fate.conversions % #templates) + 1
+            table.insert(fate.conversions, {
+                level = UnitLevel("player") or 5,
+                from = oldFactionID,
+                fromName = oldName,
+                to = newFactionID,
+                toName = newName,
+                text = string.format(templates[index], oldName, newName),
+                time = time(),
+            })
+        end
+
+        -- 先收集再删，避免 pairs 遍历时直接改表
+        local toRemove = {}
+        for level in pairs(fate.choices) do
+            -- 第十年记录保留：灵魂武器不随转投重置
+            if type(level) == "number" and level > 5 and level ~= 10 then
+                table.insert(toRemove, level)
+            end
+        end
+        for _, level in ipairs(toRemove) do
+            fate.choices[level] = nil
+        end
+
+        -- 5 级已经选过：直接换成新流派，不让玩家再选一次
+        if fate.choices[5] then
+            local data = LEVEL_DATA[5]
+            local options = BuildFactionOptions(data)
+            local opt
+            for _, o in ipairs(options) do
+                if o.faction == newFactionID then
+                    opt = o
+                    break
+                end
+            end
+            if opt then
+                fate.choices[5] = {
+                    faction = newFactionID,
+                    factionName = FACTION_NAMES[newFactionID] or newFactionID,
+                    title = opt.title,
+                    text = opt.text,
+                    alien = opt.alien,
+                    time = time(),
+                }
+                fate.factionChosen = true
+                fate.alienFaction = opt.alien and newFactionID or nil
+            end
+        end
+
+        RefreshPendingEntry()
+        RefreshHistory()
+        print("|cffffd700[AP]|r 命运抉择已按新流派更新；第五年之后的抉择会重新出现。")
     end,
 }

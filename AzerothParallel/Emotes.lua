@@ -1451,14 +1451,11 @@ coreIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_QuestionMark",
         UI.OpenCoreSettings()
     end)
 
--- 2) 技能熟练度：直接打开「职业流派 → 称谓典籍」页（卡片保持显示，不隐藏）
-MakeMiniButton(2, "Interface\\Icons\\INV_Sword_04",
-    "技能熟练度：打开称谓典籍", function()
-        if AP_FlavorUI and AP_FlavorUI.OpenSkillBook then
-            AP_FlavorUI.OpenSkillBook()
-        elseif AP_MainFrame then
-            AP_MainFrame:Show()
-        end
+-- 2) 灵魂武器：直接打开第四个书签页（面板 3，卡片保持显示，不隐藏）
+MakeMiniButton(2, "Interface\\Icons\\INV_Staff_13",
+    "灵魂武器：打开武器页", function()
+        if AP_MainFrame then AP_MainFrame:Show() end
+        if AP_SelectTab then AP_SelectTab(3) end
     end)
 
 -- 3) 属性：显示 / 隐藏下面的属性条

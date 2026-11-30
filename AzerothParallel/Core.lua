@@ -80,15 +80,15 @@ AP_MainFrame.CloseButton = closeBtn
 -- ------------------------------------------
 AP_Tabs = {}
 AP_Panels = {}
--- 视觉顺序 → 实际面板号：核心培养（面板 4）排第三，敬请期待（面板 3）排最后
+-- 视觉顺序 → 实际面板号：核心培养（面板 4）排第三，灵魂武器（面板 3）排最后
 local tabPage = { 1, 2, 4, 3 }
-local tabNames = { "设定", "职业流派", "预留", "核心奥义" }          -- 按面板号命名
-local tabLabels = { "设定", "职业\n流派", "核心\n培养", "敬请\n期待" } -- 按视觉顺序
+local tabNames = { "设定", "职业流派", "灵魂武器", "核心奥义" }          -- 按面板号命名
+local tabLabels = { "设定", "职业\n流派", "核心\n培养", "灵魂\n武器" } -- 按视觉顺序
 -- 颜色/花纹仍按面板号：设定 / 职业流派 / 预留 / 核心奥义
 local tabColors = {
     { 0.70, 0.17, 0.15 },   -- 红：设定（龙纹）
     { 0.27, 0.58, 0.34 },   -- 绿：职业流派（藤蔓）
-    { 0.48, 0.28, 0.66 },   -- 紫：预留 / 敬请期待（巴洛克卷叶）
+    { 0.48, 0.28, 0.66 },   -- 紫：灵魂武器（巴洛克卷叶）
     { 0.56, 0.56, 0.60 },   -- 蓝灰：核心奥义 / 核心培养（星芒）
 }
 
@@ -96,7 +96,7 @@ local tabColors = {
 local tabDeco = {
     "Deco_2.tga", -- 设定：龙纹
     "Deco_1.tga", -- 职业流派：藤蔓
-    "Deco_3.tga", -- 预留 / 敬请期待：巴洛克卷叶
+    "Deco_3.tga", -- 灵魂武器：巴洛克卷叶
     "Deco_4.tga", -- 核心奥义 / 核心培养：星芒
 }
 
@@ -121,6 +121,15 @@ local function ApplyTabLayout(tab)
 end
 
 local function SelectTab(index)
+    -- 职业流派书签 5 级才解锁；没到等级时点了只提示，不切页
+    if index == 2 then
+        local level = (UnitLevel and UnitLevel("player")) or 1
+        if level < 5 then
+            print("|cffffd700[AP]|r 第五年（5 级）才能选择职业流派。")
+            return
+        end
+    end
+
     -- 记住最后停留的页签，下次 /AP 打开时回到这一页
     AP_DB.ui = AP_DB.ui or {}
     AP_DB.ui.lastTab = index
@@ -437,8 +446,21 @@ local function CheckBrand()
 end
 CheckBrand()
 
--- 首次进入默认打开第 2 页（职业流派）；之后在登录时恢复上次停留页
-SelectTab(2)
+-- 首次进入默认打开职业流派页；没到 5 级时先停在设定页
+SelectTab(((UnitLevel and UnitLevel("player")) or 1) >= 5 and 2 or 1)
+
+-- 5 级前把职业流派书签变暗，提示还没解锁
+function AP_RefreshFlavorTabLock()
+    local level = (UnitLevel and UnitLevel("player")) or 1
+    local locked = level < 5
+    for i = 1, #AP_Tabs do
+        local tab = AP_Tabs[i]
+        if tab.pageIndex == 2 then
+            tab:SetAlpha(locked and 0.45 or 1)
+        end
+    end
+end
+AP_RefreshFlavorTabLock()
 
 SLASH_AZEROTHPARALLEL1 = "/AP"
 SlashCmdList["AZEROTHPARALLEL"] = function(msg)
@@ -550,8 +572,12 @@ loginFrame:SetScript("OnEvent", function()
     -- 存档变量这时已经注入，恢复上次停留的页签
     if AP_DB.ui and tonumber(AP_DB.ui.lastTab) then
         local idx = tonumber(AP_DB.ui.lastTab)
+        local level = (UnitLevel and UnitLevel("player")) or 1
+        -- 上次停在流派页、但还没到 5 级时，回退到设定页
+        if idx == 2 and level < 5 then idx = 1 end
         if AP_Tabs[idx] then SelectTab(idx) end
     end
+    AP_RefreshFlavorTabLock()
 
     print("|cff00ff00++++++++++++++++++++++++|r")
     print("|cff00ff00+|r |cffd4af37AP: Azeroth Parallel|r |cff00ff00+|r")
