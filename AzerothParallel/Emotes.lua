@@ -698,9 +698,9 @@ end
 -- ==========================================
 local MODEL_W = 720 -- 宽度再放大 0.5 倍（480 → 720）
 local MODEL_H = 660 -- 再高一点，方便 Shift 拖到合适位置
--- 镜头缩放：1 = 脸部特写，0 = 全身；0.5 大约到胸口和手臂。
+-- 镜头缩放：1 = 脸部特写，0 = 全身；0.55 是胸口和手臂的取景，人物比 0.5 稍大一点。
 -- 想只改取景范围就调这个数，数值越小，人物显示得越多。
-local MODEL_PORTRAIT_ZOOM = 0.5
+local MODEL_PORTRAIT_ZOOM = 0.55
 local modelFrame = CreateFrame("Frame", nil, card, "BackdropTemplate")
 modelFrame:SetSize(MODEL_W, MODEL_H)
 -- 同样用 MEDIUM：暴雪窗口（HIGH/DIALOG）会压住模型，模型本身点击穿透。
@@ -896,7 +896,7 @@ local function RefreshModelUnit()
     pcall(playerModel.SetRotation, playerModel, 0) -- 0 = 正面朝向镜头
 
     -- 脸部 + 上半身（1 = 脸部特写，数值越小视野越宽）
-    -- 0.5：镜头再拉远，从脖子扩到胸口和手臂
+    -- 0.55：比原来的脖子特写多露胸口和手臂，同时人物稍大一点
     local okZoom = pcall(playerModel.SetPortraitZoom, playerModel, MODEL_PORTRAIT_ZOOM)
     if not okZoom then
         -- 老客户端没有 SetPortraitZoom 时退回脸部镜头
