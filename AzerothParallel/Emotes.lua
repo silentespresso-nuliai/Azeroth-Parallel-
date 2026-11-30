@@ -1447,13 +1447,18 @@ end
 
 -- 1) 核心奥义：图标与当前流派图标一致，点击打开核心页（不播放高光）
 coreIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_QuestionMark",
-    "核心奥义：打开核心页", function()
+    "核心奥义：打开核心页（第十五年后）", function()
         UI.OpenCoreSettings()
     end)
 
--- 2) 灵魂武器：直接打开第四个书签页（面板 3，卡片保持显示，不隐藏）
-MakeMiniButton(2, "Interface\\Icons\\INV_Staff_13",
-    "灵魂武器：打开武器页", function()
+-- 2) 灵魂武器：第十年拿到旧武器后才可用；没解锁时图标变灰、点击只提示
+local fateIcon
+fateIcon = MakeMiniButton(2, "Interface\\Icons\\INV_Staff_13",
+    "灵魂武器：打开武器页（第十年后）", function()
+        if not (AP_DB and AP_DB.fate and AP_DB.fate.weapon) then
+            print("|cffffd700[AP]|r 第十年得到旧武器后才能打开这一页。")
+            return
+        end
         if AP_MainFrame then AP_MainFrame:Show() end
         if AP_SelectTab then AP_SelectTab(3) end
     end)
@@ -1481,6 +1486,19 @@ MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Book_09",
             end
         end
     end)
+
+-- 小图标的解锁状态：核心等第十五年，灵魂武器等第十年拿到旧武器
+local function RefreshMiniLocks()
+    local level = (UnitLevel and UnitLevel("player")) or 1
+    local coreOk = level >= 15
+        and AP_DB and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
+    if coreIcon then coreIcon:SetAlpha(coreOk and 1 or 0.35) end
+
+    local fateOk = AP_DB and AP_DB.fate and AP_DB.fate.weapon
+    if fateIcon then fateIcon:SetAlpha(fateOk and 1 or 0.35) end
+end
+UI.RefreshMiniLocks = RefreshMiniLocks
+RefreshMiniLocks()
 
 -- 关闭按钮（右上角小叉）
 local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
@@ -1899,6 +1917,7 @@ function UI.Show()
     ApplyTheme(EnsureEmoteDB().theme)
     UpdateNameplate()
     UpdateStats()
+    if UI.RefreshMiniLocks then UI.RefreshMiniLocks() end
     frame:Show()
     card:Show()
     UI.RefreshModel()
@@ -1916,6 +1935,14 @@ end
 
 -- 从卡片第一个图标打开「核心奥义」页；只打开页面，不播放高光
 function UI.OpenCoreSettings()
+    -- 第十五年命运抉择完成后才解锁核心技能
+    local level = (UnitLevel and UnitLevel("player")) or 1
+    local unlocked = level >= 15
+        and AP_DB and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
+    if not unlocked then
+        print("|cffffd700[AP]|r 第十五年解锁核心技能后才能打开这一页。")
+        return
+    end
     if AP_MainFrame then AP_MainFrame:Show() end
     if AP_SelectTab then
         AP_SelectTab(4) -- 面板 4 = 核心奥义（视觉上排第三个页签）

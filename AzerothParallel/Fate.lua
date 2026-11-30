@@ -98,6 +98,9 @@ local WEAPON_STORIES = {
     Nightclaw = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧匕首。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
 }
 
+-- 第十五年的故事：旧武器第一次回应，核心技能由此解锁。
+local CORE_STORY = "你从第一年那段「%s」的过去一路走来，手里那件旧武器在这一年第一次回应了你。不是声音，也不是光——只是你握紧它时，胸口有什么东西跟着动了一下。你试着沉下心，某个技能的名字慢慢浮了上来。它一直在那里，等你走到第十五年。就到此为止吧，剩下的路，得你自己选了。"
+
 -- 文本只写当前等级的背景故事，不提前透露后面会得到的武器或解锁内容。
 -- 武器系统以后再做，这里先把文本和选择完整记录下来。
 local LEVEL_DATA = {
@@ -326,6 +329,11 @@ local LEVEL_DATA = {
               icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
               text = "你趁他睡着，偷偷拿走了他包裹里的一块稀有矿石。" },
         },
+    },
+    [15] = {
+        title = "大战之后 · 第十五年",
+        prompt = "手里的旧武器第一次回应了你。",
+        mode = "core",
     },
 }
 
@@ -719,6 +727,8 @@ local function RefreshPendingEntry()
         pendingText:Show()
         if level == 10 then
             openPendingBtn:SetText("看看那把旧武器")
+        elseif level == 15 then
+            openPendingBtn:SetText("感应核心技能")
         else
             openPendingBtn:SetText("开启" .. LevelToYearText(level) .. "抉择")
         end
@@ -794,6 +804,58 @@ end
 RefreshPendingEntry()
 RefreshHistory()
 RefreshWeaponPage()
+
+-- ==========================================
+-- 核心培养页的「尚未解锁」占位
+-- ==========================================
+-- 第十五年之前，整页盖一层接近书页的米黄色，只显示解锁提示。
+-- 书签不再拦入口，玩家点进去看到的就是这一页。
+local corePanel = AP_Panels and AP_Panels[4]
+if corePanel then
+    -- 锁层直接用 Book.tga 的同一块纹理铺回去：书框纹理和书页质感都保留
+    local lockLayer = CreateFrame("Frame", "AP_FateCoreLock", corePanel)
+    lockLayer:SetAllPoints(corePanel)
+    -- 高于核心 UI（左侧按钮最高 left+30），但低于右上角的关闭按钮
+    lockLayer:SetFrameLevel(corePanel:GetFrameLevel() + 35)
+    lockLayer:EnableMouse(true) -- 挡住下面被盖住的核心 UI 按钮
+
+    local lockBg = lockLayer:CreateTexture(nil, "BACKGROUND")
+    lockBg:SetAllPoints()
+    lockBg:SetTexture(AP_Theme.media .. "Book.tga")
+    lockBg:SetTexCoord(0, 900 / 1024, 0, 650 / 1024)
+    lockBg:SetVertexColor(0.84, 0.78, 0.70)
+
+    -- 核心页的 Deco_4 星芒也一起铺上，占位页和解锁后纹理一致
+    local lockDeco = lockLayer:CreateTexture(nil, "BORDER")
+    lockDeco:SetAllPoints()
+    lockDeco:SetTexture(AP_Theme.media .. "Deco_4.tga")
+    lockDeco:SetTexCoord(0, 900 / 1024, 0, 650 / 1024)
+
+    local lockTitle = lockLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+    lockTitle:SetPoint("CENTER", corePanel, "CENTER", -225, 40)
+    lockTitle:SetFont(lockTitle:GetFont(), 28, "OUTLINE")
+    lockTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+    lockTitle:SetText("尚未解锁")
+
+    local lockDesc = lockLayer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    lockDesc:SetPoint("TOP", lockTitle, "BOTTOM", 0, -18)
+    lockDesc:SetWidth(340)
+    lockDesc:SetJustifyH("CENTER")
+    lockDesc:SetSpacing(4)
+    lockDesc:SetFont(lockDesc:GetFont(), 16, "")
+    lockDesc:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
+    lockDesc:SetText("第十五年，听见核心技能的回应后，这里才会开启。")
+
+    function AP_RefreshCoreLock()
+        EnsureFateDB()
+        local level = UnitLevel("player") or 1
+        local unlocked = level >= 15
+            and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
+        -- 锁层用书页纹理盖住核心 UI，解锁后收起
+        lockLayer:SetShown(not unlocked)
+    end
+    AP_RefreshCoreLock()
+end
 
 -- ==========================================
 -- 3. 弹窗：暗幕 + 居中卡片
@@ -1024,6 +1086,9 @@ confirmBtn:SetScript("OnClick", function()
     CommitChoice(currentLevel)
 end)
 
+-- 第十年的武器卡会用到这张故事卡，先声明，稍后再创建
+local coreCard
+
 -- ==========================================
 -- 第十年：灵魂武器展示卡
 -- ==========================================
@@ -1080,6 +1145,7 @@ local function ShowWeapon()
     cardPrompt:Hide()
     for _, btn in ipairs(optionButtons) do btn:Hide() end
     confirmBtn:Hide()
+    coreCard:Hide()
     weaponCard:Show()
 
     bookWasShownBeforeChoice = AP_MainFrame and AP_MainFrame:IsShown() or false
@@ -1117,7 +1183,96 @@ acceptWeaponBtn:SetScript("OnClick", function()
     RefreshWeaponPage()
     RefreshPendingEntry()
     RefreshHistory()
+    if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
     print("|cffffd700[AP]|r 你得到了「" .. tostring(w.name) .. "」，暂时用得顺手。")
+end)
+
+-- ==========================================
+-- 第十五年：核心技能解锁故事卡
+-- ==========================================
+coreCard = CreateFrame("Frame", nil, card, "BackdropTemplate")
+coreCard:SetSize(190, 470)
+coreCard:SetPoint("CENTER", card, "CENTER", 0, -8)
+coreCard:SetBackdrop({
+    bgFile   = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 2,
+})
+coreCard:SetBackdropColor(0.09, 0.08, 0.07, 0.98)
+coreCard:SetBackdropBorderColor(0.72, 0.55, 0.25, 1)
+coreCard:Hide()
+
+local coreRing = coreCard:CreateTexture(nil, "ARTWORK")
+coreRing:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+coreRing:SetSize(76, 76)
+coreRing:SetPoint("TOP", coreCard, "TOP", 0, -30)
+coreRing:SetVertexColor(0.85, 0.68, 0.35)
+
+local coreIcon = coreCard:CreateTexture(nil, "ARTWORK")
+coreIcon:SetSize(54, 54)
+coreIcon:SetPoint("CENTER", coreRing, "CENTER", 0, 0)
+coreIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+
+local coreNameFS = coreCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+coreNameFS:SetPoint("TOP", coreCard, "TOP", 0, -110)
+coreNameFS:SetWidth(166)
+coreNameFS:SetJustifyH("CENTER")
+coreNameFS:SetFont(coreNameFS:GetFont(), 18, "OUTLINE")
+coreNameFS:SetTextColor(0.92, 0.78, 0.42)
+
+local coreStoryFS = coreCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+coreStoryFS:SetPoint("TOP", coreCard, "TOP", 0, -142)
+coreStoryFS:SetWidth(166)
+coreStoryFS:SetJustifyH("CENTER")
+coreStoryFS:SetSpacing(3)
+coreStoryFS:SetFont(coreStoryFS:GetFont(), 14, "")
+coreStoryFS:SetTextColor(0.85, 0.82, 0.75)
+
+local pendingCoreUnlock = false
+
+local function ShowCoreStory()
+    EnsureFateDB()
+    local originTitle = (AP_DB.fate.choices[1] and AP_DB.fate.choices[1].title) or "出身"
+    coreNameFS:SetText("核心技能")
+    coreIcon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+    coreStoryFS:SetText(string.format(CORE_STORY, originTitle))
+    pendingCoreUnlock = true
+
+    cardTitle:Hide()
+    cardPrompt:Hide()
+    for _, btn in ipairs(optionButtons) do btn:Hide() end
+    confirmBtn:Hide()
+    weaponCard:Hide()
+    coreCard:Show()
+
+    bookWasShownBeforeChoice = AP_MainFrame and AP_MainFrame:IsShown() or false
+    if AP_MainFrame and bookWasShownBeforeChoice then
+        AP_MainFrame:Hide()
+    end
+    overlay:Show()
+end
+
+local acceptCoreBtn = CreateFrame("Button", nil, coreCard, "UIPanelButtonTemplate")
+acceptCoreBtn:SetSize(160, 32)
+acceptCoreBtn:SetPoint("BOTTOM", coreCard, "BOTTOM", 0, 22)
+acceptCoreBtn:SetText("我明白了")
+acceptCoreBtn:SetScript("OnClick", function()
+    if not pendingCoreUnlock then return end
+    pendingCoreUnlock = false
+    EnsureFateDB()
+
+    AP_DB.fate.choices[15] = {
+        title = "核心技能",
+        text = "你第一次听见了核心技能的回应。",
+        time = time(),
+    }
+
+    CloseFateOverlay()
+    RefreshPendingEntry()
+    RefreshHistory()
+    if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
+    if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
+    print("|cffffd700[AP]|r 你解锁了核心技能培养。")
 end)
 
 -- 3 张卡时用 190 宽，4 张卡时用 150 宽；始终保持整体居中。
@@ -1151,6 +1306,12 @@ local function ShowChoice(level, factionOverride)
         return
     end
 
+    -- 第十五年：核心技能解锁故事卡
+    if d.mode == "core" then
+        ShowCoreStory()
+        return
+    end
+
     local faction = factionOverride or GetPlayerFaction()
     local options = GetOptionsFor(d, faction)
     if not options or #options == 0 then return end
@@ -1169,6 +1330,7 @@ local function ShowChoice(level, factionOverride)
     cardTitle:Show()
     cardPrompt:Show()
     weaponCard:Hide()
+    coreCard:Hide()
     confirmBtn:Show()
 
     cardTitle:SetText(d.title or ("大战之后 · 第 " .. level .. " 年"))
@@ -1365,8 +1527,17 @@ clearBtn:SetScript("OnClick", function()
     EnsureFateDB()
     AP_DB.fate.choices = {}
     AP_DB.fate.conversions = {}
+    -- 旧武器和异类记录也一起清掉，否则人物卡第二个图标仍会亮
+    AP_DB.fate.weapon = nil
+    AP_DB.fate.factionChosen = nil
+    AP_DB.fate.alienFaction = nil
+    RefreshWeaponPage()
     RefreshPendingEntry()
     RefreshHistory()
+    -- 清空后立刻刷新书签、核心页锁层和人物卡小图标，不用重载界面
+    if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
+    if AP_RefreshCoreLock then AP_RefreshCoreLock() end
+    if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
     print("|cffffd700[AP]|r 已清空全部抉择记录。")
 end)
 

@@ -121,6 +121,9 @@ local function ApplyTabLayout(tab)
 end
 
 local function SelectTab(index)
+    -- 每次进入核心页都重新判定一次锁层，避免清空存档后仍显示旧内容
+    if index == 4 and AP_RefreshCoreLock then AP_RefreshCoreLock() end
+
     -- 职业流派书签 5 级才解锁；没到等级时点了只提示，不切页
     if index == 2 then
         local level = (UnitLevel and UnitLevel("player")) or 1
@@ -139,12 +142,8 @@ local function SelectTab(index)
         if tabDeco[index] then
             AP_MainFrame.decoArt:SetTexture(MEDIA .. tabDeco[index])
         end
-        -- 核心培养页不叠花纹：Deco_4 的图案会在标题右侧形成几个淡色窄框
-        if index == 4 then
-            AP_MainFrame.decoArt:Hide()
-        else
-            AP_MainFrame.decoArt:Show()
-        end
+        -- 核心培养页也显示花纹：Deco_4 星芒
+        AP_MainFrame.decoArt:Show()
     end
 
     for i = 1, #AP_Tabs do
@@ -449,16 +448,22 @@ CheckBrand()
 -- 首次进入默认打开职业流派页；没到 5 级时先停在设定页
 SelectTab(((UnitLevel and UnitLevel("player")) or 1) >= 5 and 2 or 1)
 
--- 5 级前把职业流派书签变暗，提示还没解锁
+-- 书签解锁状态：流派 5 级解锁，核心技能等第十五年命运抉择
 function AP_RefreshFlavorTabLock()
     local level = (UnitLevel and UnitLevel("player")) or 1
-    local locked = level < 5
+    local flavorLocked = level < 5
+    local coreUnlocked = level >= 15
+        and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
     for i = 1, #AP_Tabs do
         local tab = AP_Tabs[i]
         if tab.pageIndex == 2 then
-            tab:SetAlpha(locked and 0.45 or 1)
+            tab:SetAlpha(flavorLocked and 0.45 or 1)
+        elseif tab.pageIndex == 4 then
+            tab:SetAlpha(coreUnlocked and 1 or 0.45)
         end
     end
+    -- 核心页不拦入口，未解锁时由 Fate.lua 在页面上铺“尚未解锁”占位
+    if AP_RefreshCoreLock then AP_RefreshCoreLock() end
 end
 AP_RefreshFlavorTabLock()
 
