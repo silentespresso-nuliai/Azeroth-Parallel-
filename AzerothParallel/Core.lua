@@ -123,6 +123,8 @@ end
 local function SelectTab(index)
     -- 每次进入核心页都重新判定一次锁层，避免清空存档后仍显示旧内容
     if index == 4 and AP_RefreshCoreLock then AP_RefreshCoreLock() end
+    -- 进入灵魂武器页时重算待选，18/19 级要看流派称谓等级
+    if index == 3 and AP_Fate and AP_Fate.RefreshPending then AP_Fate.RefreshPending() end
 
     -- 职业流派书签 5 级才解锁；没到等级时点了只提示，不切页
     if index == 2 then

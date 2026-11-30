@@ -196,6 +196,8 @@ function FlavorManager.AddReputation(amount)
         FlavorManager.AddHistory("头衔变更为 " .. newTier.name)
     end
     if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+    -- 流派称谓升级后，18/19 级抉择可能刚好满足条件
+    if AP_Fate and AP_Fate.RefreshPending then AP_Fate.RefreshPending() end
 end
 
 AP_FlavorManager = FlavorManager
