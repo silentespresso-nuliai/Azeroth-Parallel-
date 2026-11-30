@@ -522,6 +522,24 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         end
         return
     end
+    -- /AP admin：切换调试身份（只有自己调试用，不影响其他玩家）
+    if cmd == "admin" then
+        if AP_Fate and AP_Fate.ToggleAdmin then
+            AP_Fate.ToggleAdmin()
+        else
+            print("|cffffd700[AP]|r 命运模块未加载。")
+        end
+        return
+    end
+    -- /AP fate：打开命运调试面板，可跳过等级逐个点开抉择
+    if cmd == "fate" then
+        if AP_Fate and AP_Fate.OpenAdminPanel then
+            AP_Fate.OpenAdminPanel()
+        else
+            print("|cffffd700[AP]|r 命运模块未加载。")
+        end
+        return
+    end
     -- 如果没加参数，或者输入其他内容，就开关面板
     if AP_MainFrame:IsShown() then AP_MainFrame:Hide() else AP_MainFrame:Show() end
 end

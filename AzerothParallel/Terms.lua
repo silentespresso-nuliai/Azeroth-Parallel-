@@ -1156,6 +1156,19 @@ AP_Terms["HUNTER"] = {
         { category = "陷阱", official = "冰冻陷阱", alias = "荒野冰阱" },
         { category = "技能", official = "稳固射击", alias = "沉稳定射" },
     },
+
+    -- 哨兵：边境侦察与守望。技能名围绕“警戒、鹰眼、哨位”来写，
+    -- 和其他猎人流派一样，只替换动作条 / 技能书 / 鼠标提示里的显示名。
+    ["Sentinel"] = {
+        { category = "技能", official = "猎人印记", alias = "哨戒印记" },
+        { category = "技能", official = "瞄准射击", alias = "鹰眼射击" },
+        { category = "技能", official = "多重射击", alias = "警戒齐射" },
+        { category = "技能", official = "急速射击", alias = "哨戒速射" },
+        { category = "技能", official = "逃脱", alias = "哨位撤离" },
+        { category = "技能", official = "召唤宠物", alias = "召唤哨鹰" },
+        { category = "技能", official = "假死", alias = "哨兵装死" },
+        { category = "陷阱", official = "冰冻陷阱", alias = "边境冰阱" },
+    },
 }
 
 -- ============================================================

@@ -73,6 +73,8 @@ local THEMES = {
         Rifleman = { name = "火药", color = { 0.9, 0.55, 0.2 }, styles = { "rise", "pulse" } },
         ShadowHunter = { name = "巫毒", color = { 0.55, 0.35, 0.75 }, styles = { "orbit", "rise" } },
         WildHunter = { name = "荒野", color = { 0.6, 0.5, 0.3 }, styles = { "fall", "orbit" } },
+        -- 哨兵：月光银蓝色，粒子缓慢下落并脉冲，像夜里巡哨时明灭的灯火。
+        Sentinel = { name = "月哨", color = { 0.62, 0.78, 0.95 }, styles = { "fall", "pulse" } },
     },
     SHAMAN = {
         StandardShaman = { name = "元素火", color = { 1, 0.5, 0.2 }, styles = { "rise", "orbit" } },
