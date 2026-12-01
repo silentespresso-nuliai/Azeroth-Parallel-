@@ -299,6 +299,8 @@ AP_FlavorData = {
                 id = "StandardWarrior",
                 name = "狮盾近卫",
                 reqFaction = "Alliance",
+                -- 默认种族：联盟四个种族，1 级共用同一组出身
+                races = { "Human", "Dwarf", "NightElf", "Gnome" },
                 icon = "Interface\\Icons\\INV_Sword_04",
                 description = "为联盟而战的正规军士兵。狮盾近卫在号角声中列队，在盾牌之后守住阵线。\n\n他们不追求个人荣耀，而是用纪律把整个联盟的防线连在一起。\n\n你站在哪里，防线就在哪里。",
                 tiers = MakeTiers("近卫", { "军士", "百夫长", "联盟将官", "联盟元帅" })
@@ -307,6 +309,8 @@ AP_FlavorData = {
                 id = "HordeWarrior",
                 name = "血旗战士",
                 reqFaction = "Horde",
+                -- 默认种族：部落四个种族，1 级共用同一组出身
+                races = { "Orc", "Scourge", "Tauren", "Troll" },
                 icon = "Interface\\Icons\\INV_Axe_04",
                 description = "部落的战士在血与火中长大，他们用战旗记录每一场胜利，也记录每一位倒下的兄弟。\n\n血旗战士不问为何而战，只问谁与自己并肩。\n\n旗帜在你手里，别让它倒下。",
                 tiers = MakeTiers("战士", { "旗手", "战团队长", "血旗战将", "战争领袖" })
@@ -315,6 +319,8 @@ AP_FlavorData = {
                 id = "MercenaryWarrior",
                 name = "自由佣兵",
                 reqFaction = "Neutral",
+                -- 中立流派，没有默认种族；1 级不出身，5 级可选
+                races = {},
                 icon = "Interface\\Icons\\INV_Misc_Coin_01",
                 description = "不问对错，只认合同。自由佣兵走过每一座城市、每一片战场，卖的是剑，也是命。\n\n有人鄙视他们，也有人离不开他们。\n\n报酬收好了，该上路了。",
                 tiers = MakeTiers("佣兵", { "老练佣兵", "佣兵队长", "传奇佣兵", "佣兵王" })
@@ -323,6 +329,8 @@ AP_FlavorData = {
                 id = "TavernBrawler",
                 name = "酒馆打手",
                 reqFaction = "Neutral",
+                -- 中立流派，没有默认种族；1 级不出身，5 级可选
+                races = {},
                 icon = "Interface\\Icons\\INV_Mace_01",
                 description =
                 "没有军队，没有军功，只有一间酒馆和一群喝多了的客人。酒馆打手的战场是吧台和桌椅，武器是啤酒杯和板凳。\n\n他们的规矩只有一条：砸坏的东西，记在对方账上。老板娘说他们是店里的镇店之宝，也是最贵的损耗。\n\n今晚也有人要被扔出去。希望不是你。",

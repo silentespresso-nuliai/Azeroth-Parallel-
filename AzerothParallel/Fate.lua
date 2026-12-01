@@ -1802,6 +1802,238 @@ CLASS_CONFIGS.MAGE = {
     },
 }
 
+-- ==========================================
+-- 1.10 战士：狮盾近卫 / 血旗战士 / 自由佣兵 / 酒馆打手
+-- ==========================================
+-- 1 级做三个出身组：
+--   联盟种族 → 狮盾近卫，部落种族 → 血旗战士，天裔 → 单独一组。
+-- 自由佣兵、酒馆打手是中立流派，1 级没有出身组，5 级可选。
+-- 天裔不属于联盟/部落，所以它的出身组没有默认流派（faction = nil）。
+local WARRIOR_LEVELS = {
+    [1] = {
+        title = "大战之后 · 第一年",
+        prompt = "你的过去，决定你从何处出发。",
+        factions = {
+            -- 联盟：人类 / 矮人 / 暗夜精灵 / 侏儒
+            StandardWarrior = {
+                {
+                    title = "暴风城的列兵",
+                    icon = "Interface\\Icons\\INV_Sword_04",
+                    text = "你在暴风城的操场上站过整整一年，靴子磨破了两双。",
+                },
+                {
+                    title = "铁炉堡的盾手",
+                    icon = "Interface\\Icons\\INV_Shield_05",
+                    text = "你在铁炉堡的城门前举过盾，挡过雪崩，也挡过兽人的斧头。",
+                },
+                {
+                    title = "哨兵的替补",
+                    icon = "Interface\\Icons\\Ability_Hunter_Pathfinding",
+                    text = "你原本只是哨兵队里的替补，直到某天前面的人没有回来。",
+                },
+            },
+            -- 部落：兽人 / 亡灵 / 牛头人 / 巨魔
+            HordeWarrior = {
+                {
+                    title = "血旗营的新兵",
+                    icon = "Interface\\Icons\\INV_Axe_04",
+                    text = "你在血旗营里学会的第一件事，是替倒下的同伴把旗扶起来。",
+                },
+                {
+                    title = "雷霆崖的守卫",
+                    icon = "Interface\\Icons\\INV_Mace_01",
+                    text = "你在雷霆崖的升降梯旁站过岗，见过太多人从这里离开。",
+                },
+                {
+                    title = "亡灵的掘墓人",
+                    icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                    text = "你死后被编进了战斗队列，骨头还没长好就先学会了挥斧。",
+                },
+            },
+            -- 天裔：不属于任何阵营的战士
+            TianyiWarrior = {
+                {
+                    title = "无旗的守卫",
+                    icon = "Interface\\Icons\\INV_Sword_04",
+                    text = "你没有向任何旗帜宣誓过，只守过一座没有名字的哨塔。",
+                },
+                {
+                    title = "边境的老兵",
+                    icon = "Interface\\Icons\\INV_Shield_05",
+                    text = "你在边境打了太多年的仗，已经分不清自己是在守什么。",
+                },
+                {
+                    title = "被放逐的队长",
+                    icon = "Interface\\Icons\\INV_Axe_04",
+                    text = "你带着一队人活了下来，却被自己的族人赶了出来。",
+                },
+            },
+        },
+    },
+
+    [2] = {
+        title = "大战之后 · 第二年",
+        prompt = "选择你的第二故乡。",
+        mode = "hometown",
+        factions = {
+            StandardWarrior = {
+                title = "狮盾近卫",
+                icon = "Interface\\Icons\\INV_Sword_04",
+                textHome = "你生来便在联盟的号角声里长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一场战役让你站进了联盟的队列，军旗恰好在你面前升起。",
+            },
+            HordeWarrior = {
+                title = "血旗战士",
+                icon = "Interface\\Icons\\INV_Axe_04",
+                textHome = "你生来便在部落的血旗下长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一场厮杀让你和部落的战士背靠背活了下来，血旗恰好没有倒。",
+            },
+            MercenaryWarrior = {
+                title = "自由佣兵",
+                icon = "Interface\\Icons\\INV_Misc_Coin_01",
+                textHome = "你生来便知道刀剑可以换钱，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一张合同恰好需要一个能打的人。",
+            },
+            TavernBrawler = {
+                title = "酒馆打手",
+                icon = "Interface\\Icons\\INV_Mace_01",
+                textHome = "你生来便知道拳头能解决大多数问题，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一间酒馆的老板娘恰好缺一个能把人扔出去的家伙。",
+            },
+        },
+    },
+
+    [5] = {
+        title = "大战之后 · 第五年",
+        prompt = "流派在这一年开启。",
+        mode = "faction",
+        factions = {
+            StandardWarrior = {
+                title = "狮盾近卫",
+                icon = "Interface\\Icons\\INV_Sword_04",
+                text = "你在联盟的军旗下宣誓，盾牌和身边的人一起立正。",
+                alienText = "号角响到一半停了。",
+            },
+            HordeWarrior = {
+                title = "血旗战士",
+                icon = "Interface\\Icons\\INV_Axe_04",
+                text = "你接过血旗，旗面上的旧血和新血混在一起。",
+                alienText = "血旗在你手里沉了一下。",
+            },
+            MercenaryWarrior = {
+                title = "自由佣兵",
+                icon = "Interface\\Icons\\INV_Misc_Coin_01",
+                text = "你在合同上按下手印，对方把第一袋金币推了过来。",
+                alienText = "对方把合同收了回去。",
+            },
+            TavernBrawler = {
+                title = "酒馆打手",
+                icon = "Interface\\Icons\\INV_Mace_01",
+                text = "老板娘把围裙扔给你，说今晚的场子归你管。",
+                alienText = "老板娘看了你一眼，把围裙收了回去。",
+            },
+        },
+    },
+}
+
+-- 8~45 级复用德鲁伊的通用旅程
+for lv = 8, 45 do
+    if LEVEL_DATA[lv] then
+        WARRIOR_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
+    end
+end
+
+CLASS_CONFIGS.WARRIOR = {
+    order = { "StandardWarrior", "HordeWarrior", "MercenaryWarrior", "TavernBrawler" },
+
+    factionNames = {
+        StandardWarrior = "狮盾近卫",
+        HordeWarrior = "血旗战士",
+        MercenaryWarrior = "自由佣兵",
+        TavernBrawler = "酒馆打手",
+    },
+    groupNames = {
+        StandardWarrior = "狮盾近卫",
+        HordeWarrior = "血旗战士",
+        TianyiWarrior = "天裔",
+    },
+
+    -- 种族 → 出身组。天裔是自定义种族，单独一组，没有默认流派。
+    raceGroups = {
+        { match = { "human", "人类" }, group = "StandardWarrior", faction = "StandardWarrior" },
+        { match = { "dwarf", "矮人" }, group = "StandardWarrior", faction = "StandardWarrior" },
+        { match = { "nightelf", "night elf", "暗夜精灵" }, group = "StandardWarrior", faction = "StandardWarrior" },
+        { match = { "gnome", "侏儒" }, group = "StandardWarrior", faction = "StandardWarrior" },
+        { match = { "orc", "兽人" }, group = "HordeWarrior", faction = "HordeWarrior" },
+        { match = { "scourge", "undead", "亡灵", "被遗忘者" }, group = "HordeWarrior", faction = "HordeWarrior" },
+        { match = { "tauren", "牛头人" }, group = "HordeWarrior", faction = "HordeWarrior" },
+        { match = { "troll", "巨魔" }, group = "HordeWarrior", faction = "HordeWarrior" },
+        { match = { "tianyi", "天裔", "skyborn" }, group = "TianyiWarrior", faction = nil },
+    },
+    fallbackAlliance = "StandardWarrior",
+    fallbackHorde = "HordeWarrior",
+
+    -- 武器类型在同一职业内不重复：
+    --   狮盾近卫 → 盾牌，血旗战士 → 双手斧，
+    --   自由佣兵 → 长柄武器，酒馆打手 → 单手锤。
+    weapons = {
+        StandardWarrior = { name = "狮心之盾", type = "盾牌",
+                            desc = "盾面上有一道没补上的裂痕，据说是替某位元帅挡下的。" },
+        HordeWarrior = { name = "血旗", type = "双手斧",
+                         desc = "斧刃上的缺口一个接一个，每一个都记得一场仗。" },
+        MercenaryWarrior = { name = "佣金", type = "长柄武器",
+                             desc = "杆上刻着一串数字，是这些年攒下来的报酬，也是没结清的账。" },
+        TavernBrawler = { name = "打烊", type = "单手锤",
+                          desc = "锤头包着一层铁皮，敲过钉子，也敲过不听话的客人。" },
+    },
+    weaponIcons = {
+        StandardWarrior = "Interface\\Icons\\INV_Shield_05",
+        HordeWarrior = "Interface\\Icons\\INV_Axe_04",
+        MercenaryWarrior = "Interface\\Icons\\INV_Spear_05",
+        TavernBrawler = "Interface\\Icons\\INV_Mace_01",
+    },
+    -- 25 级绿字后替换的武器描述
+    upgradeDescs = {
+        StandardWarrior = "狮心之盾的裂痕里渗出一层绿光，像有人在里面重新焊了一遍。",
+        HordeWarrior = "血旗的刃口亮起绿光，那些缺口看起来不再那么刺眼。",
+        MercenaryWarrior = "佣金的杆上亮起绿光，那串数字自己多了一位。",
+        TavernBrawler = "打烊的锤头亮起绿光，铁皮下面像是有什么在应和。",
+    },
+    -- 35 级蓝色品质：武器描述换成更沉重的写法
+    legendDescs = {
+        StandardWarrior = "狮心之盾的绿光沉成深蓝，裂痕彻底合上了。你举起它时，能听见身后很多人同时站稳的声音。",
+        HordeWarrior = "血旗的绿光沉成深蓝，斧刃上的缺口都还在，但你已经不觉得它们难看了。",
+        MercenaryWarrior = "佣金的绿光沉成深蓝，杆上的数字终于停住了。最下面多了一行：已结清。",
+        TavernBrawler = "打烊的绿光沉成深蓝，锤头安静下来。你听见酒馆里有人在笑，也有人在喊你的名字。",
+    },
+    -- 35 级蓝色品质：署名换成各流派代表人物的台词
+    legendQuotes = {
+        StandardWarrior = { text = "你站在哪里，防线就在哪里。", author = "联盟元帅" },
+        HordeWarrior = { text = "旗帜在你手里，别让它倒下。", author = "血旗战将" },
+        MercenaryWarrior = { text = "报酬收好了，该上路了。", author = "佣兵王" },
+        TavernBrawler = { text = "砸坏的东西，记在对方账上。", author = "酒馆老板娘" },
+    },
+    -- 第十年的故事模板
+    weaponStories = {
+        StandardWarrior = "你从第一年那段「%s」的过去一路走来，身边一直带着这面旧盾。它不锋利，也不漂亮，只是用得顺手。你随手在背面刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        HordeWarrior = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧斧。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        MercenaryWarrior = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧长柄。它不锋利，也不漂亮，只是用得顺手。你随手在杆上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        TavernBrawler = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧锤。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+    },
+    coreStory = CORE_STORY,
+    levels = WARRIOR_LEVELS,
+    -- 35 级蓝品质的升级故事：战士版
+    legendStory = "绿光没有熄灭，只是慢慢沉了下去，变成一层更深的蓝。你忽然想起一些不属于你的记忆：号角、盾牌后面的呼吸、还有一句没喊出口的名字。远处似乎有人看着你，又似乎只是风。你握紧武器——它不再是顺手的东西了。",
+
+    debugFactions = {
+        { label = "联盟",     group = "StandardWarrior", faction = "StandardWarrior" },
+        { label = "部落",     group = "HordeWarrior",    faction = "HordeWarrior" },
+        { label = "天裔",     group = "TianyiWarrior",   faction = nil },
+        { label = "自由佣兵", group = nil,                faction = "MercenaryWarrior" },
+        { label = "酒馆打手", group = nil,                faction = "TavernBrawler" },
+    },
+}
+
 -- 中文数字，用于「第一年 / 第二年」这种标题。
 local CN_NUM = { "零", "一", "二", "三", "四", "五", "六", "七", "八", "九" }
 local function LevelToYearText(level)
@@ -3279,9 +3511,11 @@ local function CommitChoice(level)
         time = time(),
     }
     if originGroup then record.group = originGroup end
-    if chosen then
-        record.faction = chosen
-        -- 1 级优先显示更细的出身组名，比如“白银之手·人类”
+    if chosen then record.faction = chosen end
+    -- 1 级优先显示更细的出身组名，比如“白银之手·人类”。
+    -- 天裔战士这类没有默认流派的出身组，chosen 会是 nil，
+    -- 但仍然要把“天裔”这个名字记进历史里。
+    if originGroup or chosen then
         record.factionName = (originGroup and C.groupNames and C.groupNames[originGroup])
             or (C.factionNames and C.factionNames[chosen]) or chosen
     end
