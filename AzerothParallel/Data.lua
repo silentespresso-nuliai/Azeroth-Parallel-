@@ -96,6 +96,9 @@ AP_FlavorData = {
                 id = "SilverHand",
                 name = "白银之手",
                 reqFaction = "Alliance",
+                -- 默认种族（raceFile）：人类是创立者，矮人是后期加入的学徒。
+                -- 命运系统的 1 级出身会再细分成“人类组 / 矮人组”。
+                races = { "Human", "Dwarf" },
                 icon = "Interface\\Icons\\INV_Hammer_01",
                 description =
                 "白银之手是人类与矮人圣骑士共同的传统，誓言比铠甲更重。\n\n它在第二次战争之后由最初的圣骑士们创立，也曾在背叛与堕落中受过考验，却始终没有熄灭。\n\n现在，圣光选择了你。你要证明这套誓言，在新的战场上依然有分量。",
@@ -105,7 +108,12 @@ AP_FlavorData = {
                 id = "Sunwalker",
                 name = "烈日行者",
                 reqFaction = "Horde",
-                icon = "Interface\\Icons\\Spell_Holy_Sunwell",
+                -- 默认种族：牛头人。当前版本暂时不能创建牛头人圣骑士，
+                -- 但流派本身保留，任何种族都可以在 5 级选择它（会被标为异类）。
+                races = { "Tauren" },
+                -- 不用 Spell_Holy_Sunwell / SealOfLight：前者是 TBC 图标，
+                -- 后者在 Forever 客户端里也是空白；HolyBolt 已确认能显示。
+                icon = "Interface\\Icons\\Spell_Holy_HolyBolt",
                 description =
                 "烈日行者是牛头人圣骑士的传统，他们追随太阳神安舍，把光明看作草原上的第一缕晨曦。\n\n他们不靠厚重的板甲，而是以誓言与部族的信任守护同伴。这个名字既是荣耀，也是承诺。\n\n现在，太阳正在你的身后升起。",
                 tiers = MakeTiers("行者", { "晨光之盾", "正午之矛", "黎明使者", "日神化身" })
@@ -114,6 +122,8 @@ AP_FlavorData = {
                 id = "UndeadPaladin",
                 name = "灰烬誓约",
                 reqFaction = "Horde",
+                -- 默认种族：亡灵（客户端 raceFile 是 Scourge）。
+                races = { "Scourge" },
                 icon = "Interface\\Icons\\Spell_Shadow_DeathCoil",
                 description =
                 "死亡没有解除他们的誓言，只是让誓言变得更沉。灰烬誓约由那些在亡灵之躯中仍守着最后一点光明的圣骑士组成。\n\n他们不被生者完全接纳，也不愿被黑暗彻底吞没。苍白的圣光，是他们仅剩的一点体温。\n\n你守着的，是什么誓言？",
@@ -123,6 +133,8 @@ AP_FlavorData = {
                 id = "LoneOath",
                 name = "独行誓者",
                 reqFaction = "Neutral",
+                -- 中立流派没有默认种族：不归属任何旗帜的人都能走上这条路。
+                races = {},
                 icon = "Interface\\Icons\\Spell_Holy_SealOfSalvation",
                 description =
                 "没有教会，没有军团，也没有旗帜。独行誓者把誓言刻在自己身上，向圣光负责，也向自己负责。\n\n他们在各个阵营的边境游荡，有人称他们为异端，也有人在最黑暗的夜里等着他们出现。\n\n你的誓言，由你自己来定。",

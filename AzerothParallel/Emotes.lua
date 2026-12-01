@@ -1429,11 +1429,12 @@ local function MakeMiniButton(index, icon, tooltipText, onClick)
     btn.texture = tex -- 允许之后动态换图标（第一个小图标跟随流派）
 
     btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    btn.tooltipText = tooltipText
 
     btn:SetScript("OnEnter", function(self)
         self:SetBackdropColor(currentTheme.border[1], currentTheme.border[2], currentTheme.border[3], 0.35)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(tooltipText, 1, 0.85, 0.3)
+        GameTooltip:AddLine(self.tooltipText or tooltipText, 1, 0.85, 0.3)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function(self)
@@ -1492,10 +1493,18 @@ local function RefreshMiniLocks()
     local level = (UnitLevel and UnitLevel("player")) or 1
     local coreOk = level >= 15
         and AP_DB and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
-    if coreIcon then coreIcon:SetAlpha(coreOk and 1 or 0.35) end
+    if coreIcon then
+        coreIcon:SetAlpha(coreOk and 1 or 0.35)
+        coreIcon.tooltipText = coreOk and "核心奥义：打开核心页"
+            or "核心奥义：打开核心页（第十五年后）"
+    end
 
     local fateOk = AP_DB and AP_DB.fate and AP_DB.fate.weapon
-    if fateIcon then fateIcon:SetAlpha(fateOk and 1 or 0.35) end
+    if fateIcon then
+        fateIcon:SetAlpha(fateOk and 1 or 0.35)
+        fateIcon.tooltipText = fateOk and "灵魂武器：打开武器页"
+            or "灵魂武器：打开武器页（第十年后）"
+    end
 end
 UI.RefreshMiniLocks = RefreshMiniLocks
 RefreshMiniLocks()

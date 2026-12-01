@@ -3,8 +3,40 @@
 -- ==========================================
 
 AP_DB = AP_DB or {}
+
+-- ------------------------------------------
+-- 角色隔离（小白版）：
+--   同一账号下可能有多个角色，以前的命运抉择、灵魂武器、
+--   职业流派声望/称谓/履历都直接挂在 AP_DB 上，会互相覆盖。
+--   现在统一放进 AP_DB.charData[「服务器-角色名」]，
+--   再把 AP_DB.fate / AP_DB.flavor 指向“当前角色”那一份，
+--   这样所有旧代码继续读写 AP_DB.fate / AP_DB.flavor 即可，不用全改。
+-- ------------------------------------------
+local function GetCharKey()
+    local realm = (GetRealmName and GetRealmName()) or "?"
+    local name = UnitName("player") or "?"
+    return realm .. "-" .. name
+end
+
+AP_DB.charData = AP_DB.charData or {}
+local layoutKey = GetCharKey()
+local charData = AP_DB.charData[layoutKey]
+if not charData then
+    charData = {}
+    AP_DB.charData[layoutKey] = charData
+end
+
+-- 老版本存档是账号级的：第一次升级到角色隔离时，
+-- 把当前这份 fate / flavor 直接归给当前角色，避免记录凭空消失。
+if not charData.fate then charData.fate = AP_DB.fate end
+if not charData.flavor then charData.flavor = AP_DB.flavor end
+charData.fate = charData.fate or {}
+charData.flavor = charData.flavor or {}
+
+AP_DB.fate = charData.fate
+AP_DB.flavor = charData.flavor
+
 AP_DB.danmaku = AP_DB.danmaku or {}
-AP_DB.flavor = AP_DB.flavor or {}
 
 local MEDIA = "Interface\\AddOns\\AzerothParallel\\Media\\"
 

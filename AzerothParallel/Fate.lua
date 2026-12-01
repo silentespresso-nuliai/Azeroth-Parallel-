@@ -3,13 +3,14 @@
 -- ==========================================
 -- 玩法说明（小白版）：
 --   1. 角色升到指定等级时，屏幕中央会压暗并弹出一张「抉择卡片」；
---   2. 卡片里的选项全部来自德鲁伊.xlsx，目前只实装 1 级（大战之后第一年）；
---   3. 1 级抉择按「种族」决定看哪一组：暗夜精灵/牛头人/巨魔/天裔各三选一；
+--   2. 每个职业的数据打包在 CLASS_CONFIGS 里：德鲁伊、圣骑士已实装到 45 级；
+--   3. 1 级抉择按「种族」决定看哪一组出身（group），5 级再自由选择流派（faction）；
 --   4. 选完之后永久记录，不可以改；弹窗不会写进书页；
 --   5. 书页第四个书签（现在叫「灵魂武器」）：
---        左页 → 给「灵魂武器」留位置；
+--        左页 → 灵魂武器；
 --        右页 → 记录玩家做过的每一次抉择。
---   6. 以后加 2 级、5 级、8 级……时，只要往 LEVEL_DATA 里补数据即可。
+--   6. 以后加新职业时，只要在 CLASS_CONFIGS 里补一份配置；
+--      加新等级时，往该职业的 levels 里补数据即可。
 --
 -- 注意：弹窗是深色覆盖层，书页是浅色羊皮纸，两套配色不要混用。
 
@@ -36,23 +37,9 @@ local MEDIA = (AP_Theme and AP_Theme.media) or "Interface\\AddOns\\AzerothParall
 -- ==========================================
 -- 1. 数据：种族 → 流派 → 三条渊源
 -- ==========================================
--- 1 级时流派还没解锁（5 级才选流派），所以这里按玩家种族决定看到哪一组。
--- 如果以后某个种族不在表里，就按阵营给一个兜底，避免弹窗打不开。
-local RACE_TO_FACTION = {
-    NightElf = "Cenarius",    -- 暗夜精灵 → 塞纳里奥
-    Tauren   = "Runetotem",   -- 牛头人   → 符文图腾
-    Troll    = "Loa",         -- 巨魔     → 洛阿德鲁伊
-    Tianyi   = "Nightclaw",   -- 天裔（自定义种族的 token 可能不叫 Tianyi）
-}
-
--- 自定义种族的 raceFile 不确定时，用本地化种族名再兜一次。
--- 中文客户端里天裔会显示为「天裔」，这样就不会被误判成部落默认的牛头人。
-local RACE_NAME_TO_FACTION = {
-    ["暗夜精灵"] = "Cenarius",
-    ["牛头人"]   = "Runetotem",
-    ["巨魔"]     = "Loa",
-    ["天裔"]     = "Nightclaw",
-}
+-- 1 级时流派还没解锁（5 级才选流派），所以按玩家种族决定看到哪一组。
+-- 种族映射现在统一写在后面的 CLASS_CONFIGS 里（每个职业一份），
+-- 这里保留德鲁伊的流派显示名，供配置表引用。
 
 local FACTION_NAMES = {
     Cenarius   = "塞纳里奥",
@@ -769,6 +756,332 @@ local LEVEL_DATA = {
     },
 }
 
+-- ==========================================
+-- 1.5 职业配置：命运系统按“当前职业”取数据
+-- ==========================================
+-- 小白版说明：
+--   以前这里只有德鲁伊一份数据，函数里到处直接写 LEVEL_DATA / WEAPONS。
+--   现在把每个职业的数据打包成一份“配置”，用 UnitClass 的返回值来取。
+--   以后加牧师、战士……只要在 CLASS_CONFIGS 里再补一份配置即可，
+--   下面那些流程函数都不用再改。
+--
+--   group    = 1 级“出身”分组。德鲁伊一个流派一组；
+--              圣骑士把白银之手拆成“人类组 / 矮人组”，所以 group 和 faction 分开。
+--   faction  = 5 级真正选择的流派，和 Data.lua 里的 factions[].id 对应。
+--   order    = 2 / 5 级弹窗里四张卡的固定排列顺序。
+local CLASS_CONFIGS = {}
+
+CLASS_CONFIGS.DRUID = {
+    order = { "Cenarius", "Runetotem", "Loa", "Nightclaw" },
+    factionNames = FACTION_NAMES,
+    groupNames = FACTION_NAMES,
+
+    -- 种族 → 出身组。match 里的词会同时和本地化种族名、raceFile 做包含匹配，
+    -- 这样自定义种族（比如天裔）认不准时也能兜住。
+    raceGroups = {
+        { match = { "nightelf", "night elf", "暗夜精灵" }, group = "Cenarius",   faction = "Cenarius" },
+        { match = { "tauren", "牛头人" },                  group = "Runetotem",  faction = "Runetotem" },
+        { match = { "troll", "巨魔" },                     group = "Loa",        faction = "Loa" },
+        { match = { "tianyi", "天裔", "skyborn" },         group = "Nightclaw",  faction = "Nightclaw" },
+    },
+    fallbackAlliance = "Cenarius",
+    fallbackHorde = "Runetotem",
+
+    weapons = WEAPONS,
+    weaponIcons = WEAPON_ICONS,
+    upgradeDescs = WEAPON_UPGRADE_DESCS,
+    legendDescs = WEAPON_LEGEND_DESCS,
+    legendQuotes = WEAPON_LEGEND_QUOTES,
+    weaponStories = WEAPON_STORIES,
+    coreStory = CORE_STORY,
+    levels = LEVEL_DATA,
+
+    -- 调试面板的“预览流派”按钮：group 给 1 级用，faction 给 2 / 5 级用。
+    debugFactions = {
+        { label = "塞纳里奥", group = "Cenarius",  faction = "Cenarius" },
+        { label = "符文图腾", group = "Runetotem", faction = "Runetotem" },
+        { label = "洛阿",     group = "Loa",       faction = "Loa" },
+        { label = "夜爪",     group = "Nightclaw", faction = "Nightclaw" },
+    },
+}
+
+-- 取当前角色的职业配置；未实装命运系统的职业返回 nil，所有入口会安静跳过。
+local function GetClassConfig()
+    local _, classFile = UnitClass("player")
+    return classFile and CLASS_CONFIGS[classFile]
+end
+
+-- ==========================================
+-- 1.6 圣骑士：白银之手 / 烈日行者 / 灰烬誓约 / 独行誓者
+-- ==========================================
+-- 武器类型在同一职业内不重复：
+--   白银之手 → 单手锤，烈日行者 → 长柄武器，
+--   灰烬誓约 → 双手剑，独行誓者 → 双手锤。
+-- 注意：圣骑士的武器名、图标、升级描述都直接内联在下面的
+-- CLASS_CONFIGS.PALADIN 里，不再单独占顶层 local 名额。
+-- Lua 5.1 一个文件顶层最多 200 个 local，职业一多就会顶到上限。
+
+local PALADIN_LEVELS = {
+    [1] = {
+        title = "大战之后 · 第一年",
+        prompt = "你的过去，决定你从何处出发。",
+        factions = {
+            -- 人类：白银之手的创立者，强调骑士精神与圣契美德
+            SilverHand_Human = {
+                {
+                    title = "洛丹伦的侍从",
+                    icon = "Interface\\Icons\\INV_Hammer_01",
+                    text = "你在洛丹伦的圣光教堂长大，替骑士们擦过铠甲、喂过战马，也在晨祷时听过乌瑟尔的旧事。",
+                },
+                {
+                    title = "提尔之手的守军",
+                    icon = "Interface\\Icons\\Ability_Warrior_ShieldWall",
+                    text = "你在提尔之手服役过。你见过白银之手最体面的年代，也见过它一夜之间分崩离析。",
+                },
+                {
+                    title = "战争中的遗孤",
+                    icon = "Interface\\Icons\\INV_Misc_Book_09",
+                    text = "兽人的战火带走了你的家人，一位老圣骑士把你从废墟里抱出来。你的誓言，从那天起就埋下了。",
+                },
+            },
+            -- 矮人：后期加入的学徒，把圣光信仰和锻造、重锤武艺结合
+            SilverHand_Dwarf = {
+                {
+                    title = "铁炉堡的铸锤匠",
+                    icon = "Interface\\Icons\\INV_Hammer_04",
+                    text = "你在铁炉堡的熔炉边长大，替圣骑士打了一辈子战锤。终于有一天，你决定自己也抡起一把。",
+                },
+                {
+                    title = "泰坦遗迹的学徒",
+                    icon = "Interface\\Icons\\INV_Misc_Gem_Stone_01",
+                    text = "你跟着勘探队进过泰坦遗迹，在冰冷的石壁上见过与圣光相似的符文。",
+                },
+                {
+                    title = "丹莫罗的巡逻兵",
+                    icon = "Interface\\Icons\\Ability_Hunter_Pathfinding",
+                    text = "你是丹莫罗山道的巡逻兵，用一把重锤守住过被雪崩封死的隘口。",
+                },
+            },
+            -- 亡灵：死亡没有解除誓言
+            UndeadPaladin = {
+                {
+                    title = "洛丹伦的旧骑士",
+                    icon = "Interface\\Icons\\Spell_Shadow_DeathCoil",
+                    text = "你曾是白银之手的骑士。在斯坦索姆之后，你以另一种样子醒来，却仍记得自己发过的誓。",
+                },
+                {
+                    title = "守墓人",
+                    icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                    text = "你死在瘟疫里，醒来时手里还攥着给战友立碑的锤子。",
+                },
+                {
+                    title = "不肯熄灭的人",
+                    icon = "Interface\\Icons\\Spell_Shadow_Shadowform",
+                    text = "黑暗游侠把你从战场上拖回来，想看看你什么时候熄灭。你偏偏没有。",
+                },
+            },
+            -- 独行誓者：没有种族概念，属于自认“不属于任何地方”的人
+            LoneOath = {
+                {
+                    title = "没有来处的人",
+                    icon = "Interface\\Icons\\INV_Misc_Bag_08",
+                    text = "你不记得自己属于哪个种族，也说不上来家乡在哪儿。你在路上长大，谁给你一口热汤，你就替谁挡一次刀。",
+                },
+                {
+                    title = "被通缉的异端",
+                    icon = "Interface\\Icons\\Spell_Holy_SealOfSalvation",
+                    text = "教会在通缉你，罪名是「不服从」。你只是不愿向一面没见过的旗帜下跪。",
+                },
+                {
+                    title = "拾到誓言的人",
+                    icon = "Interface\\Icons\\INV_Misc_Book_09",
+                    text = "你在战场上捡到一枚断掉的圣契徽章，把它擦干净别在胸口。没有人给你授勋——这个誓，是你自己发的。",
+                },
+            },
+        },
+    },
+
+    [2] = {
+        title = "大战之后 · 第二年",
+        prompt = "选择你的第二故乡。",
+        mode = "hometown",
+        factions = {
+            SilverHand = {
+                title = "白银之手",
+                icon = "Interface\\Icons\\INV_Hammer_01",
+                textHome = "你生来便在圣光的钟声里长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但机缘巧合下你被一名白银之手骑士收养，他的视线恰好落在了你身上。",
+            },
+            Sunwalker = {
+                title = "烈日行者",
+                icon = "Interface\\Icons\\Spell_Holy_HolyBolt",
+                textHome = "你生来便追逐着草原的晨曦，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但机缘巧合下你随商队走进了莫高雷，太阳神安舍的视线恰好落在了你身上。",
+            },
+            UndeadPaladin = {
+                title = "灰烬誓约",
+                icon = "Interface\\Icons\\Spell_Shadow_DeathCoil",
+                textHome = "你生来便背负着未散的誓言，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但死亡没能带走你全部的东西，灰烬里那点光恰好落在了你身上。",
+            },
+            LoneOath = {
+                title = "独行誓者",
+                icon = "Interface\\Icons\\Spell_Holy_SealOfSalvation",
+                textHome = "你生来便不属于任何旗帜，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但你从不觉得自己属于哪里，孤灯恰好照在了你身上。",
+            },
+        },
+    },
+
+    [5] = {
+        title = "大战之后 · 第五年",
+        prompt = "流派在这一年开启。",
+        mode = "faction",
+        factions = {
+            SilverHand = {
+                title = "白银之手",
+                icon = "Interface\\Icons\\INV_Hammer_01",
+                text = "你在圣光教堂前跪下，白银之手的誓言重新系在你肩上。",
+                alienText = "教堂的门在你面前关上了，他们闻得出你身上不属于这里的气味。",
+            },
+            Sunwalker = {
+                title = "烈日行者",
+                icon = "Interface\\Icons\\Spell_Holy_HolyBolt",
+                text = "你走上晨光里的高地，太阳神安舍认可了你。",
+                alienText = "烈日刺得你睁不开眼，草原对你保持着沉默。",
+            },
+            UndeadPaladin = {
+                title = "灰烬誓约",
+                icon = "Interface\\Icons\\Spell_Shadow_DeathCoil",
+                text = "你把最后一点体温压进誓言里，灰烬誓约接纳了你。",
+                alienText = "灰烬在你掌心冷了下去。",
+            },
+            LoneOath = {
+                title = "独行誓者",
+                icon = "Interface\\Icons\\Spell_Holy_SealOfSalvation",
+                text = "你没有向任何旗帜下跪，只是把誓言刻在了自己身上。",
+                alienText = "孤灯摇曳了一下，像在犹豫要不要认你。",
+            },
+        },
+    },
+}
+
+-- 8~45 级复用德鲁伊的通用旅程（中间等级复用通用故事）。
+-- 10 / 15 / 20 / 25 / 35 是模式驱动的自动节点，文本在通用逻辑里。
+-- 复制一份并把“部族”换成更中性的“同伴”，这样人类/矮人/亡灵圣骑士
+-- 读起来不别扭，同时不修改德鲁伊原来的数据。
+do
+    local function ReplaceClanWord(value)
+        if type(value) == "string" then
+            return (value:gsub("部族", "同伴"))
+        elseif type(value) == "table" then
+            local copy = {}
+            for k, v in pairs(value) do copy[k] = ReplaceClanWord(v) end
+            return copy
+        end
+        return value
+    end
+
+    for lv = 8, 45 do
+        if LEVEL_DATA[lv] then
+            PALADIN_LEVELS[lv] = ReplaceClanWord(LEVEL_DATA[lv])
+        end
+    end
+end
+
+CLASS_CONFIGS.PALADIN = {
+    order = { "SilverHand", "Sunwalker", "UndeadPaladin", "LoneOath" },
+
+    factionNames = {
+        SilverHand = "白银之手",
+        Sunwalker = "烈日行者",
+        UndeadPaladin = "灰烬誓约",
+        LoneOath = "独行誓者",
+    },
+    -- 1 级出身组名：人类和矮人都属于白银之手，但历史上是两拨人，
+    -- 所以两组各有自己的显示名。
+    groupNames = {
+        SilverHand_Human = "白银之手·人类",
+        SilverHand_Dwarf = "白银之手·矮人",
+        UndeadPaladin = "灰烬誓约",
+        LoneOath = "独行誓者",
+    },
+
+    -- 种族 → 出身组。亡灵在客户端的 raceFile 是 Scourge，
+    -- 本地化名可能是“亡灵”或“被遗忘者”，所以都列进 match。
+    raceGroups = {
+        { match = { "human", "人类" }, group = "SilverHand_Human", faction = "SilverHand" },
+        { match = { "dwarf", "矮人" }, group = "SilverHand_Dwarf", faction = "SilverHand" },
+        { match = { "scourge", "undead", "亡灵", "被遗忘者" }, group = "UndeadPaladin", faction = "UndeadPaladin" },
+    },
+    -- 其他种族（包括自定义种族）玩圣骑士时统一落到独行誓者：
+    -- 那一组出身就是“不记得自己属于哪个种族”的人。
+    fallbackAlliance = "LoneOath",
+    fallbackHorde = "LoneOath",
+
+    -- 武器类型在同一职业内不重复：
+    --   白银之手 → 单手锤，烈日行者 → 长柄武器，
+    --   灰烬誓约 → 双手剑，独行誓者 → 双手锤。
+    weapons = {
+        SilverHand = { name = "黎明誓锤", type = "单手锤",
+                       desc = "锤头刻着一圈褪色的圣契铭文，握柄被无数只手磨得发亮。" },
+        Sunwalker = { name = "正午之矛", type = "长柄武器",
+                      desc = "矛杆是草原上最直的硬木，矛尖在正午的日光下白得刺眼。" },
+        UndeadPaladin = { name = "余烬之誓", type = "双手剑",
+                          desc = "剑身有一道烧不化的裂痕，像一截还没冷透的灰。" },
+        LoneOath = { name = "孤灯", type = "双手锤",
+                     desc = "锤柄上绑着一盏小小的旧灯，灯芯早就不亮了，也没人舍得换。" },
+    },
+    weaponIcons = {
+        SilverHand = "Interface\\Icons\\INV_Hammer_04",
+        Sunwalker = "Interface\\Icons\\INV_Spear_05",
+        UndeadPaladin = "Interface\\Icons\\INV_Sword_04",
+        LoneOath = "Interface\\Icons\\INV_Hammer_02",
+    },
+    -- 25 级绿字后替换的武器描述
+    upgradeDescs = {
+        SilverHand = "黎明誓锤上的铭文渗出一层绿光，像清晨第一缕照进教堂的光。",
+        Sunwalker = "正午之矛的矛尖亮起绿光，像草原尽头升起的一小片晨色。",
+        UndeadPaladin = "余烬之誓的裂痕里透出绿光，那截灰好像又烫了一点。",
+        LoneOath = "孤灯那盏旧灯忽然亮起一点绿光，灯芯明明早就断了。",
+    },
+    -- 35 级蓝色品质：武器描述换成更沉重的写法
+    legendDescs = {
+        SilverHand = "黎明誓锤的绿光沉成深蓝，铭文像被重新刻了一遍。你握住它时，能听见很远的地方有人在晨祷。",
+        Sunwalker = "正午之矛的绿光沉成深蓝，矛尖映出的不再是太阳，而是一片安静的夜空。",
+        UndeadPaladin = "余烬之誓的裂痕彻底裂开，蓝光从灰里透出来，像有人替你把最后一口冷气续上了。",
+        LoneOath = "孤灯的蓝光很轻，照不亮路，只照得清你自己的手。",
+    },
+    -- 35 级蓝色品质：署名换成各流派代表人物的台词
+    legendQuotes = {
+        SilverHand = { text = "圣光从不要求你完美，只要求你站起来。", author = "乌瑟尔·光明使者" },
+        Sunwalker = { text = "太阳落下去，是为了让守夜的人看清星星。", author = "烈日行者长老" },
+        UndeadPaladin = { text = "身体会冷，誓言不会。", author = "灰烬誓约的守誓者" },
+        LoneOath = { text = "你不必向谁证明什么，只要别背弃自己发过的誓。", author = "孤灯下的守夜人" },
+    },
+    -- 第十年的故事模板：第一年选的过去会接进来，最后收在“就到此为止”。
+    weaponStories = {
+        SilverHand = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧战锤。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        Sunwalker = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧长矛。它不锋利，也不漂亮，只是用得顺手。你随手在杆上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        UndeadPaladin = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧巨剑。它不锋利，也不漂亮，只是用得顺手。你随手在剑脊上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        LoneOath = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧重锤。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+    },
+    coreStory = CORE_STORY,
+    levels = PALADIN_LEVELS,
+    -- 35 级蓝品质的升级故事：圣骑士版，避免出现树根、鼓声这类德鲁伊意象
+    legendStory = "绿光没有熄灭，只是慢慢沉了下去，变成一层更深的蓝。你忽然想起一些不属于你的记忆：钟声、跪下的膝盖、还有一句没能说完的誓言。远处似乎有人看着你，又似乎只是风。你握紧武器——它不再是顺手的东西了。",
+
+    -- 烈日行者暂时没有牛头人可选，所以没有 1 级出身组；
+    -- 但 2 / 5 级仍然允许任何人选它（会被标成异类），调试面板保留这一项。
+    debugFactions = {
+        { label = "人类",     group = "SilverHand_Human", faction = "SilverHand" },
+        { label = "矮人",     group = "SilverHand_Dwarf", faction = "SilverHand" },
+        { label = "亡灵",     group = "UndeadPaladin",    faction = "UndeadPaladin" },
+        { label = "烈日行者", group = nil,                 faction = "Sunwalker" },
+        { label = "独行誓者", group = "LoneOath",         faction = "LoneOath" },
+    },
+}
+
 -- 中文数字，用于「第一年 / 第二年」这种标题。
 local CN_NUM = { "零", "一", "二", "三", "四", "五", "六", "七", "八", "九" }
 local function LevelToYearText(level)
@@ -778,15 +1091,28 @@ local function LevelToYearText(level)
     return "第 " .. tostring(level) .. " 年"
 end
 
--- 拿到玩家种族对应的流派；找不到时按阵营兜底。
--- 返回：流派 id、本地化种族名、raceFile，后两个用于调试面板显示。
+-- 拿到玩家种族对应的「1 级出身组」和「5 级流派」；找不到时按配置兜底。
+-- 返回：groupKey、factionID、本地化种族名、raceFile。
+-- 前两个给抉择用，后两个只给调试面板显示。
 local function GetPlayerRaceInfo()
     EnsureFateDB()
+    local C = GetClassConfig()
+    if not C then return nil end
     local raceName, raceFile = UnitRace("player")
 
     -- 调试面板里可以手动指定；这比猜自定义种族的 token 可靠。
-    if AP_DB.fate.raceOverride and FACTION_NAMES[AP_DB.fate.raceOverride] then
-        return AP_DB.fate.raceOverride, raceName, raceFile
+    if AP_DB.fate.raceOverride then
+        for _, g in ipairs(C.raceGroups) do
+            if g.group == AP_DB.fate.raceOverride then
+                return g.group, g.faction, raceName, raceFile
+            end
+        end
+        -- 兼容老存档：以前 raceOverride 里存的是流派 id，取该流派的第一组。
+        for _, g in ipairs(C.raceGroups) do
+            if g.faction == AP_DB.fate.raceOverride then
+                return g.group, g.faction, raceName, raceFile
+            end
+        end
     end
 
     -- 自定义种族的 raceFile 可能是 Tauren / CustomRace 之类的奇怪值，
@@ -805,33 +1131,38 @@ local function GetPlayerRaceInfo()
         return false
     end
 
-    if Match({ "nightelf", "night elf", "暗夜精灵" }) then
-        return "Cenarius", raceName, raceFile
-    end
-    if Match({ "tauren", "牛头人" }) then
-        return "Runetotem", raceName, raceFile
-    end
-    if Match({ "troll", "巨魔" }) then
-        return "Loa", raceName, raceFile
-    end
-    if Match({ "tianyi", "天裔", "skyborn" }) then
-        return "Nightclaw", raceName, raceFile
+    -- 按职业配置里的种族顺序逐个匹配
+    for _, g in ipairs(C.raceGroups) do
+        if Match(g.match) then
+            return g.group, g.faction, raceName, raceFile
+        end
     end
 
+    -- 兜底：按阵营取配置里的兜底组；圣骑士两边都是独行誓者。
     local factionGroup = UnitFactionGroup("player")
-    if factionGroup == "Alliance" then return "Cenarius", raceName, raceFile end
-    return "Runetotem", raceName, raceFile
+    local fallback = (factionGroup == "Alliance") and C.fallbackAlliance or C.fallbackHorde
+    fallback = fallback or C.fallbackAlliance
+    for _, g in ipairs(C.raceGroups) do
+        if g.group == fallback then
+            return g.group, g.faction, raceName, raceFile
+        end
+    end
+
+    -- 极端情况：配置里连兜底组都没有，就直接用第一组。
+    local first = C.raceGroups[1]
+    if first then return first.group, first.faction, raceName, raceFile end
+    return nil
 end
 
 local function GetPlayerFaction()
-    local faction = GetPlayerRaceInfo()
+    local _, faction = GetPlayerRaceInfo()
     return faction
 end
 
--- 只有德鲁伊先实装；其他职业以后补数据后，把这里扩成按职业判断即可。
-local function IsDruid()
-    local _, classFile = UnitClass("player")
-    return classFile == "DRUID"
+-- 命运系统是否支持当前职业：CLASS_CONFIGS 里有配置就支持。
+-- 以后新职业只要补配置，这里不用再改。
+local function IsFateSupported()
+    return GetClassConfig() ~= nil
 end
 
 -- 当前流派的称谓等级（1~10）；18、19 级抉择要求超过 3 级。
@@ -1420,15 +1751,17 @@ local function GetWeaponNameColor()
     return 0.62, 0.62, 0.62
 end
 
--- 署名：灰/白/绿还是玩家吐槽；35 级蓝品质换成流派名人的台词
+-- 署名：灰/白/绿还是玩家吐槽；35 级蓝品质换成职业配置里的名人台词
 local function GetWeaponSignature()
     EnsureFateDB()
+    local C = GetClassConfig()
     local w = AP_DB.fate.weapon
     local faction = w and w.faction or GetPlayerFaction()
 
-    if AP_DB.fate.choices[35] then
-        local q = WEAPON_LEGEND_QUOTES[faction] or WEAPON_LEGEND_QUOTES.Cenarius
-        return q.text, q.author, 14
+    if AP_DB.fate.choices[35] and C then
+        local quotes = C.legendQuotes or {}
+        local q = quotes[faction] or quotes[C.order[1]]
+        if q then return q.text, q.author, 14 end
     end
 
     local quote
@@ -1446,21 +1779,30 @@ end
 -- 攻击力先给一个基础值，等神器系统实装后再细调。
 local function BuildWeapon()
     EnsureFateDB()
+    local C = GetClassConfig()
+    if not C then return nil end
     local faction = (AP_DB.fate.choices[5] and AP_DB.fate.choices[5].faction)
         or (AP_DB.flavor and AP_DB.flavor.currentFaction)
         or GetPlayerFaction()
-    local info = WEAPONS[faction] or WEAPONS[GetPlayerFaction()]
+    local info = C.weapons[faction]
+    -- 存档里可能残留别的职业的流派 id（比如换了角色或旧版本存档），
+    -- 找不到就退回本职业的第一个流派，避免武器页空白。
+    if not info then
+        faction = C.order[1]
+        info = C.weapons[faction]
+    end
+    if not info then return nil end
 
     local attrLines = GetWeaponAttributeLines()
 
     -- 把第一年选的那段过去接进第十年的故事里
     local originTitle = (AP_DB.fate.choices[1] and AP_DB.fate.choices[1].title) or "出身"
-    local storyTemplate = WEAPON_STORIES[faction] or WEAPON_STORIES.Cenarius
+    local storyTemplate = C.weaponStories[faction] or C.weaponStories[C.order[1]]
     local story = string.format(storyTemplate, originTitle, info.name)
 
     return {
         faction = faction,
-        icon = WEAPON_ICONS[faction] or WEAPON_ICONS.Cenarius,
+        icon = C.weaponIcons[faction] or C.weaponIcons[C.order[1]],
         name = info.name,
         type = info.type or "武器",
         desc = info.desc,
@@ -1472,8 +1814,8 @@ local function BuildWeapon()
     }
 end
 
--- 四个德鲁伊流派固定顺序，2/5 级弹窗按这个顺序排卡。
-local FACTION_ORDER = { "Cenarius", "Runetotem", "Loa", "Nightclaw" }
+-- 2/5 级弹窗的流派顺序来自各职业配置里的 order，
+-- 这里不再写死德鲁伊的四个流派。
 
 -- 把 2 级文本里的占位符换成玩家实际种族名。
 local function ReplaceRaceToken(text)
@@ -1483,9 +1825,11 @@ end
 
 -- 2 级：四个流派各一张卡。选本族显示“默认种族”文本，选他族显示“非默认种族”文本。
 local function BuildHometownOptions(data)
+    local C = GetClassConfig()
+    if not C then return {} end
     local playerDefault = GetPlayerFaction()
     local options = {}
-    for _, id in ipairs(FACTION_ORDER) do
+    for _, id in ipairs(C.order) do
         local info = data.factions[id]
         if info then
             local isHome = (id == playerDefault)
@@ -1504,10 +1848,12 @@ end
 -- 5 级：四个流派各一张卡。本族默认和第二故乡都正常，其余标记为异类。
 local function BuildFactionOptions(data)
     EnsureFateDB()
+    local C = GetClassConfig()
+    if not C then return {} end
     local playerDefault = GetPlayerFaction()
     local hometown = (AP_DB.fate.choices[2] and AP_DB.fate.choices[2].faction) or playerDefault
     local options = {}
-    for _, id in ipairs(FACTION_ORDER) do
+    for _, id in ipairs(C.order) do
         local info = data.factions[id]
         if info then
             local alien = (id ~= playerDefault and id ~= hometown)
@@ -1864,16 +2210,17 @@ historyText:SetSpacing(5)
 historyText:SetFont(historyText:GetFont(), 13, "")
 
 -- 找当前等级里最早的一个“已解锁但还没选”的抉择。
--- 目前有 1、2、5、8、9、11、12 级；以后继续补数据，这里会自动跟着变。
+-- 数据来自当前职业配置的 levels；补新等级后这里会自动跟着变。
 local function GetPendingLevel()
     EnsureFateDB()
-    if not IsDruid() then return nil end
+    local C = GetClassConfig()
+    if not C then return nil end
     -- 神器破碎时暂停所有抉择
     if IsBroken() then return nil end
     local playerLevel = UnitLevel("player") or 1
     local best = nil
     local tierLevel = GetFactionTierLevel()
-    for level in pairs(LEVEL_DATA) do
+    for level in pairs(C.levels) do
         -- 第十年只要武器已经获得，就不再要求重做
         local done = AP_DB.fate.choices[level] or (level == 10 and AP_DB.fate.weapon)
         -- 18、19 级还要求流派称谓达到 4 级
@@ -2181,7 +2528,8 @@ local StartEncounter  -- 奇遇结果卡同上
 
 local function CommitChoice(level)
     EnsureFateDB()
-    local d = LEVEL_DATA[level]
+    local C = GetClassConfig()
+    local d = C and C.levels[level]
     if not d then return end
 
     local faction = currentFaction or GetPlayerFaction()
@@ -2189,11 +2537,19 @@ local function CommitChoice(level)
     local opt = options and selectedIndex and options[selectedIndex]
     if not opt then return end
 
-    -- 1 级没有单独的流派字段，用当前种族流派补上；
-    -- 8/9/11/12 是属性抉择，不记录流派。
+    -- 1 级记录的是“出身组”（白银之手·人类 / 白银之手·矮人 ……），
+    -- 要顺着配置反查它属于哪个流派；8/9/11/12 是属性抉择，不记录流派。
     local chosen = opt.faction
+    local originGroup
     if not chosen and level == 1 then
-        chosen = faction
+        originGroup = faction
+        for _, g in ipairs(C.raceGroups) do
+            if g.group == originGroup then
+                chosen = g.faction
+                break
+            end
+        end
+        chosen = chosen or GetPlayerFaction()
     end
 
     local record = {
@@ -2202,9 +2558,12 @@ local function CommitChoice(level)
         text = opt.text,
         time = time(),
     }
+    if originGroup then record.group = originGroup end
     if chosen then
         record.faction = chosen
-        record.factionName = FACTION_NAMES[chosen] or chosen
+        -- 1 级优先显示更细的出身组名，比如“白银之手·人类”
+        record.factionName = (originGroup and C.groupNames and C.groupNames[originGroup])
+            or (C.factionNames and C.factionNames[chosen]) or chosen
     end
     if opt.effect then record.effect = opt.effect end
 
@@ -2402,6 +2761,7 @@ local pendingWeapon = nil
 
 local function ShowWeapon()
     local w = BuildWeapon()
+    if not w then return end
     pendingWeapon = w
 
     weaponNameFS:SetText(w.name)
@@ -2503,10 +2863,11 @@ local pendingCoreUnlock = false
 
 local function ShowCoreStory()
     EnsureFateDB()
+    local C = GetClassConfig()
     local originTitle = (AP_DB.fate.choices[1] and AP_DB.fate.choices[1].title) or "出身"
     coreNameFS:SetText("核心技能")
     coreIcon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
-    coreStoryFS:SetText(string.format(CORE_STORY, originTitle))
+    coreStoryFS:SetText(string.format((C and C.coreStory) or CORE_STORY, originTitle))
     pendingCoreUnlock = true
 
     cardTitle:Hide()
@@ -2597,6 +2958,7 @@ local acceptUpgradeBtn
 local function ShowUpgradeStory(level)
     EnsureFateDB()
     local w = AP_DB.fate.weapon or BuildWeapon()
+    if not w then return end
     pendingUpgradeLevel = level
 
     -- 图标框按品质变色：20 白、25 绿、35 蓝
@@ -2619,7 +2981,10 @@ local function ShowUpgradeStory(level)
     upgradeNameFS:SetTextColor(rr, rg, rb)
 
     if level == 35 then
-        upgradeStoryFS:SetText("绿光没有熄灭，只是慢慢沉了下去，变成一层更深的蓝。你忽然想起一些不属于你的记忆：树根、鼓声、荒野里的脚印。远处似乎有人看着你，又似乎只是风。你握紧武器——它不再是顺手的东西了。")
+        -- 蓝品质的故事按职业换：德鲁伊用树根/鼓声，圣骑士用钟声/誓言
+        local C = GetClassConfig()
+        upgradeStoryFS:SetText((C and C.legendStory)
+            or "绿光没有熄灭，只是慢慢沉了下去，变成一层更深的蓝。你忽然想起一些不属于你的记忆：树根、鼓声、荒野里的脚印。远处似乎有人看着你，又似乎只是风。你握紧武器——它不再是顺手的东西了。")
         acceptUpgradeBtn:SetText("记住它")
     elseif level == 25 then
         upgradeStoryFS:SetText("你原本只是随手擦一擦，刃口却亮起了一层绿色的光。不是火光，也不是月光——像是有什么东西终于从里面醒了过来。它仍然不锋利，也不漂亮，但你握紧它的时候，它回握了你一下。就到此为止吧，往后的路，它会替你记得。")
@@ -2662,8 +3027,9 @@ acceptUpgradeBtn:SetScript("OnClick", function()
             text = "武器的光沉成了深蓝。",
             time = time(),
         }
-        if AP_DB.fate.weapon then
-            AP_DB.fate.weapon.desc = WEAPON_LEGEND_DESCS[AP_DB.fate.weapon.faction]
+        local C = GetClassConfig()
+        if AP_DB.fate.weapon and C then
+            AP_DB.fate.weapon.desc = C.legendDescs[AP_DB.fate.weapon.faction]
                 or AP_DB.fate.weapon.desc
         end
         print("|cffffd700[AP]|r 你的武器沉成了深蓝。")
@@ -2675,8 +3041,9 @@ acceptUpgradeBtn:SetScript("OnClick", function()
             time = time(),
         }
         -- 更新武器描述；左页会显示绿色品质和轮廓微光
-        if AP_DB.fate.weapon then
-            AP_DB.fate.weapon.desc = WEAPON_UPGRADE_DESCS[AP_DB.fate.weapon.faction]
+        local C = GetClassConfig()
+        if AP_DB.fate.weapon and C then
+            AP_DB.fate.weapon.desc = C.upgradeDescs[AP_DB.fate.weapon.faction]
                 or AP_DB.fate.weapon.desc
         end
         print("|cffffd700[AP]|r 你的武器轮廓亮起了绿光。")
@@ -3095,8 +3462,9 @@ local function LayoutOptionButtons(count)
 end
 
 -- 显示指定等级的抉择。正式流程按等级传入；调试面板可以强制预览其他流派。
-local function ShowChoice(level, factionOverride)
-    local d = LEVEL_DATA[level]
+local function ShowChoice(level, factionOverride, groupOverride)
+    local C = GetClassConfig()
+    local d = C and C.levels[level]
     if not d then
         print("|cffffd700[AP]|r 第 " .. level .. " 级抉择尚未实装。")
         return
@@ -3120,7 +3488,18 @@ local function ShowChoice(level, factionOverride)
         return
     end
 
-    local faction = factionOverride or GetPlayerFaction()
+    -- 1 级按「出身组」取三条渊源（人类 / 矮人 / 亡灵 / 兜底）；
+    -- 2、5 级按「流派」动态生成四张卡。
+    local faction
+    if level == 1 then
+        faction = groupOverride or (GetPlayerRaceInfo())
+        -- 选中的调试流派没有 1 级出身组（比如烈日行者）时，退回本族组
+        if not faction or not d.factions[faction] then
+            faction = (GetPlayerRaceInfo())
+        end
+    else
+        faction = factionOverride or GetPlayerFaction()
+    end
     local options = GetOptionsFor(d, faction, level)
     if not options or #options == 0 then return end
 
@@ -3195,7 +3574,7 @@ end
 local function NotifyLevelUp()
     -- 升到 5 级时解锁职业流派书签
     if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
-    if not IsDruid() then return end
+    if not IsFateSupported() then return end
     if GetPendingLevel() then
         print("|cffffd700[AP]|r 你有一个新的抉择点，打开 /AP 查看。")
     end
@@ -3287,49 +3666,61 @@ adminHint:SetFont(adminHint:GetFont(), 12, "")
 adminHint:SetTextColor(0.72, 0.66, 0.55)
 adminHint:SetText("点击等级可直接打开对应抉择；灰色表示该等级尚未实装。")
 
--- 预览流派：选「我的种族」按实际种族；选其他流派可看那一组的三条选项
-local DEBUG_FACTIONS = {
-    { key = nil,         label = "我的种族" },
-    { key = "Cenarius",  label = "塞纳里奥" },
-    { key = "Runetotem", label = "符文图腾" },
-    { key = "Loa",       label = "洛阿" },
-    { key = "Nightclaw", label = "夜爪" },
-}
-local debugFaction = nil
+-- 预览按钮来自当前职业配置：
+--   德鲁伊 4 个流派；圣骑士 5 项（人类 / 矮人 / 亡灵 / 烈日行者 / 独行誓者）。
+--   group 给 1 级出身用，faction 给 2、5 级用；烈日行者没有 1 级出身组。
+local debugCfg = GetClassConfig() or { levels = {}, debugFactions = {} }
+local DEBUG_FACTIONS = { { label = "我的种族" } }
+for _, d in ipairs(debugCfg.debugFactions or {}) do
+    table.insert(DEBUG_FACTIONS, d)
+end
+local debugFaction   -- 预览的流派 id
+local debugGroup     -- 预览的出身组 key
+local debugLabel     -- 预览按钮上的名字
 local factionButtons = {}
 local forceRaceBtn
 
 local function RefreshDebugInfo()
     EnsureFateDB()
-    local faction, raceName, raceFile = GetPlayerRaceInfo()
-    local text = "当前：" .. tostring(raceName) .. "（" .. tostring(raceFile) .. "）→ " ..
-        (FACTION_NAMES[faction] or faction)
+    local group, faction, raceName, raceFile = GetPlayerRaceInfo()
+    local groupName = (debugCfg.groupNames and debugCfg.groupNames[group])
+        or (debugCfg.factionNames and debugCfg.factionNames[faction])
+        or tostring(faction)
+    local text = "当前：" .. tostring(raceName) .. "（" .. tostring(raceFile) .. "）→ " .. groupName
     if AP_DB.fate.raceOverride then
         text = text .. "（已强制）"
     end
-    if debugFaction then
-        text = text .. "　预览：" .. (FACTION_NAMES[debugFaction] or debugFaction)
+    if debugLabel then
+        text = text .. "　预览：" .. debugLabel
     end
     adminDetect:SetText(text)
     for i, btn in ipairs(factionButtons) do
-        if DEBUG_FACTIONS[i].key == debugFaction then
+        local def = DEBUG_FACTIONS[i]
+        if def and def.faction == debugFaction and def.group == debugGroup then
             btn:SetAlpha(1)
         else
             btn:SetAlpha(0.55)
         end
     end
     if forceRaceBtn then
-        forceRaceBtn:SetText(debugFaction and "强制为预览流派" or "恢复自动识别")
+        forceRaceBtn:SetText(debugLabel and "强制为预览流派" or "恢复自动识别")
     end
 end
 
 for i, def in ipairs(DEBUG_FACTIONS) do
     local btn = CreateFrame("Button", nil, adminPanel, "UIPanelButtonTemplate")
-    btn:SetSize(100, 28)
-    btn:SetPoint("TOPLEFT", adminPanel, "TOPLEFT", 38 + (i - 1) * 106, -94)
+    -- 按钮最多 6 个，按数量平均铺开，避免圣骑士 5 项时挤到面板外
+    local btnW, gap = 88, 6
+    local total = #DEBUG_FACTIONS
+    local startX = (600 - (total * btnW + (total - 1) * gap)) / 2
+    btn:SetSize(btnW, 28)
+    btn:SetPoint("TOPLEFT", adminPanel, "TOPLEFT", startX + (i - 1) * (btnW + gap), -94)
     btn:SetText(def.label)
     btn:SetScript("OnClick", function()
-        debugFaction = def.key
+        -- “我的种族”这一项没有 faction，点它等于回到自动识别
+        debugFaction = def.faction
+        debugGroup = def.group
+        debugLabel = def.faction and def.label or nil
         RefreshDebugInfo()
     end)
     factionButtons[i] = btn
@@ -3345,16 +3736,21 @@ for level = 1, 60 do
     btn:SetPoint("TOPLEFT", adminPanel, "TOPLEFT", 40 + col * 88, -140 - row * 38)
     btn:SetText("Lv." .. lv)
 
-    if LEVEL_DATA[lv] then
+    if debugCfg.levels[lv] then
         btn:SetAlpha(1)
     else
         btn:SetAlpha(0.35)
     end
 
     btn:SetScript("OnClick", function()
-        if LEVEL_DATA[lv] then
+        if debugCfg.levels[lv] then
+            -- 1 级需要“出身组”；如果预览的是烈日行者这种没有 1 级组的流派，
+            -- 会退回本族出身，这里提前提示一句。
+            if lv == 1 and debugFaction and not debugGroup then
+                print("|cffffd700[AP]|r 该流派没有 1 级出身组，已显示本族出身。")
+            end
             adminPanel:Hide()
-            ShowChoice(lv, debugFaction)
+            ShowChoice(lv, debugFaction, debugGroup)
         else
             print("|cffffd700[AP]|r 第 " .. lv .. " 级抉择尚未实装。")
         end
@@ -3456,9 +3852,10 @@ forceRaceBtn:SetPoint("BOTTOM", adminPanel, "BOTTOM", 0, 22)
 forceRaceBtn:SetText("恢复自动识别")
 forceRaceBtn:SetScript("OnClick", function()
     EnsureFateDB()
-    if debugFaction then
-        AP_DB.fate.raceOverride = debugFaction
-        print("|cffffd700[AP]|r 已强制按 " .. (FACTION_NAMES[debugFaction] or debugFaction) .. " 识别。")
+    if debugGroup or debugFaction then
+        -- 优先存出身组（人类 / 矮人 各算一组）；没有出身组的流派只能存流派 id。
+        AP_DB.fate.raceOverride = debugGroup or debugFaction
+        print("|cffffd700[AP]|r 已强制按 " .. (debugLabel or debugFaction) .. " 识别。")
     else
         AP_DB.fate.raceOverride = nil
         print("|cffffd700[AP]|r 已恢复自动识别种族。")
@@ -3488,6 +3885,10 @@ AP_Fate = {
         EnsureFateDB()
         if not AP_DB.fate.admin then
             print("|cffffd700[AP]|r 需要先输入 /AP admin 开启调试身份。")
+            return
+        end
+        if not IsFateSupported() then
+            print("|cffffd700[AP]|r 这个职业的命运抉择还没实装。")
             return
         end
         RefreshDebugInfo()
@@ -3520,14 +3921,16 @@ AP_Fate = {
     --   4. 灵魂武器不在这里清理，旧武器继续保留。
     HandleFactionConvert = function(newFactionID, oldFactionID)
         EnsureFateDB()
+        local C = GetClassConfig()
+        if not C then return end
         local fate = AP_DB.fate
         -- 转投后奇遇/危机会重新随机
         fate.eventRolls = {}
 
         -- 转投记录写进当年的抉择历史，不单独开小节
         if oldFactionID and oldFactionID ~= newFactionID then
-            local oldName = FACTION_NAMES[oldFactionID] or oldFactionID
-            local newName = FACTION_NAMES[newFactionID] or newFactionID
+            local oldName = (C.factionNames and C.factionNames[oldFactionID]) or oldFactionID
+            local newName = (C.factionNames and C.factionNames[newFactionID]) or newFactionID
             local templates = {
                 "你再三考虑，最终还是背弃了「%s」，转身投入「%s」的门下。",
                 "你背叛了「%s」，在旧日同伴的注视下走向「%s」。",
@@ -3559,7 +3962,7 @@ AP_Fate = {
 
         -- 5 级已经选过：直接换成新流派，不让玩家再选一次
         if fate.choices[5] then
-            local data = LEVEL_DATA[5]
+            local data = C.levels[5]
             local options = BuildFactionOptions(data)
             local opt
             for _, o in ipairs(options) do
@@ -3571,7 +3974,7 @@ AP_Fate = {
             if opt then
                 fate.choices[5] = {
                     faction = newFactionID,
-                    factionName = FACTION_NAMES[newFactionID] or newFactionID,
+                    factionName = (C.factionNames and C.factionNames[newFactionID]) or newFactionID,
                     title = opt.title,
                     text = opt.text,
                     alien = opt.alien,
