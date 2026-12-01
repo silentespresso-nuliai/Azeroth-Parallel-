@@ -2244,6 +2244,344 @@ CLASS_CONFIGS.ROGUE = {
     },
 }
 
+-- ==========================================
+-- 1.12 猎人：游侠 / 火枪手 / 暗影猎手 / 独行猎手 / 哨兵
+-- ==========================================
+-- 1 级按种族分成五组：
+--   人类/天裔 → 游侠，矮人 → 火枪手，巨魔 → 暗影猎手，
+--   兽人/牛头人 → 独行猎手，暗夜精灵 → 哨兵。
+-- 侏儒、亡灵在 Forever 里没有猎人，所以不列。
+local HUNTER_LEVELS = {
+    [1] = {
+        title = "大战之后 · 第一年",
+        prompt = "你的过去，决定你从何处出发。",
+        factions = {
+            -- 人类 / 天裔：游侠
+            Ranger = {
+                {
+                    title = "林地的学徒",
+                    icon = "Interface\\Icons\\INV_Weapon_Bow_07",
+                    text = "你跟着一位老游侠在林子里走了三年，学会看脚印，也学会闭嘴。",
+                },
+                {
+                    title = "边境的送信人",
+                    icon = "Interface\\Icons\\Ability_Hunter_Pathfinding",
+                    text = "你替边境哨所送过信，路上遇见的狼比人多。",
+                },
+                {
+                    title = "猎场的看守",
+                    icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                    text = "你替一位贵族看守猎场，直到他把你当成了猎物。",
+                },
+            },
+            -- 矮人：火枪手
+            Rifleman = {
+                {
+                    title = "铁炉堡的试枪员",
+                    icon = "Interface\\Icons\\INV_Weapon_Rifle_01",
+                    text = "你在铁炉堡的靶场里长大，耳朵到现在还在响。",
+                },
+                {
+                    title = "火药库的学徒",
+                    icon = "Interface\\Icons\\INV_Misc_Bag_08",
+                    text = "你替火药库搬过箱子，也偷偷拆过一包火药。",
+                },
+                {
+                    title = "山地狙击手",
+                    icon = "Interface\\Icons\\Ability_Hunter_Pathfinding",
+                    text = "你在丹莫罗的雪线上一枪打中过一头熊，也一枪救下过一个人。",
+                },
+            },
+            -- 巨魔：暗影猎手
+            ShadowHunter = {
+                {
+                    title = "暗矛的猎手",
+                    icon = "Interface\\Icons\\Ability_Hunter_MarkedForDeath",
+                    text = "你跟着暗矛的猎手在荆棘谷追踪过一头伤人的猛兽。",
+                },
+                {
+                    title = "洛阿的侍从",
+                    icon = "Interface\\Icons\\Spell_Nature_Polymorph",
+                    text = "你在祭坛边长大，知道哪个名字能让丛林安静下来。",
+                },
+                {
+                    title = "流亡的追踪者",
+                    icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                    text = "你的部族没了，但你还在追那头该负责的野兽。",
+                },
+            },
+            -- 兽人 / 牛头人：独行猎手
+            WildHunter = {
+                {
+                    title = "荒原的流浪者",
+                    icon = "Interface\\Icons\\Ability_Hunter_BeastCall",
+                    text = "你一个人走过荒原，身边只有一头不肯离开的老狼。",
+                },
+                {
+                    title = "部族的放牧人",
+                    icon = "Interface\\Icons\\Ability_Hunter_Pathfinding",
+                    text = "你替部族放牧，见过比战争更漫长的东西。",
+                },
+                {
+                    title = "失去伙伴的猎人",
+                    icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                    text = "你的伙伴死在冬天，你把它埋在了每次出发都会经过的路口。",
+                },
+            },
+            -- 暗夜精灵：哨兵
+            Sentinel = {
+                {
+                    title = "林地的守望者",
+                    icon = "Interface\\Icons\\Ability_Hunter_EagleEye",
+                    text = "你在灰谷的林线上一守就是一夜，眼睛比月亮还亮。",
+                },
+                {
+                    title = "哨塔的接班者",
+                    icon = "Interface\\Icons\\Ability_Hunter_Pathfinding",
+                    text = "你接过前任的哨位时，他什么也没说，只指了指远处的烟。",
+                },
+                {
+                    title = "月下的巡林人",
+                    icon = "Interface\\Icons\\INV_Weapon_Bow_07",
+                    text = "你习惯在别人睡着的时候出门，习惯把弓弦调得很轻。",
+                },
+            },
+        },
+    },
+
+    [2] = {
+        title = "大战之后 · 第二年",
+        prompt = "选择你的第二故乡。",
+        mode = "hometown",
+        factions = {
+            Ranger = {
+                title = "游侠",
+                icon = "Interface\\Icons\\INV_Weapon_Bow_07",
+                textHome = "你生来便在林间的小路上长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一位老游侠恰好在你迷路时经过，把你带上了路。",
+            },
+            Rifleman = {
+                title = "火枪手",
+                icon = "Interface\\Icons\\INV_Weapon_Rifle_01",
+                textHome = "你生来便听着枪声长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但铁炉堡的靶场恰好缺一个不怕响的人。",
+            },
+            ShadowHunter = {
+                title = "暗影猎手",
+                icon = "Interface\\Icons\\Ability_Hunter_MarkedForDeath",
+                textHome = "你生来便听得见洛阿的指引，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但丛林里的洛阿恰好叫了你的名字。",
+            },
+            WildHunter = {
+                title = "独行猎手",
+                icon = "Interface\\Icons\\Ability_Hunter_BeastCall",
+                textHome = "你生来便属于荒野，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但荒野恰好接纳了一个无处可去的人。",
+            },
+            Sentinel = {
+                title = "哨兵",
+                icon = "Interface\\Icons\\Ability_Hunter_EagleEye",
+                textHome = "你生来便习惯在夜里睁着眼，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但边境的哨塔恰好缺一个守夜的人。",
+            },
+        },
+    },
+
+    [5] = {
+        title = "大战之后 · 第五年",
+        prompt = "流派在这一年开启。",
+        mode = "faction",
+        factions = {
+            Ranger = {
+                title = "游侠",
+                icon = "Interface\\Icons\\INV_Weapon_Bow_07",
+                text = "你在一棵老树下把箭搭上弦，游侠的规矩从这一刻起跟着你。",
+                alienText = "林子安静得不太对。",
+            },
+            Rifleman = {
+                title = "火枪手",
+                icon = "Interface\\Icons\\INV_Weapon_Rifle_01",
+                text = "你按下第一颗自己装的子弹，枪声在山谷里滚了很久。",
+                alienText = "枪没有响。",
+            },
+            ShadowHunter = {
+                title = "暗影猎手",
+                icon = "Interface\\Icons\\Ability_Hunter_MarkedForDeath",
+                text = "你在洛阿的祭坛前割破手指，把血滴进火里。",
+                alienText = "火没有接你的血。",
+            },
+            WildHunter = {
+                title = "独行猎手",
+                icon = "Interface\\Icons\\Ability_Hunter_BeastCall",
+                text = "你在荒野里停下脚步，第一次觉得身边的位置是留给谁的。",
+                alienText = "荒野没有为你留位置。",
+            },
+            Sentinel = {
+                title = "哨兵",
+                icon = "Interface\\Icons\\Ability_Hunter_EagleEye",
+                text = "你在哨塔上点亮第一盏灯，知道自己会在这里守很久。",
+                alienText = "灯没有亮。",
+            },
+        },
+    },
+}
+
+-- 8~45 级复用德鲁伊的通用旅程
+for lv = 8, 45 do
+    if LEVEL_DATA[lv] then
+        HUNTER_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
+    end
+end
+
+CLASS_CONFIGS.HUNTER = {
+    order = { "Ranger", "Rifleman", "ShadowHunter", "WildHunter", "Sentinel" },
+
+    factionNames = {
+        Ranger = "游侠",
+        Rifleman = "火枪手",
+        ShadowHunter = "暗影猎手",
+        WildHunter = "独行猎手",
+        Sentinel = "哨兵",
+    },
+    groupNames = {
+        Ranger = "游侠",
+        Rifleman = "火枪手",
+        ShadowHunter = "暗影猎手",
+        WildHunter = "独行猎手",
+        Sentinel = "哨兵",
+    },
+
+    -- 种族 → 出身组。侏儒、亡灵没有猎人，所以不列。
+    raceGroups = {
+        { match = { "human", "人类" }, group = "Ranger", faction = "Ranger" },
+        { match = { "tianyi", "天裔", "skyborn" }, group = "Ranger", faction = "Ranger" },
+        { match = { "dwarf", "矮人" }, group = "Rifleman", faction = "Rifleman" },
+        { match = { "nightelf", "night elf", "暗夜精灵" }, group = "Sentinel", faction = "Sentinel" },
+        { match = { "troll", "巨魔" }, group = "ShadowHunter", faction = "ShadowHunter" },
+        { match = { "orc", "兽人" }, group = "WildHunter", faction = "WildHunter" },
+        { match = { "tauren", "牛头人" }, group = "WildHunter", faction = "WildHunter" },
+    },
+    fallbackAlliance = "Ranger",
+    fallbackHorde = "WildHunter",
+
+    -- 武器类型在同一职业内不重复：
+    --   游侠 → 弓，火枪手 → 枪，暗影猎手 → 弩，
+    --   独行猎手 → 长柄武器，哨兵 → 猫头鹰。
+    weapons = {
+        Ranger = { name = "长夜", type = "弓",
+                   desc = "弓身是深色的硬木，弦上有一道被磨亮的痕迹。" },
+        Rifleman = { name = "回响", type = "枪",
+                     desc = "枪管很短，装填口磨得发亮，后坐力大得像在骂人。" },
+        ShadowHunter = { name = "洛阿之牙", type = "弩",
+                         desc = "弩臂上缠着兽骨和羽毛，扣下扳机前能听见很轻的鼓声。" },
+        WildHunter = { name = "同行", type = "长柄武器",
+                       desc = "杆上有一道深深的爪痕，是某位老伙伴留下的。" },
+        Sentinel = { name = "夜眼", type = "猫头鹰",
+                     desc = "一只灰白色的猫头鹰，落在你肩头时几乎不发出声音。" },
+    },
+    weaponIcons = {
+        Ranger = "Interface\\Icons\\INV_Weapon_Bow_07",
+        Rifleman = "Interface\\Icons\\INV_Weapon_Rifle_01",
+        ShadowHunter = "Interface\\Icons\\INV_Weapon_Crossbow_01",
+        WildHunter = "Interface\\Icons\\INV_Spear_05",
+        Sentinel = "Interface\\Icons\\Ability_Hunter_EagleEye",
+    },
+    -- 25 级绿字后替换的武器描述
+    upgradeDescs = {
+        Ranger = "长夜的弓身亮起绿光，弦上那道磨亮的痕迹更深了。",
+        Rifleman = "回响的枪管亮起绿光，装填口里像是塞进了一颗会发光的子弹。",
+        ShadowHunter = "洛阿之牙的弩臂亮起绿光，那些羽毛自己动了一下。",
+        WildHunter = "同行的杆上亮起绿光，那道爪痕像是新的一样。",
+        Sentinel = "夜眼的羽毛亮起绿光，它歪了歪头，看着你。",
+    },
+    -- 35 级蓝色品质：武器描述换成更沉重的写法
+    legendDescs = {
+        Ranger = "长夜的绿光沉成深蓝，弓弦安静下来。你拉满它时，能听见很远的地方有鹿在跑。",
+        Rifleman = "回响的绿光沉成深蓝，枪管不再发烫。你扣下扳机时，山谷没有回音，只有一声很轻的叹息。",
+        ShadowHunter = "洛阿之牙的绿光沉成深蓝，鼓声停了。洛阿这次没有给你指路，只是看着你。",
+        WildHunter = "同行的绿光沉成深蓝，爪痕里透出一点光。你握住它时，身边像是多了一个影子。",
+        Sentinel = "夜眼的绿光沉成深蓝，它在你肩上睡了一会儿，然后睁开眼，看向你身后。",
+    },
+    -- 35 级蓝色品质：署名换成各流派代表人物的台词
+    legendQuotes = {
+        Ranger = { text = "箭射出去，就不能后悔。", author = "游侠领主" },
+        Rifleman = { text = "听见枪声的时候，就已经晚了。", author = "火枪统领" },
+        ShadowHunter = { text = "洛阿指向的方向，就是你的猎场。", author = "神选猎手" },
+        WildHunter = { text = "荒野很大，足够你一直走下去。", author = "荒野传说" },
+        Sentinel = { text = "一支箭往往不是开始，而是警告。", author = "鹰眼守望" },
+    },
+    -- 第十年的故事模板
+    weaponStories = {
+        Ranger = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧弓。它不锋利，也不漂亮，只是用得顺手。你随手在弓身上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        Rifleman = "你从第一年那段「%s」的过去一路走来，身边一直带着这支旧枪。它不锋利，也不漂亮，只是用得顺手。你随手在枪托上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        ShadowHunter = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧弩。它不锋利，也不漂亮，只是用得顺手。你随手在弩臂上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        WildHunter = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧长柄。它不锋利，也不漂亮，只是用得顺手。你随手在杆上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        Sentinel = "你从第一年那段「%s」的过去一路走来，身边一直跟着这只老猫头鹰。它不锋利，也不漂亮，只是用得顺手。你随手在它的脚环上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+    },
+    coreStory = CORE_STORY,
+    levels = HUNTER_LEVELS,
+    -- 35 级蓝品质的升级故事：猎人版
+    legendStory = "绿光没有熄灭，只是慢慢沉了下去，变成一层更深的蓝。你忽然想起一些不属于你的记忆：弦响、脚印、还有一声很远的呼唤。远处似乎有人看着你，又似乎只是风。你握紧武器——它不再是顺手的东西了。",
+
+    debugFactions = {
+        { label = "游侠",     group = "Ranger",       faction = "Ranger" },
+        { label = "火枪手",   group = "Rifleman",     faction = "Rifleman" },
+        { label = "暗影猎手", group = "ShadowHunter", faction = "ShadowHunter" },
+        { label = "独行猎手", group = "WildHunter",   faction = "WildHunter" },
+        { label = "哨兵",     group = "Sentinel",     faction = "Sentinel" },
+    },
+}
+
+-- ==========================================
+-- 一次性修复：清理“别的职业串进来的命运数据”
+-- ==========================================
+-- 旧版本角色隔离刚上线时，新角色第一次登录会把 AP_DB.fate
+-- （退出时保存的最后一个角色数据）误当成账号级老存档收编，
+-- 结果新角色看到的是别的职业的履历和武器。
+--
+-- 这里做一个安全筛子：如果 5 级或 1 级记录里的流派，
+-- 在当前职业的配置里完全找不到，就判定为串档，清空当前角色的命运数据。
+-- 正常角色（1 级记录流派对得上）不会被碰。
+do
+    local function PurgeForeignFate()
+        EnsureFateDB()
+        local C = GetClassConfig()
+        if not C then return end
+
+        local probe = (AP_DB.fate.choices[5] and AP_DB.fate.choices[5].faction)
+            or (AP_DB.fate.choices[1] and AP_DB.fate.choices[1].faction)
+        if not probe then return end
+
+        local known = (C.factionNames and C.factionNames[probe]) ~= nil
+        if not known then
+            for _, g in ipairs(C.raceGroups) do
+                if g.group == probe or g.faction == probe then
+                    known = true
+                    break
+                end
+            end
+        end
+        if known then return end
+
+        -- 流派对不上：清空命运相关字段，保留账号级无关数据
+        AP_DB.fate.choices = {}
+        AP_DB.fate.conversions = {}
+        AP_DB.fate.eventRolls = {}
+        AP_DB.fate.weapon = nil
+        AP_DB.fate.factionChosen = nil
+        AP_DB.fate.alienFaction = nil
+        AP_DB.fate.debuffs = {}
+        AP_DB.fate.durability = 10
+        AP_DB.fate.repairQuestCount = 0
+        AP_DB.fate.opportunityAttrs = {}
+        AP_DB.fate.opportunityRepBoost = 0
+        AP_DB.fate.extraRepBoost = 0
+        AP_DB.fate.extraCoreBoost = 0
+    end
+
+    PurgeForeignFate()
+end
+
 -- 中文数字，用于「第一年 / 第二年」这种标题。
 local CN_NUM = { "零", "一", "二", "三", "四", "五", "六", "七", "八", "九" }
 local function LevelToYearText(level)

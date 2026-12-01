@@ -18,6 +18,12 @@ local function GetCharKey()
     return realm .. "-" .. name
 end
 
+-- 先记住“这个存档里有没有 charData”：
+--   没有 → 是从旧版本第一次升级，需要把账号级数据收编给当前角色；
+--   有   → 角色隔离已经生效，新角色必须从空数据开始。
+-- 不能只看当前角色有没有数据就收编：退出游戏时 AP_DB.fate 会保存成
+-- 最后一个登录角色的数据，新角色一登录就会把别人的履历当成自己的。
+local hadCharData = AP_DB.charData ~= nil
 AP_DB.charData = AP_DB.charData or {}
 local layoutKey = GetCharKey()
 local charData = AP_DB.charData[layoutKey]
@@ -28,13 +34,22 @@ end
 
 -- 老版本存档是账号级的：第一次升级到角色隔离时，
 -- 把当前这份 fate / flavor 直接归给当前角色，避免记录凭空消失。
-if not charData.fate then charData.fate = AP_DB.fate end
-if not charData.flavor then charData.flavor = AP_DB.flavor end
+if not hadCharData then
+    charData.fate = charData.fate or AP_DB.fate
+    charData.flavor = charData.flavor or AP_DB.flavor
+end
 charData.fate = charData.fate or {}
 charData.flavor = charData.flavor or {}
 
 AP_DB.fate = charData.fate
 AP_DB.flavor = charData.flavor
+
+-- 核心培养（Spotlight）也按角色隔离：核心技能、熟练度、核心称谓
+-- 都是角色进度，不能几个角色共用一份。
+-- 账号级旧数据不做迁移：宁可让管理员重新设置，也不要把上一个角色的
+-- 核心技能错误地归给当前角色。
+charData.spotlight = charData.spotlight or {}
+AP_DB.spotlight = charData.spotlight
 
 AP_DB.danmaku = AP_DB.danmaku or {}
 

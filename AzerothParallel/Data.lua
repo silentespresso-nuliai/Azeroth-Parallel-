@@ -393,6 +393,8 @@ AP_FlavorData = {
                 id = "Ranger",
                 name = "游侠",
                 reqFaction = "Alliance",
+                -- 默认种族：人类、天裔（自定义种族）
+                races = { "Human", "Tianyi" },
                 icon = "Interface\\Icons\\INV_Weapon_Bow_07",
                 description = "游侠是穿行于荒野的孤独猎手，追踪猎物，也守护着林间的平衡。\n\n无论在哪片森林，他们都信奉同一条规矩：箭射出去，就不能后悔。\n\n你的目标，就在前方。",
                 tiers = MakeTiers("游侠", { "林地斥候", "游侠队长", "边境守望者", "游侠领主" })
@@ -401,6 +403,8 @@ AP_FlavorData = {
                 id = "Rifleman",
                 name = "火枪手",
                 reqFaction = "Alliance",
+                -- 默认种族：矮人
+                races = { "Dwarf" },
                 icon = "Interface\\Icons\\INV_Weapon_Rifle_01",
                 description =
                 "矮人与侏儒的火枪，是联盟猎人中最嘈杂、也最准的一种。火枪手相信弓箭已经是过去，现在的世界要用火药来说话。\n\n每一枪都要装填、瞄准，再让整个山谷替它回响。他们有句口头禅：听见枪声的时候，就已经晚了。\n\n铁炉堡的火药库向你敞开，下一个靶子在哪里？",
@@ -410,6 +414,8 @@ AP_FlavorData = {
                 id = "ShadowHunter",
                 name = "暗影猎手",
                 reqFaction = "Horde",
+                -- 默认种族：巨魔
+                races = { "Troll" },
                 icon = "Interface\\Icons\\Ability_Hunter_MarkedForDeath",
                 description = "暗影猎手是巨魔猎人中最接近洛阿的一群人，他们借神灵之力追踪猎物，也追踪猎物的恐惧。\n\n在丛林里，他们既是猎手，也是祭司。\n\n洛阿指向的方向，就是你的猎场。",
                 tiers = MakeTiers("猎手", { "丛林追踪者", "洛阿猎手", "暗影狩猎者", "神选猎手" })
@@ -418,6 +424,8 @@ AP_FlavorData = {
                 id = "WildHunter",
                 name = "独行猎手",
                 reqFaction = "Neutral",
+                -- 默认种族：兽人、牛头人
+                races = { "Orc", "Tauren" },
                 icon = "Interface\\Icons\\Ability_Hunter_BeastCall",
                 description =
                 "没有部族，没有誓言，只有一个伙伴和一片荒野。独行猎手靠着耐心、脚力与野兽的默契活下来。\n\n他们不介入战争，却总能在战争的边缘看见别人看不到的东西。\n\n荒野很大，足够你一直走下去。",
@@ -428,6 +436,8 @@ AP_FlavorData = {
                 id = "Sentinel",
                 name = "哨兵",
                 reqFaction = "Neutral",
+                -- 默认种族：暗夜精灵
+                races = { "NightElf" },
                 -- 鹰眼图标最贴合“先看见危险”的哨戒定位。
                 icon = "Interface\\Icons\\Ability_Hunter_EagleEye",
                 description =
