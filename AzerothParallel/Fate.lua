@@ -1368,6 +1368,254 @@ CLASS_CONFIGS.PRIEST = {
     },
 }
 
+-- ==========================================
+-- 1.8 术士：契约术士 / 死灵法师 / 暗影议会 / 魅魔常客 / 军团信徒
+-- ==========================================
+-- 术士有 5 个流派。1 级只做三个有明确种族归属的出身组：
+--   人类/侏儒 → 契约术士，兽人/巨魔 → 暗影议会，亡灵 → 死灵法师。
+-- 魅魔常客、军团信徒是中立的“路上遇到”的流派，1 级没有出身组，5 级可选。
+local WARLOCK_LEVELS = {
+    [1] = {
+        title = "大战之后 · 第一年",
+        prompt = "你的过去，决定你从何处出发。",
+        factions = {
+            -- 人类 / 侏儒：契约术士
+            StandardWarlock = {
+                {
+                    title = "街头的小骗子",
+                    icon = "Interface\\Icons\\Spell_Shadow_ShadowBolt",
+                    text = "你从小在暴风城的巷子里混，第一次用一张假契约骗到一顿饭，也第一次听见恶魔在背后笑。",
+                },
+                {
+                    title = "侏儒实验室的助手",
+                    icon = "Interface\\Icons\\INV_Misc_Gem_Stone_01",
+                    text = "你在诺莫瑞根的实验室里打下手，亲眼见过一次失败的召唤把整间屋子烧成蓝色。",
+                },
+                {
+                    title = "走投无路的学者",
+                    icon = "Interface\\Icons\\INV_Misc_Book_09",
+                    text = "你读过太多禁书，知道得太多，最后只能自己走进那个圈子。",
+                },
+            },
+            -- 兽人 / 巨魔：暗影议会
+            ShadowCouncil = {
+                {
+                    title = "术士学徒",
+                    icon = "Interface\\Icons\\Spell_Shadow_DemonicTactics",
+                    text = "你在暗影议会的阴影里长大，替长老们提着装灵魂的灯。",
+                },
+                {
+                    title = "喝下邪能的战士",
+                    icon = "Interface\\Icons\\Spell_Fire_FireBolt02",
+                    text = "你喝过一口邪能，活了下来，从此看什么都像在看一堆可以烧掉的东西。",
+                },
+                {
+                    title = "巨魔的巫毒学徒",
+                    icon = "Interface\\Icons\\Spell_Nature_Polymorph",
+                    text = "你原本跟着巫医学毒，后来发现恶魔的契约比洛阿直接得多。",
+                },
+            },
+            -- 亡灵：死灵法师
+            Necromancer = {
+                {
+                    title = "瘟疫中的抄尸人",
+                    icon = "Interface\\Icons\\Spell_Shadow_RaiseDead",
+                    text = "你替天灾收拾过尸体，后来自己成了其中一具，又爬了起来。",
+                },
+                {
+                    title = "被遗忘者的骨匠",
+                    icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                    text = "你把战友的骨头做成工具，因为他们生前答应过要帮你到最后。",
+                },
+                {
+                    title = "不肯安息的灵魂",
+                    icon = "Interface\\Icons\\Spell_Shadow_Shadowform",
+                    text = "你死的时候有一句话没说出口，于是就一直没走。",
+                },
+            },
+        },
+    },
+
+    [2] = {
+        title = "大战之后 · 第二年",
+        prompt = "选择你的第二故乡。",
+        mode = "hometown",
+        factions = {
+            StandardWarlock = {
+                title = "契约术士",
+                icon = "Interface\\Icons\\Spell_Shadow_ShadowBolt",
+                textHome = "你生来便听得见契约在耳边翻页，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一场交易把你带到了术士的圈子，某份契约恰好写上了你的名字。",
+            },
+            Necromancer = {
+                title = "死灵法师",
+                icon = "Interface\\Icons\\Spell_Shadow_RaiseDead",
+                textHome = "你生来便对死亡之后的世界好奇，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一次瘟疫让你离死亡太近，骸骨的低语恰好被你听见。",
+            },
+            ShadowCouncil = {
+                title = "暗影议会",
+                icon = "Interface\\Icons\\Spell_Shadow_DemonicTactics",
+                textHome = "你生来便在邪能的阴影里长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但暗影议会的密使看中了你的手艺，把你带进了那间没有窗的屋子。",
+            },
+            SuccubusFan = {
+                title = "魅魔常客",
+                icon = "Interface\\Icons\\Spell_Shadow_SummonSuccubus",
+                textHome = "你生来便对某位恶魔念念不忘，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一次失败的召唤让她注意到了你，那句「你又来了」恰好落在你耳边。",
+            },
+            LegionCultist = {
+                title = "军团信徒",
+                icon = "Interface\\Icons\\INV_Misc_Orb_01",
+                textHome = "你生来便相信这世界终将燃烧，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一支军团信徒的布道恰好说中了你心里最暗的那句话。",
+            },
+        },
+    },
+
+    [5] = {
+        title = "大战之后 · 第五年",
+        prompt = "流派在这一年开启。",
+        mode = "faction",
+        factions = {
+            StandardWarlock = {
+                title = "契约术士",
+                icon = "Interface\\Icons\\Spell_Shadow_ShadowBolt",
+                text = "你在一张写满小字的契约上按下手印，墨迹像活的一样收紧了。",
+                alienText = "契约在你指尖犹豫了一下。",
+            },
+            Necromancer = {
+                title = "死灵法师",
+                icon = "Interface\\Icons\\Spell_Shadow_RaiseDead",
+                text = "你把第一根骨头埋进土里，又把它叫了起来。",
+                alienText = "土里的东西没有回应你。",
+            },
+            ShadowCouncil = {
+                title = "暗影议会",
+                icon = "Interface\\Icons\\Spell_Shadow_DemonicTactics",
+                text = "你走进那间没有窗的屋子，议会的席位为你空出了一个。",
+                alienText = "屋里的低语停了一瞬。",
+            },
+            SuccubusFan = {
+                title = "魅魔常客",
+                icon = "Interface\\Icons\\Spell_Shadow_SummonSuccubus",
+                text = "她笑了，说这次可以多陪你一会儿。",
+                alienText = "召唤圈里只剩下一阵冷风。",
+            },
+            LegionCultist = {
+                title = "军团信徒",
+                icon = "Interface\\Icons\\INV_Misc_Orb_01",
+                text = "你在火前跪下，火焰弯下腰来碰了碰你的额头。",
+                alienText = "火焰没有认你。",
+            },
+        },
+    },
+}
+
+-- 8~45 级复用德鲁伊的通用旅程
+for lv = 8, 45 do
+    if LEVEL_DATA[lv] then
+        WARLOCK_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
+    end
+end
+
+CLASS_CONFIGS.WARLOCK = {
+    order = { "StandardWarlock", "Necromancer", "ShadowCouncil", "SuccubusFan", "LegionCultist" },
+
+    factionNames = {
+        StandardWarlock = "契约术士",
+        Necromancer = "死灵法师",
+        ShadowCouncil = "暗影议会",
+        SuccubusFan = "魅魔常客",
+        LegionCultist = "军团信徒",
+    },
+    -- 1 级只有三组出身，组名直接沿用流派名
+    groupNames = {
+        StandardWarlock = "契约术士",
+        ShadowCouncil = "暗影议会",
+        Necromancer = "死灵法师",
+    },
+
+    -- 种族 → 出身组：人类/侏儒共用契约术士，兽人/巨魔共用暗影议会，亡灵死灵法师
+    raceGroups = {
+        { match = { "human", "人类" }, group = "StandardWarlock", faction = "StandardWarlock" },
+        { match = { "gnome", "侏儒" }, group = "StandardWarlock", faction = "StandardWarlock" },
+        { match = { "orc", "兽人" }, group = "ShadowCouncil", faction = "ShadowCouncil" },
+        { match = { "troll", "巨魔" }, group = "ShadowCouncil", faction = "ShadowCouncil" },
+        { match = { "scourge", "undead", "亡灵", "被遗忘者" }, group = "Necromancer", faction = "Necromancer" },
+    },
+    fallbackAlliance = "StandardWarlock",
+    fallbackHorde = "ShadowCouncil",
+
+    -- 武器类型在同一职业内不重复：
+    --   契约术士 → 法杖，死灵法师 → 匕首，暗影议会 → 单手剑，
+    --   魅魔常客 → 魔杖，军团信徒 → 副手。
+    weapons = {
+        StandardWarlock = { name = "契约之杖", type = "法杖",
+                            desc = "杖身刻满了小字，最后一行是空的，留给下一次签字。" },
+        Necromancer = { name = "剔骨", type = "匕首",
+                        desc = "刀柄有磨旧的指痕，刀刃上总带着一点洗不掉的黑。" },
+        ShadowCouncil = { name = "邪誓", type = "单手剑",
+                          desc = "剑脊里嵌着一线暗绿色的光，靠近时会轻轻发烫。" },
+        SuccubusFan = { name = "回音", type = "魔杖",
+                        desc = "杖尖是一小截弯角，凑近能听见女人很轻的笑声。" },
+        LegionCultist = { name = "燃烧之眼", type = "副手",
+                          desc = "一颗被封在琥珀里的邪能火种，闭上眼也能看见它在烧。" },
+    },
+    weaponIcons = {
+        StandardWarlock = "Interface\\Icons\\Spell_Shadow_ShadowBolt",
+        Necromancer = "Interface\\Icons\\Spell_Shadow_RaiseDead",
+        ShadowCouncil = "Interface\\Icons\\Spell_Shadow_DemonicTactics",
+        SuccubusFan = "Interface\\Icons\\Spell_Shadow_SummonSuccubus",
+        LegionCultist = "Interface\\Icons\\INV_Misc_Orb_01",
+    },
+    -- 25 级绿字后替换的武器描述
+    upgradeDescs = {
+        StandardWarlock = "契约之杖上的小字渗出一层绿光，最后一行空着的地方好像多了个名字。",
+        Necromancer = "剔骨的刀刃亮起绿光，那点洗不掉的黑变得更深了。",
+        ShadowCouncil = "邪誓的剑脊亮起绿光，暗绿色的光开始自己流动。",
+        SuccubusFan = "回音的弯角亮起绿光，笑声清楚了一点。",
+        LegionCultist = "燃烧之眼的琥珀裂开一道细缝，里面的火种更亮了。",
+    },
+    -- 35 级蓝色品质：武器描述换成更沉重的写法
+    legendDescs = {
+        StandardWarlock = "契约之杖的绿光沉成深蓝，最后一行空着的地方终于写满了。你握住它时，能听见很多人在很远的地方同时签下名字。",
+        Necromancer = "剔骨的绿光沉成深蓝，刀刃上的黑不再像污迹，而像一道睁开的眼缝。",
+        ShadowCouncil = "邪誓的绿光沉成深蓝，剑身里那线光安静下来，像古尔丹终于闭上了眼。",
+        SuccubusFan = "回音的绿光沉成深蓝，弯角里不再有笑声，只剩很轻的呼吸。",
+        LegionCultist = "燃烧之眼的绿光沉成深蓝，琥珀碎了，火种却没有熄灭。它在你掌心烧得很安静。",
+    },
+    -- 35 级蓝色品质：署名换成各流派代表人物的台词
+    legendQuotes = {
+        StandardWarlock = { text = "力量是借来的，债总要还。但你可以先花着。", author = "契约术士的记账人" },
+        Necromancer = { text = "死亡不是结束，只是换了一种姿势继续存在。", author = "死灵法师的骨匠" },
+        ShadowCouncil = { text = "力量就在眼前，代价由别人来付。", author = "古尔丹" },
+        SuccubusFan = { text = "她说下次还来，我知道那不是客套。", author = "魅魔常客" },
+        LegionCultist = { text = "世界终将燃烧，而你只需要站对一边。", author = "军团信徒的布道者" },
+    },
+    -- 第十年的故事模板
+    weaponStories = {
+        StandardWarlock = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧法杖。它不锋利，也不漂亮，只是用得顺手。你随手在杆上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        Necromancer = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧匕首。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        ShadowCouncil = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧剑。它不锋利，也不漂亮，只是用得顺手。你随手在剑脊上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        SuccubusFan = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧魔杖。它不锋利，也不漂亮，只是用得顺手。你随手在杖上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        LegionCultist = "你从第一年那段「%s」的过去一路走来，身边一直带着这件旧法器。它不锋利，也不漂亮，只是用得顺手。你随手在匣上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+    },
+    coreStory = CORE_STORY,
+    levels = WARLOCK_LEVELS,
+    -- 35 级蓝品质的升级故事：术士版
+    legendStory = "绿光没有熄灭，只是慢慢沉了下去，变成一层更深的蓝。你忽然想起一些不属于你的记忆：低语、契约上的墨迹、还有一扇没有窗的门。远处似乎有人看着你，又似乎只是风。你握紧武器——它不再是顺手的东西了。",
+
+    debugFactions = {
+        { label = "契约术士", group = "StandardWarlock", faction = "StandardWarlock" },
+        { label = "暗影议会", group = "ShadowCouncil",    faction = "ShadowCouncil" },
+        { label = "死灵法师", group = "Necromancer",      faction = "Necromancer" },
+        { label = "魅魔常客", group = nil,                 faction = "SuccubusFan" },
+        { label = "军团信徒", group = nil,                 faction = "LegionCultist" },
+    },
+}
+
 -- 中文数字，用于「第一年 / 第二年」这种标题。
 local CN_NUM = { "零", "一", "二", "三", "四", "五", "六", "七", "八", "九" }
 local function LevelToYearText(level)
@@ -2922,8 +3170,9 @@ end
 -- 尺寸按 660 宽的卡片算：180×3 + 18×2 = 576，左右各留 42。
 local CARD_W, CARD_H, CARD_GAP = 190, 400, 18
 
--- 先建 4 张卡；1 级只有 3 条渊源时，第 4 张会自动隐藏。
-for i = 1, 4 do
+-- 先建 5 张卡：术士有 5 个流派，5 级需要同时显示 5 张；
+-- 1 级只有 3 条渊源时，多出来的卡会自动隐藏。
+for i = 1, 5 do
     local btn = CreateFrame("Button", nil, card, "BackdropTemplate")
     btn:SetSize(CARD_W, CARD_H)
     -- 以卡片水平中心为基准，向左、中、右排开
@@ -3729,15 +3978,23 @@ encounterLeaveBtn:SetScript("OnClick", function()
     end
 end)
 
--- 3 张卡时用 190 宽，4 张卡时用 150 宽；始终保持整体居中。
+-- 3 张卡用 190 宽，4 张用 150，5 张（术士）用 126；始终保持整体居中。
 local function LayoutOptionButtons(count)
-    local width = (count >= 4) and 150 or 190
-    local gap = (count >= 4) and 14 or 18
+    local width, gap
+    if count >= 5 then
+        width, gap = 126, 8
+    elseif count == 4 then
+        width, gap = 150, 14
+    else
+        width, gap = 190, 18
+    end
     for i, btn in ipairs(optionButtons) do
         if i <= count then
             btn:SetSize(width, CARD_H)
             btn:ClearAllPoints()
             btn:SetPoint("TOP", card, "TOP", (i - (count + 1) / 2) * (width + gap), -92)
+            -- 标题和正文都要跟着卡片宽度收窄，否则 5 张时会溢出卡片
+            btn.title:SetWidth(width - 16)
             btn.text:SetWidth(width - 24)
             if btn.hint then btn.hint:SetWidth(width - 24) end
             btn:Show()

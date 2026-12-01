@@ -199,6 +199,8 @@ AP_FlavorData = {
                 id = "StandardWarlock",
                 name = "契约术士",
                 reqFaction = "Neutral",
+                -- 默认种族：人类、侏儒（1 级共用同一组出身）
+                races = { "Human", "Gnome" },
                 icon = "Interface\\Icons\\Spell_Shadow_ShadowBolt",
                 description =
                 "没有哪个术士是无缘无故走上这条路的。契约术士以代价换取力量，用恶魔的火焰为自己照路。\n\n他们不属于任何阵营，只和自己的契约有关。力量是借来的，债总有一天要还。\n\n你签下的，是哪一份契约？",
@@ -208,6 +210,8 @@ AP_FlavorData = {
                 id = "Necromancer",
                 name = "死灵法师",
                 reqFaction = "Horde",
+                -- 默认种族：亡灵
+                races = { "Scourge" },
                 icon = "Interface\\Icons\\Spell_Shadow_RaiseDead",
                 description =
                 "亡灵术士在背景上偏向死灵魔法。他们研究的不是如何杀死敌人，而是死亡之后还剩下什么。\n\n在瘟疫与废墟之间，死灵法师把骸骨与灵魂当作最后的工具。\n\n有人说那是亵渎，你却从中看到了答案。",
@@ -217,6 +221,8 @@ AP_FlavorData = {
                 id = "ShadowCouncil",
                 name = "暗影议会",
                 reqFaction = "Horde",
+                -- 默认种族：兽人、巨魔（1 级共用同一组出身）
+                races = { "Orc", "Troll" },
                 icon = "Interface\\Icons\\Spell_Shadow_DemonicTactics",
                 description =
                 "古尔丹创立的暗影议会，是兽人术士最古老也最黑暗的传承。他们用邪能换取力量，也把整个种族一步步推向了深渊。\n\n议会的席位是用鲜血和背叛换来的。有人至今仍把它视为兽人崛起的开端，也有人把它当作永远洗不掉的耻辱。\n\n力量就在眼前，代价由别人来付。你，要不要坐上这个位置？",
@@ -226,6 +232,8 @@ AP_FlavorData = {
                 id = "SuccubusFan",
                 name = "魅魔常客",
                 reqFaction = "Neutral",
+                -- 中立流派，没有默认种族；1 级不出身，5 级可选
+                races = {},
                 icon = "Interface\\Icons\\Spell_Shadow_SummonSuccubus",
                 description =
                 "有人和恶魔订立契约是为了力量，有人是为了复仇，而你——是为了她。魅魔的鞭子、低语，还有那句“你又来了”。\n\n常客们对外宣称是在研究恶魔学，实际上研究的永远是同一位魅魔。每次召唤都是一次预约，每次反噬都是一次甜蜜的小惩罚。\n\n别紧张，魅魔不会咬人，只会收账。",
@@ -235,7 +243,10 @@ AP_FlavorData = {
                 id = "LegionCultist",
                 name = "军团信徒",
                 reqFaction = "Neutral",
-                icon = "Interface\\Icons\\Spell_Fire_FelFlameStrike",
+                -- 中立流派，没有默认种族；1 级不出身，5 级可选
+                races = {},
+                -- 不用 Spell_Fire_FelFlameStrike：那是 TBC 图标，Forever 里可能是空白
+                icon = "Interface\\Icons\\INV_Misc_Orb_01",
                 description =
                 "他们不相信艾泽拉斯有未来，只相信燃烧军团终将降临。军团信徒把邪能当作信仰，把毁灭当作救赎。\n\n多数人对他们避之不及，他们却认为自己是少数清醒的人，在为迎接新世界做准备。\n\n军团已经注意到了你。",
                 tiers = MakeTiers("信徒", { "邪焰祭司", "军团使者", "深渊先知", "军团代行者" })
