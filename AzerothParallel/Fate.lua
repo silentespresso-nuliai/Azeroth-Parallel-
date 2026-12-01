@@ -1616,6 +1616,192 @@ CLASS_CONFIGS.WARLOCK = {
     },
 }
 
+-- ==========================================
+-- 1.9 法师：肯瑞托学者 / 流浪奥术士 / 雇佣兵法师
+-- ==========================================
+-- 1 级只做两个有明确种族归属的出身组：
+--   人类/侏儒 → 肯瑞托学者，亡灵/巨魔/兽人 → 流浪奥术士。
+-- 雇佣兵法师是中立流派，1 级没有出身组，5 级可选。
+local MAGE_LEVELS = {
+    [1] = {
+        title = "大战之后 · 第一年",
+        prompt = "你的过去，决定你从何处出发。",
+        factions = {
+            -- 人类 / 侏儒：肯瑞托学者
+            StandardMage = {
+                {
+                    title = "达拉然的旁听生",
+                    icon = "Interface\\Icons\\INV_Misc_Book_09",
+                    text = "你在达拉然的图书馆里旁听了十年，没人赶你走，也没人记得你的名字。",
+                },
+                {
+                    title = "老师最喜欢的学生",
+                    icon = "Interface\\Icons\\INV_Misc_Gem_Stone_01",
+                    text = "你从小就是老师最喜欢的学生，直到你问了一个不该问的问题。",
+                },
+                {
+                    title = "跑腿的学徒",
+                    icon = "Interface\\Icons\\INV_Misc_Bag_08",
+                    text = "你替大法师们跑了太多腿，学会的法术比课本上多得多。",
+                },
+            },
+            -- 亡灵 / 巨魔 / 兽人：流浪奥术士
+            WildMage = {
+                {
+                    title = "落难的学徒",
+                    icon = "Interface\\Icons\\INV_Misc_Book_09",
+                    text = "你被学院除名，带着半本没抄完的书离开了达拉然。",
+                },
+                {
+                    title = "部落的流亡者",
+                    icon = "Interface\\Icons\\Spell_Fire_FireBolt02",
+                    text = "你从部落的营地里逃出来，没人教你，你只能自己试。",
+                },
+                {
+                    title = "营地里的野法师",
+                    icon = "Interface\\Icons\\INV_Misc_Bag_08",
+                    text = "你在部落的营地里长大，第一次施法就把帐篷点着了。",
+                },
+            },
+        },
+    },
+
+    [2] = {
+        title = "大战之后 · 第二年",
+        prompt = "选择你的第二故乡。",
+        mode = "hometown",
+        factions = {
+            StandardMage = {
+                title = "肯瑞托学者",
+                icon = "Interface\\Icons\\INV_Misc_Book_09",
+                textHome = "你生来便在达拉然的走廊里长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一场战争把你带到了达拉然，肯瑞托的图书馆恰好向你开了门。",
+            },
+            WildMage = {
+                title = "流浪奥术士",
+                icon = "Interface\\Icons\\Spell_Fire_FireBolt02",
+                textHome = "你生来便在规则的缝隙里摸索魔法，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一次意外让你看见了不该看的法术，从此再也放不下。",
+            },
+            MercenaryMage = {
+                title = "雇佣兵法师",
+                icon = "Interface\\Icons\\INV_Misc_Coin_02",
+                textHome = "你生来便知道魔法可以卖钱，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一张悬赏单恰好需要一个会放火的人。",
+            },
+        },
+    },
+
+    [5] = {
+        title = "大战之后 · 第五年",
+        prompt = "流派在这一年开启。",
+        mode = "faction",
+        factions = {
+            StandardMage = {
+                title = "肯瑞托学者",
+                icon = "Interface\\Icons\\INV_Misc_Book_09",
+                text = "你在肯瑞托的议事厅里签下名字，紫罗兰的徽记别在了你的领口。",
+                alienText = "议事厅的门为你关了一半。",
+            },
+            WildMage = {
+                title = "流浪奥术士",
+                icon = "Interface\\Icons\\Spell_Fire_FireBolt02",
+                text = "你在一座荒废的塔里搭好自己的第一个法阵，没有导师，也没有观众。",
+                alienText = "法阵亮了一下，又灭了。",
+            },
+            MercenaryMage = {
+                title = "雇佣兵法师",
+                icon = "Interface\\Icons\\INV_Misc_Coin_02",
+                text = "你在合同上按下手印，金币的声音比任何咒语都清楚。",
+                alienText = "对方看了看你，把合同收了回去。",
+            },
+        },
+    },
+}
+
+-- 8~45 级复用德鲁伊的通用旅程
+for lv = 8, 45 do
+    if LEVEL_DATA[lv] then
+        MAGE_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
+    end
+end
+
+CLASS_CONFIGS.MAGE = {
+    order = { "StandardMage", "WildMage", "MercenaryMage" },
+
+    factionNames = {
+        StandardMage = "肯瑞托学者",
+        WildMage = "流浪奥术士",
+        MercenaryMage = "雇佣兵法师",
+    },
+    -- 1 级只有两组出身，组名沿用流派名
+    groupNames = {
+        StandardMage = "肯瑞托学者",
+        WildMage = "流浪奥术士",
+    },
+
+    -- 种族 → 出身组：人类/侏儒共用肯瑞托，亡灵/巨魔/兽人共用流浪奥术士
+    raceGroups = {
+        { match = { "human", "人类" }, group = "StandardMage", faction = "StandardMage" },
+        { match = { "gnome", "侏儒" }, group = "StandardMage", faction = "StandardMage" },
+        { match = { "orc", "兽人" }, group = "WildMage", faction = "WildMage" },
+        { match = { "troll", "巨魔" }, group = "WildMage", faction = "WildMage" },
+        { match = { "scourge", "undead", "亡灵", "被遗忘者" }, group = "WildMage", faction = "WildMage" },
+    },
+    fallbackAlliance = "StandardMage",
+    fallbackHorde = "WildMage",
+
+    -- 武器类型在同一职业内不重复：
+    --   肯瑞托学者 → 法杖，流浪奥术士 → 匕首，雇佣兵法师 → 魔杖。
+    weapons = {
+        StandardMage = { name = "紫罗兰之杖", type = "法杖",
+                         desc = "杖头是一块打磨过的紫水晶，达拉然的学徒人手一根。" },
+        WildMage = { name = "半页", type = "匕首",
+                     desc = "刀柄里塞着半页没抄完的法术书，纸边已经磨毛了。" },
+        MercenaryMage = { name = "报价单", type = "魔杖",
+                          desc = "杖身贴着一张卷起来的价目表，最下面一行写着「视情况加价」。" },
+    },
+    weaponIcons = {
+        StandardMage = "Interface\\Icons\\INV_Staff_13",
+        WildMage = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+        MercenaryMage = "Interface\\Icons\\INV_Wand_01",
+    },
+    -- 25 级绿字后替换的武器描述
+    upgradeDescs = {
+        StandardMage = "紫罗兰之杖的杖头亮起绿光，水晶里像有一小片森林在长。",
+        WildMage = "半页的刀柄亮起绿光，那半页纸上的字自己动了一下。",
+        MercenaryMage = "报价单的杖身亮起绿光，价目表最下面多了一行看不清的小字。",
+    },
+    -- 35 级蓝色品质：武器描述换成更沉重的写法
+    legendDescs = {
+        StandardMage = "紫罗兰之杖的绿光沉成深蓝，水晶里不再是森林，而是一片很安静的夜空。你握住它时，能听见很多年前的翻书声。",
+        WildMage = "半页的绿光沉成深蓝，刀柄里的纸自己翻了一页。上面写的不是法术，是你的名字。",
+        MercenaryMage = "报价单的绿光沉成深蓝，价目表上的字终于看清了：这一单不收费。",
+    },
+    -- 35 级蓝色品质：署名换成各流派代表人物的台词
+    legendQuotes = {
+        StandardMage = { text = "知识不是力量，知道什么时候用才是。", author = "肯瑞托的档案管理员" },
+        WildMage = { text = "规则是别人写的，你有你的办法。", author = "流浪奥术士" },
+        MercenaryMage = { text = "只要金币给够，放火、传送、变面包都行。", author = "雇佣兵法师的经纪人" },
+    },
+    -- 第十年的故事模板
+    weaponStories = {
+        StandardMage = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧法杖。它不锋利，也不漂亮，只是用得顺手。你随手在杆上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        WildMage = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧匕首。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        MercenaryMage = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧魔杖。它不锋利，也不漂亮，只是用得顺手。你随手在杖上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+    },
+    coreStory = CORE_STORY,
+    levels = MAGE_LEVELS,
+    -- 35 级蓝品质的升级故事：法师版
+    legendStory = "绿光没有熄灭，只是慢慢沉了下去，变成一层更深的蓝。你忽然想起一些不属于你的记忆：翻书声、法阵的边、还有一句没念完的咒语。远处似乎有人看着你，又似乎只是风。你握紧武器——它不再是顺手的东西了。",
+
+    debugFactions = {
+        { label = "肯瑞托学者", group = "StandardMage",  faction = "StandardMage" },
+        { label = "流浪奥术士", group = "WildMage",      faction = "WildMage" },
+        { label = "雇佣兵法师", group = nil,              faction = "MercenaryMage" },
+    },
+}
+
 -- 中文数字，用于「第一年 / 第二年」这种标题。
 local CN_NUM = { "零", "一", "二", "三", "四", "五", "六", "七", "八", "九" }
 local function LevelToYearText(level)

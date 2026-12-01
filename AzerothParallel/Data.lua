@@ -261,6 +261,8 @@ AP_FlavorData = {
                 id = "StandardMage",
                 name = "肯瑞托学者",
                 reqFaction = "Alliance",
+                -- 默认种族：人类、侏儒（1 级共用同一组出身）
+                races = { "Human", "Gnome" },
                 icon = "Interface\\Icons\\INV_Misc_Book_09",
                 description =
                 "肯瑞托是达拉然的法师议会，联盟奥术传统的正统。他们崇尚规范、学术与克制。\n\n每一位肯瑞托学者都在图书馆里度过了漫长的岁月，才被允许把火焰握在手中。\n\n你学到的每一条法则，都有人为之付出过代价。",
@@ -270,6 +272,8 @@ AP_FlavorData = {
                 id = "WildMage",
                 name = "流浪奥术士",
                 reqFaction = "Horde",
+                -- 默认种族：亡灵、巨魔、兽人（1 级共用同一组出身）
+                races = { "Scourge", "Troll", "Orc" },
                 icon = "Interface\\Icons\\Spell_Fire_FireBolt02",
                 description =
                 "没有导师，没有学院，只有自己摸索出来的危险奥术。流浪奥术士从不被正统认可，却比谁都清楚魔法的边界在哪里。\n\n他们的法术粗糙而有效，有时也会反噬施法者。\n\n规则是别人写的，你有你的办法。",
@@ -279,6 +283,8 @@ AP_FlavorData = {
                 id = "MercenaryMage",
                 name = "雇佣兵法师",
                 reqFaction = "Neutral",
+                -- 中立流派，没有默认种族；1 级不出身，5 级可选
+                races = {},
                 icon = "Interface\\Icons\\INV_Misc_Coin_02",
                 description = "只要金币给够，放火、传送、变面包都行。雇佣兵法师把奥术当成手艺，把委托当成生活。\n\n他们没有立场，只有报价单和信誉，而信誉往往比金币更值钱。\n\n下一单，价钱谈好了吗？",
                 tiers = MakeTiers("法师", { "金牌法师", "首席承包人", "赏金大师", "赏金领主" })
