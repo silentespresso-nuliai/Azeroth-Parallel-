@@ -554,7 +554,8 @@ MakeDragHandle(title)
 local nameplate = CreateFrame("Frame", nil, card, "BackdropTemplate")
 nameplate:SetSize(FRAME_W, 88) -- 比原来高一点，给姓名下方的小图标留一行
 -- 向上抬高：先给下面的属性条留出位置（属性条高 50 + 间隔 6）
-nameplate:SetPoint("BOTTOM", card, "TOP", 0, 78)
+-- 向上多留 30px：给声望外框下方的挂坠/尖坠留空间，避免压到属性条
+nameplate:SetPoint("BOTTOM", card, "TOP", 0, 108)
 nameplate:SetClampedToScreen(true)
 nameplate:SetBackdrop({
     bgFile = "Interface\\Buttons\\WHITE8x8",
@@ -581,6 +582,77 @@ plateFaction:SetPoint("TOP", plateName, "BOTTOM", 0, -1)
 plateFaction:SetWidth(FRAME_W - 16)
 plateFaction:SetJustifyH("CENTER")
 plateFaction:SetFont(plateFaction:GetFont(), 15, "")
+
+-- ==========================================
+-- 流派声望外框：按当前流派等级（1~10）叠在姓名卡片上
+-- 素材：Media/class/level_XX.tga 与 level_XX_glow.tga
+-- 画布 340×146，卡片在画布内的左上角 (34, 28)
+-- 层级：卡片底 → 光晕(ADD) → 外框主体 → 文字/图标
+-- ==========================================
+local REP_FRAME_PATH = "Interface\\AddOns\\AzerothParallel\\Media\\class\\"
+local REP_FRAME_W, REP_FRAME_H = 340, 146
+local REP_TEX_W, REP_TEX_H = 512, 256 -- TGA 实际尺寸，图像只在左上 340×146
+
+local repFrameLevel -- 已应用的等级，避免每秒重复换贴图
+
+-- 光晕层：BORDER 在卡片背景之上、外框主体之下
+local repGlow = nameplate:CreateTexture(nil, "BORDER")
+repGlow:SetPoint("TOPLEFT", nameplate, "TOPLEFT", -34, 28)
+repGlow:SetSize(REP_FRAME_W, REP_FRAME_H)
+repGlow:SetTexCoord(0, REP_FRAME_W / REP_TEX_W, 0, REP_FRAME_H / REP_TEX_H)
+repGlow:SetBlendMode("ADD")
+repGlow:Hide()
+
+-- 外框主体：ARTWORK，位于文字（OVERLAY）之下
+local repArt = nameplate:CreateTexture(nil, "ARTWORK")
+repArt:SetPoint("TOPLEFT", nameplate, "TOPLEFT", -34, 28)
+repArt:SetSize(REP_FRAME_W, REP_FRAME_H)
+repArt:SetTexCoord(0, REP_FRAME_W / REP_TEX_W, 0, REP_FRAME_H / REP_TEX_H)
+
+-- 10 级光晕呼吸：0.4 ↔ 1.0，周期 2.4 秒
+local repGlowPulse = false
+local repGlowPulseFrame = CreateFrame("Frame", nil, nameplate)
+repGlowPulseFrame:Hide()
+repGlowPulseFrame:SetScript("OnUpdate", function(self)
+    if not repGlowPulse then self:Hide(); return end
+    local t = GetTime()
+    repGlow:SetAlpha(0.4 + 0.6 * (0.5 + 0.5 * math.sin(t * (2 * math.pi / 2.4))))
+end)
+
+local function UpdateReputationFrame()
+    local level = 1
+    if AP_FlavorManager and AP_FlavorManager.GetCurrentFactionData
+        and AP_FlavorManager.GetTierInfo then
+        local data = AP_FlavorManager.GetCurrentFactionData()
+        local tier = data and AP_FlavorManager.GetTierInfo(data)
+        if tier and tier.level then level = tier.level end
+    end
+    level = math.max(1, math.min(10, level))
+
+    if level == repFrameLevel then return end
+    repFrameLevel = level
+
+    repArt:SetTexture(REP_FRAME_PATH .. string.format("level_%02d.tga", level))
+    repArt:Show()
+
+    -- 1、3 级没有光晕；其余等级读取对应 glow 贴图
+    if level == 1 or level == 3 then
+        repGlow:Hide()
+        repGlowPulse = false
+        repGlow:SetAlpha(1)
+        repGlowPulseFrame:Hide()
+    else
+        repGlow:SetTexture(REP_FRAME_PATH .. string.format("level_%02d_glow.tga", level))
+        repGlow:Show()
+        repGlowPulse = (level == 10)
+        if repGlowPulse then
+            repGlowPulseFrame:Show()
+        else
+            repGlow:SetAlpha(1)
+            repGlowPulseFrame:Hide()
+        end
+    end
+end
 
 -- 第一个小图标（核心奥义）在下面才创建；这里先声明，供名牌刷新时同步流派图标
 local coreIcon
@@ -638,6 +710,9 @@ local function UpdateNameplate()
     plateName:SetText(rpName)
     plateFaction:SetText("<" .. factionName .. ">")
     plateFaction:SetTextColor(color.r, color.g, color.b)
+
+    -- 声望等级变了就换外框（每秒随名牌刷新检查一次，等级不变时直接返回）
+    UpdateReputationFrame()
 end
 
 -- 每次面板显示时都刷新一遍：在职业流派页改名或转投后，下次打开就是新的
