@@ -1321,4 +1321,27 @@ AP_Terms["SHAMAN"] = {
         { category = "图腾", official = "清毒图腾", alias = "解毒巫术" },
         { category = "图腾", official = "灼热图腾", alias = "火蛊图腾" },
     },
+
+    -- 矮人：蛮锤氏族。风暴与狮鹫。
+    ["Wildhammer"] = {
+        { category = "技能", official = "闪电箭", alias = "风暴之箭" },
+        { category = "技能", official = "治疗波", alias = "鹰巢之息" },
+        { category = "技能", official = "治疗链", alias = "狮鹫之链" },
+        { category = "技能", official = "复生", alias = "风暴归来" },
+        { category = "技能", official = "元素掌握", alias = "风暴掌握" },
+        { category = "图腾", official = "风怒图腾", alias = "风暴图腾" },
+        { category = "图腾", official = "大地之力图腾", alias = "鹰巢之力图腾" },
+        { category = "技能", official = "视界术", alias = "狮鹫远眺" },
+    },
+
+    -- 天裔：塑风者。风与气流。
+    ["Windspeaker"] = {
+        { category = "技能", official = "闪电箭", alias = "风之箭" },
+        { category = "技能", official = "治疗波", alias = "天穹之息" },
+        { category = "技能", official = "治疗链", alias = "气流之链" },
+        { category = "技能", official = "复生", alias = "风归" },
+        { category = "技能", official = "视界术", alias = "风之远眺" },
+        { category = "技能", official = "元素掌握", alias = "塑风掌握" },
+        { category = "图腾", official = "风怒图腾", alias = "塑风图腾" },
+    },
 }

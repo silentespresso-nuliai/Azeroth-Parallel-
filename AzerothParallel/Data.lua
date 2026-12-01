@@ -455,6 +455,8 @@ AP_FlavorData = {
                 id = "StandardShaman",
                 name = "先祖萨满",
                 reqFaction = "Horde",
+                -- 跨种族的古老传统，兽人与牛头人都能走
+                races = { "Orc", "Tauren" },
                 icon = "Interface\\Icons\\Spell_Nature_AncestralGuardian",
                 description = "萨满祭司是兽人与牛头人古老的传统，他们与元素、图腾和先祖对话。\n\n他们的力量不属于自己，而来自大地、风、火与水的约定。\n\n倾听吧，元素正在呼唤你。",
                 tiers = MakeTiers("萨满", { "图腾守护者", "元素行者", "先祖之声", "部族长老" })
@@ -463,6 +465,8 @@ AP_FlavorData = {
                 id = "EarthenRing",
                 name = "大地之环",
                 reqFaction = "Neutral",
+                -- 中立团体，任何种族都能加入
+                races = {},
                 icon = "Interface\\Icons\\Spell_Nature_StrengthOfEarthTotem02",
                 description = "大地之环是各族萨满共同的团体，他们不效忠任何阵营，只守护世界本身的平衡。\n\n当元素失衡，大地之环就会出现在每一个需要他们的地方。\n\n无论你从哪里来，元素都不问出身。",
                 tiers = MakeTiers("萨满", { "元素使者", "大地使者", "环之长老", "大地之环领袖" })
@@ -471,6 +475,8 @@ AP_FlavorData = {
                 id = "SpiritWalker",
                 name = "灵魂行者",
                 reqFaction = "Horde",
+                -- 牛头人
+                races = { "Tauren" },
                 icon = "Interface\\Icons\\Spell_Nature_SpiritWolf",
                 description = "灵魂行者是牛头人萨满中最接近先祖之灵的一支。他们行走在现世与灵魂世界之间，把死者的低语带给生者。\n\n对他们来说，元素不是工具，而是需要聆听的亲人。\n\n风里有名字，大地记得每一个脚印。",
                 tiers = MakeTiers("行者", { "灵魂向导", "荒野行者", "星界行者", "先祖之魂" })
@@ -479,6 +485,8 @@ AP_FlavorData = {
                 id = "ShamanPriest",
                 name = "萨满祭司",
                 reqFaction = "Horde",
+                -- 兽人
+                races = { "Orc" },
                 icon = "Interface\\Icons\\Spell_Nature_ChainLightning",
                 description = "兽人的萨满祭司是部落最古老的传统守护者。他们以图腾与元素立誓，把力量献给部族，也把部族的命运扛在肩上。\n\n祭祀不是仪式，是每天都要做的事。\n\n元素看着你，部落也看着你。",
                 tiers = MakeTiers("祭司", { "元素祭司", "图腾祭司", "先祖祭司", "大萨满" })
@@ -487,9 +495,33 @@ AP_FlavorData = {
                 id = "WitchDoctor",
                 name = "巫医",
                 reqFaction = "Horde",
+                -- 巨魔
+                races = { "Troll" },
                 icon = "Interface\\Icons\\Spell_Nature_Polymorph",
                 description = "巫医来自巨魔的古老巫毒传统，草药、面具、妖术与先祖之灵都是他们的工具。\n\n他们不称自己的力量为萨满之道，但元素听得懂他们的鼓声。\n\n别随便碰巫医的药罐。",
                 tiers = MakeTiers("巫医", { "药巫", "妖术师", "暗影巫医", "巫毒大师" })
+            },
+            {
+                -- 矮人：蛮锤氏族。鹰巢山的风暴与狮鹫。
+                id = "Wildhammer",
+                name = "蛮锤氏族",
+                reqFaction = "Alliance",
+                races = { "Dwarf" },
+                icon = "Interface\\Icons\\INV_Hammer_04",
+                description =
+                "蛮锤矮人住在辛特兰的鹰巢山，与狮鹫一起穿过云层。他们不像铁炉堡的同胞那样只向圣光祈祷——风里有声音，雷里有回答。\n\n他们的图腾刻着风暴的纹路，战锤上留着雷击的焦痕。狮鹫认人，风暴也认人。\n\n风从鹰巢山吹下来，你听见了吗？",
+                tiers = MakeTiers("蛮锤", { "风暴学徒", "狮鹫骑手", "风暴祭司", "蛮锤领主" })
+            },
+            {
+                -- 天裔：塑风者。自定义种族，中立。
+                id = "Windspeaker",
+                name = "塑风者",
+                reqFaction = "Neutral",
+                races = { "Tianyi" },
+                icon = "Interface\\Icons\\Spell_Nature_Cyclone",
+                description =
+                "天裔的萨满不向元素索取，而是与风商量。他们把气流编成绳索、把云层折成台阶，把天空当作一个会呼吸的活物。\n\n塑风者相信风记得每一句话，所以开口之前会先听很久。\n\n风在你耳边停了一下，它在等你。",
+                tiers = MakeTiers("塑风者", { "风语学徒", "气流编织者", "天穹祭司", "塑风之主" })
             },
         }
     },

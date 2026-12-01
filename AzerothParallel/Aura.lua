@@ -88,6 +88,13 @@ local THEMES = {
             pulseTexture = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
             pulseAlpha = 1.8,
         },
+        Wildhammer = { name = "风暴", color = { 0.65, 0.8, 1 }, styles = { "rise", "orbit" } },
+        Windspeaker = {
+            name = "气流",
+            color = { 0.75, 0.95, 0.9 },
+            styles = { "orbit", "rise", "fall" },
+            blend = "BLEND",
+        },
     },
 }
 

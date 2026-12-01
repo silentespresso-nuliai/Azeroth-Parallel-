@@ -2533,6 +2533,338 @@ CLASS_CONFIGS.HUNTER = {
 }
 
 -- ==========================================
+-- 1.13 萨满：先祖萨满 / 大地之环 / 灵魂行者 / 萨满祭司 / 巫医 / 蛮锤氏族 / 塑风者
+-- ==========================================
+-- 1 级按种族分成五组：
+--   兽人 → 萨满祭司，牛头人 → 灵魂行者，巨魔 → 巫医，
+--   矮人 → 蛮锤氏族，天裔 → 塑风者。
+-- 先祖萨满、大地之环是跨种族的流派，1 级没有出身组，5 级可选。
+local SHAMAN_LEVELS = {
+    [1] = {
+        title = "大战之后 · 第一年",
+        prompt = "你的过去，决定你从何处出发。",
+        factions = {
+            -- 兽人：萨满祭司
+            ShamanPriest = {
+                {
+                    title = "火刃氏的学徒",
+                    icon = "Interface\\Icons\\Spell_Nature_ChainLightning",
+                    text = "你在火刃氏的营地长大，第一次听见元素的低语时，以为是风。",
+                },
+                {
+                    title = "战鼓旁的孩子",
+                    icon = "Interface\\Icons\\Spell_Nature_StrengthOfEarthTotem02",
+                    text = "你从小在战鼓声里睡，梦里全是祖先的名字。",
+                },
+                {
+                    title = "流放的祭司",
+                    icon = "Interface\\Icons\\INV_Misc_Bag_08",
+                    text = "你替部族做过一次不该做的决定，然后自己走了。",
+                },
+            },
+            -- 牛头人：灵魂行者
+            SpiritWalker = {
+                {
+                    title = "先祖之魂的学徒",
+                    icon = "Interface\\Icons\\Spell_Nature_AncestralGuardian",
+                    text = "你在雷霆崖的长老身边长大，学会了听风里的名字。",
+                },
+                {
+                    title = "灵魂世界的向导",
+                    icon = "Interface\\Icons\\Spell_Nature_SpiritWolf",
+                    text = "你走过一次灵魂世界，回来时带回了不该带的东西。",
+                },
+                {
+                    title = "荒野的守灵人",
+                    icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                    text = "你替死在荒野里的旅人守过灵，他们的故事一直跟着你。",
+                },
+            },
+            -- 巨魔：巫医
+            WitchDoctor = {
+                {
+                    title = "暗矛的药巫",
+                    icon = "Interface\\Icons\\Spell_Nature_Polymorph",
+                    text = "你在暗矛的营地长大，药罐比奶罐还早学会拿。",
+                },
+                {
+                    title = "面具下的学徒",
+                    icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                    text = "你戴上面具时，听见了祖先的声音。",
+                },
+                {
+                    title = "被放逐的巫医",
+                    icon = "Interface\\Icons\\INV_Misc_Bag_08",
+                    text = "你的妖术救错了人，部族把你送出了丛林。",
+                },
+            },
+            -- 矮人：蛮锤氏族
+            Wildhammer = {
+                {
+                    title = "鹰巢山的学徒",
+                    icon = "Interface\\Icons\\INV_Hammer_04",
+                    text = "你在鹰巢山的风里长大，第一次骑狮鹫就吐了，第二次就笑了。",
+                },
+                {
+                    title = "风暴中的铁匠",
+                    icon = "Interface\\Icons\\INV_Hammer_01",
+                    text = "你替蛮锤的战士打过锤，锤柄上刻着风暴的纹路。",
+                },
+                {
+                    title = "狮鹫骑手",
+                    icon = "Interface\\Icons\\Ability_Hunter_EagleEye",
+                    text = "你飞过辛特兰最厚的云层，见过里面藏着的东西。",
+                },
+            },
+            -- 天裔：塑风者
+            Windspeaker = {
+                {
+                    title = "高空的风语者",
+                    icon = "Interface\\Icons\\Spell_Nature_Cyclone",
+                    text = "你从小听得懂风的语气，知道它什么时候在生气。",
+                },
+                {
+                    title = "气流编织者",
+                    icon = "Interface\\Icons\\Spell_Nature_Cyclone",
+                    text = "你把风编成绳子，又从绳子里放出风暴。",
+                },
+                {
+                    title = "被天空选中的人",
+                    icon = "Interface\\Icons\\INV_Misc_Gem_Stone_01",
+                    text = "一场风暴在你头顶停了很久，然后跟着你走了。",
+                },
+            },
+        },
+    },
+
+    [2] = {
+        title = "大战之后 · 第二年",
+        prompt = "选择你的第二故乡。",
+        mode = "hometown",
+        factions = {
+            StandardShaman = {
+                title = "先祖萨满",
+                icon = "Interface\\Icons\\Spell_Nature_AncestralGuardian",
+                textHome = "你生来便在先祖的低语里长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一位老萨满恰好在你迷路时点燃了篝火，先祖的名字从火里传出来。",
+            },
+            EarthenRing = {
+                title = "大地之环",
+                icon = "Interface\\Icons\\Spell_Nature_StrengthOfEarthTotem02",
+                textHome = "你生来便听得见大地的呼吸，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但大地之环的使者恰好路过，问了你一个问题。",
+            },
+            SpiritWalker = {
+                title = "灵魂行者",
+                icon = "Interface\\Icons\\Spell_Nature_SpiritWolf",
+                textHome = "你生来便行走在两个世界之间，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一次濒死的经历让你听见了先祖的呼唤。",
+            },
+            ShamanPriest = {
+                title = "萨满祭司",
+                icon = "Interface\\Icons\\Spell_Nature_ChainLightning",
+                textHome = "你生来便在部族的战鼓边长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但部族的萨满恰好需要一个能扛起图腾的人。",
+            },
+            WitchDoctor = {
+                title = "巫医",
+                icon = "Interface\\Icons\\Spell_Nature_Polymorph",
+                textHome = "你生来便闻得到药罐和香灰的味道，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一位巫医恰好需要一个不怕面具的学徒。",
+            },
+            Wildhammer = {
+                title = "蛮锤氏族",
+                icon = "Interface\\Icons\\INV_Hammer_04",
+                textHome = "你生来便在鹰巢山的风里长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一只狮鹫恰好在你头顶落了下来。",
+            },
+            Windspeaker = {
+                title = "塑风者",
+                icon = "Interface\\Icons\\Spell_Nature_Cyclone",
+                textHome = "你生来便听得懂风的语气，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一场风暴恰好在你面前停了下来。",
+            },
+        },
+    },
+
+    [5] = {
+        title = "大战之后 · 第五年",
+        prompt = "流派在这一年开启。",
+        mode = "faction",
+        factions = {
+            StandardShaman = {
+                title = "先祖萨满",
+                icon = "Interface\\Icons\\Spell_Nature_AncestralGuardian",
+                text = "你在篝火边念出先祖的名字，火焰安静地记住了你。",
+                alienText = "火没有回应你的名字。",
+            },
+            EarthenRing = {
+                title = "大地之环",
+                icon = "Interface\\Icons\\Spell_Nature_StrengthOfEarthTotem02",
+                text = "你在世界之树下把手按进泥土，大地认下了你。",
+                alienText = "泥土在你指间散开了。",
+            },
+            SpiritWalker = {
+                title = "灵魂行者",
+                icon = "Interface\\Icons\\Spell_Nature_SpiritWolf",
+                text = "你走过灵魂桥，先祖在另一头等你。",
+                alienText = "桥在你脚下散了。",
+            },
+            ShamanPriest = {
+                title = "萨满祭司",
+                icon = "Interface\\Icons\\Spell_Nature_ChainLightning",
+                text = "你在部族的图腾前立誓，战鼓替你敲了最后一下。",
+                alienText = "鼓声没有为你的誓言停下。",
+            },
+            WitchDoctor = {
+                title = "巫医",
+                icon = "Interface\\Icons\\Spell_Nature_Polymorph",
+                text = "你戴上面具，洛阿在面具后面笑了。",
+                alienText = "面具里什么也没有。",
+            },
+            Wildhammer = {
+                title = "蛮锤氏族",
+                icon = "Interface\\Icons\\INV_Hammer_04",
+                text = "你在鹰巢山的风里举起战锤，雷声替你应了一声。",
+                alienText = "风从你身边绕开了。",
+            },
+            Windspeaker = {
+                title = "塑风者",
+                icon = "Interface\\Icons\\Spell_Nature_Cyclone",
+                text = "你把第一缕风编成绳，天空没有拒绝。",
+                alienText = "风从你指间溜走了。",
+            },
+        },
+    },
+}
+
+-- 8~45 级复用德鲁伊的通用旅程
+for lv = 8, 45 do
+    if LEVEL_DATA[lv] then
+        SHAMAN_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
+    end
+end
+
+CLASS_CONFIGS.SHAMAN = {
+    order = {
+        "StandardShaman", "EarthenRing", "SpiritWalker",
+        "ShamanPriest", "WitchDoctor", "Wildhammer", "Windspeaker",
+    },
+
+    factionNames = {
+        StandardShaman = "先祖萨满",
+        EarthenRing = "大地之环",
+        SpiritWalker = "灵魂行者",
+        ShamanPriest = "萨满祭司",
+        WitchDoctor = "巫医",
+        Wildhammer = "蛮锤氏族",
+        Windspeaker = "塑风者",
+    },
+    groupNames = {
+        ShamanPriest = "萨满祭司",
+        SpiritWalker = "灵魂行者",
+        WitchDoctor = "巫医",
+        Wildhammer = "蛮锤氏族",
+        Windspeaker = "塑风者",
+    },
+
+    -- 种族 → 出身组
+    raceGroups = {
+        { match = { "orc", "兽人" }, group = "ShamanPriest", faction = "ShamanPriest" },
+        { match = { "tauren", "牛头人" }, group = "SpiritWalker", faction = "SpiritWalker" },
+        { match = { "troll", "巨魔" }, group = "WitchDoctor", faction = "WitchDoctor" },
+        { match = { "dwarf", "矮人" }, group = "Wildhammer", faction = "Wildhammer" },
+        { match = { "tianyi", "天裔", "skyborn" }, group = "Windspeaker", faction = "Windspeaker" },
+    },
+    -- 兜底组必须是 1 级真实存在的组，不能用“先祖萨满/大地之环”这种跨种族流派
+    fallbackAlliance = "Wildhammer",
+    fallbackHorde = "ShamanPriest",
+
+    -- 武器类型在同一职业内不重复：
+    --   先祖萨满=法杖，大地之环=盾牌，灵魂行者=魔法灯笼，
+    --   巫医=骷髅头，萨满祭司=图腾，蛮锤氏族=风暴之锤，塑风者=风铃。
+    weapons = {
+        StandardShaman = { name = "先祖之杖", type = "法杖",
+                           desc = "杖身缠着褪色的皮条，每一根都记着一位先祖的名字。" },
+        EarthenRing = { name = "环之盾", type = "盾牌",
+                        desc = "盾面上的纹路像一圈圈年轮，敲上去会有很低的回声。" },
+        SpiritWalker = { name = "引魂灯", type = "魔法灯笼",
+                         desc = "灯笼里的火不是火，是一小团会跟着你走的光。" },
+        WitchDoctor = { name = "巫毒颅", type = "骷髅头",
+                        desc = "一只涂满颜料的旧颅骨，夜里会自己轻轻咬合牙齿。" },
+        ShamanPriest = { name = "部族图腾", type = "图腾",
+                         desc = "图腾柱上刻满部族的名字，最下面一行留给你。" },
+        Wildhammer = { name = "风暴之锤", type = "风暴之锤",
+                       desc = "锤头有一道雷击留下的焦痕，握久了会听见很远的雷声。" },
+        Windspeaker = { name = "塑风铃", type = "风铃",
+                        desc = "一串细长的骨管，没有风的时候也会自己响一下。" },
+    },
+    weaponIcons = {
+        StandardShaman = "Interface\\Icons\\INV_Staff_13",
+        EarthenRing = "Interface\\Icons\\INV_Shield_05",
+        SpiritWalker = "Interface\\Icons\\INV_Misc_Orb_01",
+        WitchDoctor = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+        ShamanPriest = "Interface\\Icons\\Spell_Nature_StrengthOfEarthTotem02",
+        Wildhammer = "Interface\\Icons\\INV_Hammer_04",
+        Windspeaker = "Interface\\Icons\\Spell_Nature_Cyclone",
+    },
+    -- 25 级绿字后替换的武器描述
+    upgradeDescs = {
+        StandardShaman = "先祖之杖的皮条渗出一层绿光，那些名字像被重新念了一遍。",
+        EarthenRing = "环之盾的年轮亮起绿光，回声变得更低了。",
+        SpiritWalker = "引魂灯的光亮起绿色，它在灯笼里转了一圈。",
+        WitchDoctor = "巫毒颅的颜料亮起绿光，牙齿咬合的声音停了。",
+        ShamanPriest = "部族图腾亮起绿光，最下面那行字慢慢显了出来。",
+        Wildhammer = "风暴之锤的焦痕亮起绿光，雷声近了一点。",
+        Windspeaker = "塑风铃自己响了一串绿光，骨管微微发烫。",
+    },
+    -- 35 级蓝色品质：武器描述换成更沉重的写法
+    legendDescs = {
+        StandardShaman = "先祖之杖的绿光沉成深蓝，所有皮条同时安静下来。你握住它时，能听见很多人在很远的地方同时开口。",
+        EarthenRing = "环之盾的绿光沉成深蓝，年轮不再数了。它只是稳稳地挡在你前面。",
+        SpiritWalker = "引魂灯的绿光沉成深蓝，那团光停在灯笼中央，像在等你跟上。",
+        WitchDoctor = "巫毒颅的绿光沉成深蓝，面具后面传来很轻的一声笑。",
+        ShamanPriest = "部族图腾的绿光沉成深蓝，最下面那行字终于看清了：是你的名字。",
+        Wildhammer = "风暴之锤的绿光沉成深蓝，雷声停了。你举起它时，云层自己让开了一条路。",
+        Windspeaker = "塑风铃的绿光沉成深蓝，所有骨管同时垂下。风从你指间穿过，没有走。",
+    },
+    -- 35 级蓝色品质：署名换成各流派代表人物的台词
+    legendQuotes = {
+        StandardShaman = { text = "祖先不说话，但他们记得。", author = "先祖萨满" },
+        EarthenRing = { text = "大地不问出身，只问你站不站得住。", author = "大地之环领袖" },
+        SpiritWalker = { text = "风里有名字，大地记得每一个脚印。", author = "先祖之魂" },
+        ShamanPriest = { text = "元素看着你，部落也看着你。", author = "大萨满" },
+        WitchDoctor = { text = "别随便碰巫医的药罐。", author = "巫毒大师" },
+        Wildhammer = { text = "狮鹫认人，风暴也认人。", author = "蛮锤领主" },
+        Windspeaker = { text = "风记得每一句话，所以开口之前先听。", author = "塑风之主" },
+    },
+    -- 第十年的故事模板
+    weaponStories = {
+        StandardShaman = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧法杖。它不锋利，也不漂亮，只是用得顺手。你随手在杆上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        EarthenRing = "你从第一年那段「%s」的过去一路走来，身边一直带着这面旧盾。它不锋利，也不漂亮，只是用得顺手。你随手在背面刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        SpiritWalker = "你从第一年那段「%s」的过去一路走来，身边一直带着这盏旧灯笼。它不锋利，也不漂亮，只是用得顺手。你随手在灯架上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        WitchDoctor = "你从第一年那段「%s」的过去一路走来，身边一直带着这颗旧骷髅头。它不锋利，也不漂亮，只是用得顺手。你随手在额骨上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        ShamanPriest = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧图腾。它不锋利，也不漂亮，只是用得顺手。你随手在柱身上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        Wildhammer = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧战锤。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        Windspeaker = "你从第一年那段「%s」的过去一路走来，身边一直带着这串旧风铃。它不锋利，也不漂亮，只是用得顺手。你随手在骨管上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+    },
+    coreStory = CORE_STORY,
+    levels = SHAMAN_LEVELS,
+    -- 35 级蓝品质的升级故事：萨满版
+    legendStory = "绿光没有熄灭，只是慢慢沉了下去，变成一层更深的蓝。你忽然想起一些不属于你的记忆：鼓声、风的形状、还有一句没念完的祷词。远处似乎有人看着你，又似乎只是风。你握紧武器——它不再是顺手的东西了。",
+
+    debugFactions = {
+        { label = "先祖萨满", group = nil,             faction = "StandardShaman" },
+        { label = "大地之环", group = nil,             faction = "EarthenRing" },
+        { label = "萨满祭司", group = "ShamanPriest",  faction = "ShamanPriest" },
+        { label = "灵魂行者", group = "SpiritWalker",  faction = "SpiritWalker" },
+        { label = "巫医",     group = "WitchDoctor",   faction = "WitchDoctor" },
+        { label = "蛮锤氏族", group = "Wildhammer",    faction = "Wildhammer" },
+        { label = "塑风者",   group = "Windspeaker",   faction = "Windspeaker" },
+    },
+}
+
+-- ==========================================
 -- 一次性修复：清理“别的职业串进来的命运数据”
 -- ==========================================
 -- 旧版本角色隔离刚上线时，新角色第一次登录会把 AP_DB.fate
@@ -4138,9 +4470,9 @@ end
 -- 尺寸按 660 宽的卡片算：180×3 + 18×2 = 576，左右各留 42。
 local CARD_W, CARD_H, CARD_GAP = 190, 400, 18
 
--- 先建 5 张卡：术士有 5 个流派，5 级需要同时显示 5 张；
+-- 先建 7 张卡：萨满有 7 个流派，2/5 级需要同时显示 7 张；
 -- 1 级只有 3 条渊源时，多出来的卡会自动隐藏。
-for i = 1, 5 do
+for i = 1, 7 do
     local btn = CreateFrame("Button", nil, card, "BackdropTemplate")
     btn:SetSize(CARD_W, CARD_H)
     -- 以卡片水平中心为基准，向左、中、右排开
@@ -4316,6 +4648,8 @@ acceptWeaponBtn:SetScript("OnClick", function()
     RefreshWeaponPage()
     RefreshPendingEntry()
     RefreshHistory()
+    -- 拿到武器后，灵魂武器书签要从淡化状态点亮
+    if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
     if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
     print("|cffffd700[AP]|r 你得到了「" .. tostring(w.name) .. "」，暂时用得顺手。")
     if AP_Fate and AP_Fate.Continue then AP_Fate.Continue() end
@@ -4946,25 +5280,35 @@ encounterLeaveBtn:SetScript("OnClick", function()
     end
 end)
 
--- 3 张卡用 190 宽，4 张用 150，5 张（术士）用 126；始终保持整体居中。
+-- 卡片数量越多，卡片越窄，字体和图标也跟着缩小：
+--   3 张 190，4 张 150，5 张 126，7 张（萨满）88。
 local function LayoutOptionButtons(count)
-    local width, gap
-    if count >= 5 then
+    local width, gap, titleSize, textSize, iconSize
+    if count >= 7 then
+        width, gap = 88, 6
+        titleSize, textSize, iconSize = 14, 12, 40
+    elseif count >= 5 then
         width, gap = 126, 8
+        titleSize, textSize, iconSize = 16, 14, 46
     elseif count == 4 then
         width, gap = 150, 14
+        titleSize, textSize, iconSize = 17, 15, 50
     else
         width, gap = 190, 18
+        titleSize, textSize, iconSize = 18, 16, 50
     end
     for i, btn in ipairs(optionButtons) do
         if i <= count then
             btn:SetSize(width, CARD_H)
             btn:ClearAllPoints()
             btn:SetPoint("TOP", card, "TOP", (i - (count + 1) / 2) * (width + gap), -92)
-            -- 标题和正文都要跟着卡片宽度收窄，否则 5 张时会溢出卡片
-            btn.title:SetWidth(width - 16)
-            btn.text:SetWidth(width - 24)
-            if btn.hint then btn.hint:SetWidth(width - 24) end
+            -- 标题、正文、图标都跟着卡片宽度收窄，否则多张时会溢出卡片
+            btn.title:SetWidth(width - 12)
+            btn.title:SetFont(btn.title:GetFont(), titleSize, "OUTLINE")
+            btn.text:SetWidth(width - 16)
+            btn.text:SetFont(btn.text:GetFont(), textSize, "")
+            if btn.icon then btn.icon:SetSize(iconSize, iconSize) end
+            if btn.hint then btn.hint:SetWidth(width - 16) end
             btn:Show()
         else
             btn:Hide()
@@ -5079,6 +5423,9 @@ local function RefreshFateEntries()
     EnsureFateDB()
     RefreshPendingEntry()
     RefreshHistory()
+    -- 登录重绑角色数据后，武器页也要跟着刷新，
+    -- 否则会继续显示上一个角色缓存在界面上的武器。
+    RefreshWeaponPage()
 end
 
 -- 升级后只在聊天框提醒，玩家方便时再打开书页做抉择。
@@ -5221,10 +5568,12 @@ end
 for i, def in ipairs(DEBUG_FACTIONS) do
     local btn = CreateFrame("Button", nil, adminPanel, "UIPanelButtonTemplate")
     -- 按钮按数量平均铺开，避免职业的出身组一多就挤出面板：
-    -- 德鲁伊 5 个、圣骑士 6 个、牧师 7 个，7 个时自动缩窄。
+    -- 德鲁伊 5 个、圣骑士 6 个、牧师 7 个、萨满 8 个，越多越窄。
     local btnW, gap = 88, 6
     local total = #DEBUG_FACTIONS
-    if total >= 7 then
+    if total >= 8 then
+        btnW, gap = 68, 3
+    elseif total >= 7 then
         btnW, gap = 76, 4
     end
     local startX = (600 - (total * btnW + (total - 1) * gap)) / 2

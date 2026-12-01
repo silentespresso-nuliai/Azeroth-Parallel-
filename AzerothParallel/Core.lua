@@ -18,25 +18,15 @@ local function GetCharKey()
     return realm .. "-" .. name
 end
 
--- 先记住“这个存档里有没有 charData”：
---   没有 → 是从旧版本第一次升级，需要把账号级数据收编给当前角色；
---   有   → 角色隔离已经生效，新角色必须从空数据开始。
--- 不能只看当前角色有没有数据就收编：退出游戏时 AP_DB.fate 会保存成
--- 最后一个登录角色的数据，新角色一登录就会把别人的履历当成自己的。
-local hadCharData = AP_DB.charData ~= nil
+-- 每个角色只认自己的数据，不做任何自动迁移。
+-- 账号级 AP_DB.fate / flavor 可能是上一个角色退出时留下的副本，
+-- 一旦收编给新角色就会串档；旧版本数据由管理员自己重置。
 AP_DB.charData = AP_DB.charData or {}
 local layoutKey = GetCharKey()
 local charData = AP_DB.charData[layoutKey]
 if not charData then
     charData = {}
     AP_DB.charData[layoutKey] = charData
-end
-
--- 老版本存档是账号级的：第一次升级到角色隔离时，
--- 把当前这份 fate / flavor 直接归给当前角色，避免记录凭空消失。
-if not hadCharData then
-    charData.fate = charData.fate or AP_DB.fate
-    charData.flavor = charData.flavor or AP_DB.flavor
 end
 charData.fate = charData.fate or {}
 charData.flavor = charData.flavor or {}
@@ -50,6 +40,28 @@ AP_DB.flavor = charData.flavor
 -- 核心技能错误地归给当前角色。
 charData.spotlight = charData.spotlight or {}
 AP_DB.spotlight = charData.spotlight
+
+-- 插件文件加载时，UnitName 偶尔可能还没切到新角色，导致 key 算错。
+-- 登录事件里再核对一次：如果 key 变了，就重新绑定到正确的角色数据。
+local boundKey = layoutKey
+local rebindFrame = CreateFrame("Frame")
+rebindFrame:RegisterEvent("PLAYER_LOGIN")
+rebindFrame:SetScript("OnEvent", function()
+    local key = GetCharKey()
+    if key == boundKey then return end
+    boundKey = key
+    local cd = AP_DB.charData[key]
+    if not cd then
+        cd = {}
+        AP_DB.charData[key] = cd
+    end
+    cd.fate = cd.fate or {}
+    cd.flavor = cd.flavor or {}
+    cd.spotlight = cd.spotlight or {}
+    AP_DB.fate = cd.fate
+    AP_DB.flavor = cd.flavor
+    AP_DB.spotlight = cd.spotlight
+end)
 
 AP_DB.danmaku = AP_DB.danmaku or {}
 
@@ -501,12 +513,17 @@ SelectTab(((UnitLevel and UnitLevel("player")) or 1) >= 5 and 2 or 1)
 function AP_RefreshFlavorTabLock()
     local level = (UnitLevel and UnitLevel("player")) or 1
     local flavorLocked = level < 5
+    -- 灵魂武器：第十年拿到武器才算解锁
+    local weaponUnlocked = AP_DB.fate and AP_DB.fate.weapon
     local coreUnlocked = level >= 15
         and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
     for i = 1, #AP_Tabs do
         local tab = AP_Tabs[i]
         if tab.pageIndex == 2 then
             tab:SetAlpha(flavorLocked and 0.45 or 1)
+        elseif tab.pageIndex == 3 then
+            -- 灵魂武器没解锁时，和核心培养一样淡化
+            tab:SetAlpha(weaponUnlocked and 1 or 0.45)
         elseif tab.pageIndex == 4 then
             tab:SetAlpha(coreUnlocked and 1 or 0.45)
         end
