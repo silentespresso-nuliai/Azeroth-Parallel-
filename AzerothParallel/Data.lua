@@ -346,6 +346,8 @@ AP_FlavorData = {
                 id = "SI7",
                 name = "军情七处",
                 reqFaction = "Alliance",
+                -- 默认种族：联盟四个种族；天裔按阵营兜底
+                races = { "Human", "Dwarf", "NightElf", "Gnome" },
                 icon = "Interface\\Icons\\INV_ThrowingKnife_04",
                 description = "暴风城的暗影机构。军情七处的特工没有名字，也没有墓碑，用情报、毒药与匕首守护联盟看不见的另一面。\n\n他们的存在被否认，他们的功绩无人知晓。\n\n从现在起，你的名字到此为止。",
                 tiers = MakeTiers("特工", { "高级特工", "行动主管", "影子指挥官", "暗影大师" })
@@ -354,6 +356,8 @@ AP_FlavorData = {
                 id = "Uncrowned",
                 name = "无冕者密探",
                 reqFaction = "Horde",
+                -- 默认种族：兽人、亡灵、巨魔；天裔按阵营兜底
+                races = { "Orc", "Scourge", "Troll" },
                 icon = "Interface\\Icons\\Ability_Stealth",
                 description = "无冕者是部落阴影中的刺客与情报员。他们不穿战袍，不举旗帜，只在需要的时候出现在需要的位置。\n\n没有头衔的人，才最清楚头衔有多脆弱。\n\n黑暗里的路，你比谁都熟。",
                 tiers = MakeTiers("密探", { "影行者", "暗杀教官", "无冕使者", "无冕之王" })
@@ -362,6 +366,8 @@ AP_FlavorData = {
                 id = "Pirate",
                 name = "血帆海盗",
                 reqFaction = "Neutral",
+                -- 中立流派，没有默认种族；1 级不出身，5 级可选
+                races = {},
                 icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
                 description = "血帆海盗以海为家，以劫掠为生。他们不受任何王国约束，也不被任何港口信任。\n\n每一面黑色的帆下，都有一段不愿提起的往事。\n\n风向对了，就起航。",
                 tiers = MakeTiers("水手", { "大副", "船长", "海盗领主", "海盗王" })
@@ -370,6 +376,8 @@ AP_FlavorData = {
                 id = "Scoundrel",
                 name = "无耻混蛋",
                 reqFaction = "Neutral",
+                -- 中立流派，没有默认种族；1 级不出身，5 级可选
+                races = {},
                 icon = "Interface\\Icons\\Ability_BackStab",
                 description =
                 "规矩是写给别人看的。无耻混蛋不讲武德，也不讲道义，最擅长的是在你转头的那一秒，出现在你背后。\n\n他们偷东西从不空手而归，打架从不堂堂正正，输了就跑，赢了就拿。有人骂他们下流，他们也不反驳——毕竟你的钱包还在他们口袋里。\n\n恭喜，今天的主角就是你。记得先把对方的口袋翻一遍。",

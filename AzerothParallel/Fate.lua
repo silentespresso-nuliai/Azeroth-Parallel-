@@ -2034,6 +2034,216 @@ CLASS_CONFIGS.WARRIOR = {
     },
 }
 
+-- ==========================================
+-- 1.11 盗贼：军情七处 / 无冕者密探 / 血帆海盗 / 无耻混蛋
+-- ==========================================
+-- 1 级只做两个阵营出身组：
+--   联盟种族 → 军情七处，部落种族 → 无冕者密探。
+-- 天裔不单独列，按 UnitFactionGroup 的阵营走兜底。
+-- 血帆海盗、无耻混蛋是中立流派，1 级没有出身组，5 级可选。
+local ROGUE_LEVELS = {
+    [1] = {
+        title = "大战之后 · 第一年",
+        prompt = "你的过去，决定你从何处出发。",
+        factions = {
+            -- 联盟：人类 / 矮人 / 暗夜精灵 / 侏儒（以及联盟天裔）
+            SI7 = {
+                {
+                    title = "暴风城的扒手",
+                    icon = "Interface\\Icons\\INV_ThrowingKnife_04",
+                    text = "你在暴风城的集市里学会了第一门手艺，也学会了被抓住时怎么笑。",
+                },
+                {
+                    title = "铁炉堡的撬锁匠",
+                    icon = "Interface\\Icons\\INV_Misc_Bag_08",
+                    text = "你能打开铁炉堡大多数的锁，除了自己房间那把。",
+                },
+                {
+                    title = "哨兵队的斥候",
+                    icon = "Interface\\Icons\\Ability_Hunter_Pathfinding",
+                    text = "你替哨兵队跑过最危险的几趟路，回来时没人问你去过哪儿。",
+                },
+            },
+            -- 部落：兽人 / 亡灵 / 巨魔（以及部落天裔）
+            Uncrowned = {
+                {
+                    title = "幽暗城的听墙者",
+                    icon = "Interface\\Icons\\Ability_Stealth",
+                    text = "你在幽暗城的酒馆里听了太多不该听的，最后被请进了那间没有门牌的房间。",
+                },
+                {
+                    title = "兽人的侦察兵",
+                    icon = "Interface\\Icons\\Ability_Hunter_Pathfinding",
+                    text = "你在兽人的侦察队里长大，学会在敌人的营地里待上一整夜。",
+                },
+                {
+                    title = "巨魔的暗影追踪者",
+                    icon = "Interface\\Icons\\Ability_Stealth",
+                    text = "你跟着巨魔的猎手在丛林里走过，学会了让影子替自己走路。",
+                },
+            },
+        },
+    },
+
+    [2] = {
+        title = "大战之后 · 第二年",
+        prompt = "选择你的第二故乡。",
+        mode = "hometown",
+        factions = {
+            SI7 = {
+                title = "军情七处",
+                icon = "Interface\\Icons\\INV_ThrowingKnife_04",
+                textHome = "你生来便在暴风城的阴影里长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一次任务让你被军情七处看中，那扇没有门牌的门恰好为你开了。",
+            },
+            Uncrowned = {
+                title = "无冕者密探",
+                icon = "Interface\\Icons\\Ability_Stealth",
+                textHome = "你生来便属于部落的阴影，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一场交易让你和无冕者搭上了线，他们没有问你的名字。",
+            },
+            Pirate = {
+                title = "血帆海盗",
+                icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                textHome = "你生来便闻得到海风里的自由，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一艘黑帆船恰好在你走投无路时靠了岸。",
+            },
+            Scoundrel = {
+                title = "无耻混蛋",
+                icon = "Interface\\Icons\\Ability_BackStab",
+                textHome = "你生来便不讲规矩，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一次顺手牵羊让你认识了城里最不要脸的那群人。",
+            },
+        },
+    },
+
+    [5] = {
+        title = "大战之后 · 第五年",
+        prompt = "流派在这一年开启。",
+        mode = "faction",
+        factions = {
+            SI7 = {
+                title = "军情七处",
+                icon = "Interface\\Icons\\INV_ThrowingKnife_04",
+                text = "你在军情七处的档案上按下手印，然后看着自己的名字被划掉。",
+                alienText = "档案员翻到你的名字，停了一下。",
+            },
+            Uncrowned = {
+                title = "无冕者密探",
+                icon = "Interface\\Icons\\Ability_Stealth",
+                text = "你走进无冕者的暗室，桌上没有名字，只有一枚没有纹章的信物。",
+                alienText = "暗室里的灯没有为你点亮。",
+            },
+            Pirate = {
+                title = "血帆海盗",
+                icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                text = "你在黑帆下割破手掌，把血抹在船舷上。",
+                alienText = "海风绕过你，帆没有动。",
+            },
+            Scoundrel = {
+                title = "无耻混蛋",
+                icon = "Interface\\Icons\\Ability_BackStab",
+                text = "你把手伸进酒馆里最鼓的那个口袋，没人发现。",
+                alienText = "所有人的手都按在自己的口袋上。",
+            },
+        },
+    },
+}
+
+-- 8~45 级复用德鲁伊的通用旅程
+for lv = 8, 45 do
+    if LEVEL_DATA[lv] then
+        ROGUE_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
+    end
+end
+
+CLASS_CONFIGS.ROGUE = {
+    order = { "SI7", "Uncrowned", "Pirate", "Scoundrel" },
+
+    factionNames = {
+        SI7 = "军情七处",
+        Uncrowned = "无冕者密探",
+        Pirate = "血帆海盗",
+        Scoundrel = "无耻混蛋",
+    },
+    groupNames = {
+        SI7 = "军情七处",
+        Uncrowned = "无冕者密探",
+    },
+
+    -- 种族 → 出身组；天裔不列，按阵营兜底
+    raceGroups = {
+        { match = { "human", "人类" }, group = "SI7", faction = "SI7" },
+        { match = { "dwarf", "矮人" }, group = "SI7", faction = "SI7" },
+        { match = { "nightelf", "night elf", "暗夜精灵" }, group = "SI7", faction = "SI7" },
+        { match = { "gnome", "侏儒" }, group = "SI7", faction = "SI7" },
+        { match = { "orc", "兽人" }, group = "Uncrowned", faction = "Uncrowned" },
+        { match = { "scourge", "undead", "亡灵", "被遗忘者" }, group = "Uncrowned", faction = "Uncrowned" },
+        { match = { "troll", "巨魔" }, group = "Uncrowned", faction = "Uncrowned" },
+    },
+    fallbackAlliance = "SI7",
+    fallbackHorde = "Uncrowned",
+
+    -- 武器类型在同一职业内不重复：
+    --   军情七处 → 匕首，无冕者密探 → 单手剑，
+    --   血帆海盗 → 拳套，无耻混蛋 → 副手。
+    weapons = {
+        SI7 = { name = "无名", type = "匕首",
+                desc = "刀柄上没有任何标记，连血槽都是磨平的。" },
+        Uncrowned = { name = "无冕", type = "单手剑",
+                      desc = "剑身很薄，剑格上刻着一顶没有名字的王冠。" },
+        Pirate = { name = "潮手", type = "拳套",
+                   desc = "拳套上缠着浸过海水的皮条，握紧时有咸味。" },
+        Scoundrel = { name = "赃物袋", type = "副手",
+                      desc = "一只不起眼的旧布袋，装过金币、毒药，也装过别人的秘密。" },
+    },
+    weaponIcons = {
+        SI7 = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+        Uncrowned = "Interface\\Icons\\INV_Sword_04",
+        Pirate = "Interface\\Icons\\INV_Gauntlets_04",
+        Scoundrel = "Interface\\Icons\\INV_Misc_Bag_08",
+    },
+    -- 25 级绿字后替换的武器描述
+    upgradeDescs = {
+        SI7 = "无名的刀柄渗出一层绿光，血槽里像是有了新的纹路。",
+        Uncrowned = "无冕的剑身亮起绿光，剑格上那顶王冠像被人认了出来。",
+        Pirate = "潮手的皮条亮起绿光，咸味更重了。",
+        Scoundrel = "赃物袋亮起绿光，袋口自己松了一下。",
+    },
+    -- 35 级蓝色品质：武器描述换成更沉重的写法
+    legendDescs = {
+        SI7 = "无名的绿光沉成深蓝，刀身上的标记依然没有，但你开始记得自己是谁了。",
+        Uncrowned = "无冕的绿光沉成深蓝，剑格上的王冠没有被磨掉，反而更清楚了。",
+        Pirate = "潮手的绿光沉成深蓝，皮条安静下来。你握紧它时，听见远处有海浪。",
+        Scoundrel = "赃物袋的绿光沉成深蓝，袋底多了一枚不属于你的硬币。",
+    },
+    -- 35 级蓝色品质：署名换成各流派代表人物的台词
+    legendQuotes = {
+        SI7 = { text = "从现在起，你的名字到此为止。", author = "军情七处的档案员" },
+        Uncrowned = { text = "没有头衔的人，才最清楚头衔有多脆弱。", author = "无冕之王" },
+        Pirate = { text = "风向对了，就起航。", author = "血帆船长" },
+        Scoundrel = { text = "规矩是写给别人看的。", author = "无耻混蛋的老手" },
+    },
+    -- 第十年的故事模板
+    weaponStories = {
+        SI7 = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧匕首。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        Uncrowned = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧剑。它不锋利，也不漂亮，只是用得顺手。你随手在剑格上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        Pirate = "你从第一年那段「%s」的过去一路走来，身边一直带着这副旧拳套。它不锋利，也不漂亮，只是用得顺手。你随手在皮条上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        Scoundrel = "你从第一年那段「%s」的过去一路走来，身边一直带着这只旧袋子。它不锋利，也不漂亮，只是用得顺手。你随手在袋口刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+    },
+    coreStory = CORE_STORY,
+    levels = ROGUE_LEVELS,
+    -- 35 级蓝品质的升级故事：盗贼版
+    legendStory = "绿光没有熄灭，只是慢慢沉了下去，变成一层更深的蓝。你忽然想起一些不属于你的记忆：脚步声、锁簧弹开的轻响、还有一句没说完的名字。远处似乎有人看着你，又似乎只是风。你握紧武器——它不再是顺手的东西了。",
+
+    debugFactions = {
+        { label = "联盟",     group = "SI7",       faction = "SI7" },
+        { label = "部落",     group = "Uncrowned", faction = "Uncrowned" },
+        { label = "血帆海盗", group = nil,          faction = "Pirate" },
+        { label = "无耻混蛋", group = nil,          faction = "Scoundrel" },
+    },
+}
+
 -- 中文数字，用于「第一年 / 第二年」这种标题。
 local CN_NUM = { "零", "一", "二", "三", "四", "五", "六", "七", "八", "九" }
 local function LevelToYearText(level)
