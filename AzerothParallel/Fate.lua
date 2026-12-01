@@ -77,8 +77,8 @@ local WEAPONS = {
                   desc = "图腾棒上的符文流转着先祖的低语，沉重如莫高雷的群山。" },
     Loa       = { name = "贡克之獠", type = "匕首",
                   desc = "骨刃上涂抹着永不褪色的巫毒，隐约能听见丛林深处的嘶吼。" },
-    Nightclaw = { name = "无光之喙", type = "匕首",
-                  desc = "夜色凝结的利刃，不带一丝反光，却能割裂最深邃的阴影。" },
+    Nightclaw = { name = "繁星之华", type = "副手",
+                  desc = "夜色凝成的一颗法球，表面浮着细碎的星光，握在掌心像握住一小片夜空。" },
 }
 
 -- 武器图标：不再借用技能图标，直接用游戏里的武器图标。
@@ -86,7 +86,7 @@ local WEAPON_ICONS = {
     Cenarius  = "Interface\\Icons\\INV_Staff_13",
     Runetotem = "Interface\\Icons\\INV_Hammer_04",
     Loa       = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
-    Nightclaw = "Interface\\Icons\\INV_Weapon_ShortBlade_15",
+    Nightclaw = "Interface\\Icons\\INV_Misc_Orb_01",
 }
 
 -- 25 级绿字后替换的武器描述
@@ -94,7 +94,7 @@ local WEAPON_UPGRADE_DESCS = {
     Cenarius  = "月影之泪的橡木纹路里渗出一线绿光，像春天从裂缝里长出来。",
     Runetotem = "地母之誓的符文亮起，大地在低声应和。",
     Loa       = "贡克之獠的骨刃上，巫毒的颜色更深了。",
-    Nightclaw = "无光之喙的暗影里，浮起一缕几乎看不见的绿。",
+    Nightclaw = "繁星之华的表面浮起一缕绿光，像夜色里长出一颗很小的星。",
 }
 
 -- 35 级蓝色品质：武器描述换成更沉重的写法
@@ -102,7 +102,7 @@ local WEAPON_LEGEND_DESCS = {
     Cenarius  = "月影之泪的绿光沉成深蓝，像翡翠梦境闭上的一只眼睛。你握着它时，能听见很远的地方有树根翻动。",
     Runetotem = "地母之誓的符文由绿转蓝，沉重得像整座雷霆崖压在你的掌心。",
     Loa       = "贡克之獠的骨刃泛起深蓝，巫毒的颜色沉进骨缝里，像丛林屏住了呼吸。",
-    Nightclaw = "无光之喙的暗影里透出深蓝，像影风森林最深处的夜第一次睁开眼。",
+    Nightclaw = "繁星之华的星光沉成深蓝，像影风森林最深处的夜第一次睁开眼。",
 }
 
 -- 35 级蓝色品质：署名换成各流派代表人物的沉重台词
@@ -119,7 +119,7 @@ local WEAPON_STORIES = {
     Cenarius  = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧橡木枝。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
     Runetotem = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧图腾棒。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
     Loa       = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧骨刃。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
-    Nightclaw = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧匕首。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+    Nightclaw = "你从第一年那段「%s」的过去一路走来，身边一直带着这件旧法器。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
 }
 
 -- 第十五年的故事：旧武器第一次回应，核心技能由此解锁。
@@ -1415,6 +1415,7 @@ end
 local function GetWeaponNameColor()
     EnsureFateDB()
     if AP_DB.fate.choices[35] then return 0, 0.44, 0.87 end
+    if AP_DB.fate.choices[25] then return 0.12, 1, 0 end
     if AP_DB.fate.choices[20] then return 1, 1, 1 end
     return 0.62, 0.62, 0.62
 end
@@ -2373,24 +2374,24 @@ weaponCard:Hide()
 
 local weaponRing = weaponCard:CreateTexture(nil, "ARTWORK")
 weaponRing:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-weaponRing:SetSize(76, 76)
-weaponRing:SetPoint("TOP", weaponCard, "TOP", 0, -30)
-weaponRing:SetVertexColor(0.85, 0.68, 0.35)
+weaponRing:SetSize(108, 108)
+weaponRing:SetPoint("TOP", weaponCard, "TOP", 0, -20)
+weaponRing:SetVertexColor(0.55, 0.55, 0.55) -- 10 级：灰色品质框
 
 local weaponPreviewIcon = weaponCard:CreateTexture(nil, "ARTWORK")
-weaponPreviewIcon:SetSize(54, 54)
+weaponPreviewIcon:SetSize(60, 60)
 weaponPreviewIcon:SetPoint("CENTER", weaponRing, "CENTER", 0, 0)
-weaponPreviewIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+weaponPreviewIcon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
 
 local weaponNameFS = weaponCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-weaponNameFS:SetPoint("TOP", weaponCard, "TOP", 0, -110)
+weaponNameFS:SetPoint("TOP", weaponCard, "TOP", 0, -146)
 weaponNameFS:SetWidth(166)
 weaponNameFS:SetJustifyH("CENTER")
 weaponNameFS:SetFont(weaponNameFS:GetFont(), 18, "OUTLINE")
 weaponNameFS:SetTextColor(0.70, 0.70, 0.70)
 
 local weaponStoryFS = weaponCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-weaponStoryFS:SetPoint("TOP", weaponCard, "TOP", 0, -142)
+weaponStoryFS:SetPoint("TOP", weaponCard, "TOP", 0, -178)
 weaponStoryFS:SetWidth(166)
 weaponStoryFS:SetJustifyH("CENTER")
 weaponStoryFS:SetSpacing(3)
@@ -2566,24 +2567,24 @@ upgradeCard:Hide()
 
 local upgradeRing = upgradeCard:CreateTexture(nil, "ARTWORK")
 upgradeRing:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-upgradeRing:SetSize(76, 76)
-upgradeRing:SetPoint("TOP", upgradeCard, "TOP", 0, -30)
+upgradeRing:SetSize(108, 108)
+upgradeRing:SetPoint("TOP", upgradeCard, "TOP", 0, -20)
 upgradeRing:SetVertexColor(0.85, 0.68, 0.35)
 
 local upgradeIcon = upgradeCard:CreateTexture(nil, "ARTWORK")
-upgradeIcon:SetSize(54, 54)
+upgradeIcon:SetSize(60, 60)
 upgradeIcon:SetPoint("CENTER", upgradeRing, "CENTER", 0, 0)
-upgradeIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+upgradeIcon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
 
 local upgradeNameFS = upgradeCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-upgradeNameFS:SetPoint("TOP", upgradeCard, "TOP", 0, -110)
+upgradeNameFS:SetPoint("TOP", upgradeCard, "TOP", 0, -146)
 upgradeNameFS:SetWidth(166)
 upgradeNameFS:SetJustifyH("CENTER")
 upgradeNameFS:SetFont(upgradeNameFS:GetFont(), 18, "OUTLINE")
 upgradeNameFS:SetTextColor(0.62, 0.62, 0.62)
 
 local upgradeStoryFS = upgradeCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-upgradeStoryFS:SetPoint("TOP", upgradeCard, "TOP", 0, -142)
+upgradeStoryFS:SetPoint("TOP", upgradeCard, "TOP", 0, -178)
 upgradeStoryFS:SetWidth(166)
 upgradeStoryFS:SetJustifyH("CENTER")
 upgradeStoryFS:SetSpacing(3)
@@ -2597,12 +2598,25 @@ local function ShowUpgradeStory(level)
     EnsureFateDB()
     local w = AP_DB.fate.weapon or BuildWeapon()
     pendingUpgradeLevel = level
+
+    -- 图标框按品质变色：20 白、25 绿、35 蓝
+    local rr, rg, rb
+    if level == 35 then
+        rr, rg, rb = 0, 0.44, 0.87
+    elseif level == 25 then
+        rr, rg, rb = 0.12, 1, 0
+    elseif level == 20 then
+        rr, rg, rb = 0.95, 0.95, 0.95
+    else
+        rr, rg, rb = 0.85, 0.68, 0.35
+    end
+    upgradeRing:SetVertexColor(rr, rg, rb)
+
     upgradeNameFS:SetText(w.name or "")
     upgradeIcon:SetTexture(w.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
 
-    -- 故事卡上的武器名按当前品质显示：20 级前灰，20 级后白
-    local nr, ng, nb = GetWeaponNameColor()
-    upgradeNameFS:SetTextColor(nr, ng, nb)
+    -- 故事卡上的武器名直接显示目标品质颜色：20 白、25 绿、35 蓝
+    upgradeNameFS:SetTextColor(rr, rg, rb)
 
     if level == 35 then
         upgradeStoryFS:SetText("绿光没有熄灭，只是慢慢沉了下去，变成一层更深的蓝。你忽然想起一些不属于你的记忆：树根、鼓声、荒野里的脚印。远处似乎有人看着你，又似乎只是风。你握紧武器——它不再是顺手的东西了。")
@@ -3406,10 +3420,29 @@ clearBtn:SetScript("OnClick", function()
     AP_DB.fate.weapon = nil
     AP_DB.fate.factionChosen = nil
     AP_DB.fate.alienFaction = nil
+
+    -- 调试产生的 Debuff、耐久、速度修正也一起重置
+    AP_DB.fate.debuffs = {}
+    AP_DB.fate.durability = 10
+    AP_DB.fate.repairQuestCount = 0
+    AP_DB.fate.opportunityAttrs = {}
+    AP_DB.fate.opportunityRepBoost = 0
+    AP_DB.fate.extraRepBoost = 0
+    AP_DB.fate.extraCoreBoost = 0
+
+    -- 职业流派数据也一起归零：声望、称谓/技能熟练度、履历
+    if AP_DB.flavor then
+        AP_DB.flavor.rep = {}
+        AP_DB.flavor.skillProf = {}
+        AP_DB.flavor.history = {}
+    end
+
     RefreshWeaponPage()
     RefreshPendingEntry()
     RefreshHistory()
     -- 清空后立刻刷新书签、核心页锁层和人物卡小图标，不用重载界面
+    if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+    if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
     if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
     if AP_RefreshCoreLock then AP_RefreshCoreLock() end
     if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
