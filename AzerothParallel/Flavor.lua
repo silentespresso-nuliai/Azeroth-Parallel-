@@ -259,21 +259,19 @@ StaticPopupDialogs["AP_FLAVOR_HERETIC_CONFIRM"] = {
 local UI = {}
 AP_FlavorUI = UI
 
--- 职业书签顺序：默认和游戏内一致（战士、圣骑士、猎人、潜行者、牧师、萨满、法师、术士、德鲁伊），
--- 但玩家自己的职业永远排在第一枚，其余按上面的顺序往后串。
+-- 职业书签顺序：默认和游戏内一致（战士、圣骑士、猎人、潜行者、牧师、萨满、法师、术士、德鲁伊）。
+-- 本职业书签固定留在左页，其余职业全部放到右页右缘（贴图水平翻转，从右侧伸出）。
+-- 玩家职业如果在图鉴里没有数据，就退回德鲁伊作为左侧的“本职业”。
 local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
-local classesList = {}
-do
-    -- 玩家职业如果在图鉴里有数据，就第一个放；没有（例如数据还没做的职业）就退回德鲁伊打头
-    local firstClass = FlavorData[realClassToken] and realClassToken or "DRUID"
-    table.insert(classesList, firstClass)
-    for _, token in ipairs(CLASS_ORDER) do
-        if token ~= firstClass then table.insert(classesList, token) end
-    end
+local homeClass = FlavorData[realClassToken] and realClassToken or "DRUID"
+local classesList = { homeClass }
+for _, token in ipairs(CLASS_ORDER) do
+    if token ~= homeClass then table.insert(classesList, token) end
 end
 
 -- ==========================================
--- 职业书签：彩旗状丝带，从书页左缘垂出
+-- 职业书签：彩旗状丝带
+-- 本职业从书页左缘垂出；其他职业从右页右缘垂出，贴图水平翻转，燕尾朝外。
 -- 丝带贴图是白灰色的燕尾旗 (Media/Ribbon.tga)，运行时用职业色上色
 -- ==========================================
 local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\Ribbon.tga"
@@ -290,37 +288,70 @@ local function ApplyRibbonLayout(btn)
         pop = RIBBON_POP_HOVER
     end
     btn:ClearAllPoints()
-    btn:SetPoint("TOPRIGHT", LeftPage, "TOPLEFT", RIBBON_BASE_X - pop, btn.baseY)
+    if btn.side == "right" then
+        -- 右页书签：从右缘向右伸出，选中/悬停时继续向右拉出
+        btn:SetPoint("TOPLEFT", RightPage, "TOPRIGHT", -(RIBBON_BASE_X - pop), btn.baseY)
+    else
+        -- 左页书签：从书页左缘向左伸出
+        btn:SetPoint("TOPRIGHT", LeftPage, "TOPLEFT", RIBBON_BASE_X - pop, btn.baseY)
+    end
     btn.body:SetAlpha(btn.isSelected and 1 or 0.88)
     btn:SetFrameLevel(p1:GetFrameLevel() + (btn.isSelected and 6 or 3))
 end
 
-for i, classID in ipairs(classesList) do
+local leftSlot, rightSlot = 0, 0
+for _, classID in ipairs(classesList) do
     local data = FlavorData[classID]
     local c = data.classColor or RAID_CLASS_COLORS[classID] or { r = 0.5, g = 0.5, b = 0.5 }
 
+    -- 本职业在左页，其余职业在右页；两侧各自从上往下数，互不影响。
+    local onRight = (classID ~= homeClass)
+    local slot
+    if onRight then
+        rightSlot = rightSlot + 1
+        slot = rightSlot
+    else
+        leftSlot = leftSlot + 1
+        slot = leftSlot
+    end
+
     local btn = CreateFrame("Button", nil, p1)
     btn:SetSize(RIBBON_W, RIBBON_H)
-    btn.baseY = -24 - (i - 1) * RIBBON_STEP
+    btn.side = onRight and "right" or "left"
+    if onRight then
+        -- 右侧从下往上排：第一枚贴右页底部，越往后越往上
+        btn.baseY = -(RightPage:GetHeight() - 24 - RIBBON_H) + (slot - 1) * RIBBON_STEP
+    else
+        btn.baseY = -24 - (slot - 1) * RIBBON_STEP
+    end
 
-    -- 投在书页上的阴影（同一张贴图染成黑色，向右下偏一点）
+    -- 投在书页上的阴影（同一张贴图染成黑色，向右下偏一点；右侧镜像后向左下）
     local shadow = btn:CreateTexture(nil, "BACKGROUND")
     shadow:SetTexture(RIBBON_TEXTURE)
     shadow:SetVertexColor(0, 0, 0, 0.4)
-    shadow:SetPoint("TOPLEFT", btn, "TOPLEFT", 3, -3)
-    shadow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 3, -3)
+    local shadowDX = onRight and -3 or 3
+    shadow:SetPoint("TOPLEFT", btn, "TOPLEFT", shadowDX, -3)
+    shadow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", shadowDX, -3)
+    if onRight then shadow:SetTexCoord(1, 0, 0, 1) end
 
     -- 丝带本体
     local body = btn:CreateTexture(nil, "ARTWORK")
     body:SetTexture(RIBBON_TEXTURE)
     body:SetAllPoints()
-    body:SetVertexColor(c.r, c.g, c.b)
+    if onRight then body:SetTexCoord(1, 0, 0, 1) end -- 水平翻转，燕尾朝右
+    local bodyR, bodyG, bodyB = c.r, c.g, c.b
+    if onRight then
+        -- 其余职业整体压暗、略偏褐；只有左侧本职业保留原本的鲜亮职业色
+        bodyR, bodyG, bodyB = c.r * 0.68 + 0.03, c.g * 0.68 + 0.02, c.b * 0.68 + 0.02
+    end
+    body:SetVertexColor(bodyR, bodyG, bodyB)
     btn.body = body
 
     -- 悬停时微微提亮
     local hl = btn:CreateTexture(nil, "HIGHLIGHT")
     hl:SetTexture(RIBBON_TEXTURE)
     hl:SetAllPoints()
+    if onRight then hl:SetTexCoord(1, 0, 0, 1) end
     hl:SetVertexColor(1, 1, 1, 0.3)
     hl:SetBlendMode("ADD")
 
@@ -328,12 +359,22 @@ for i, classID in ipairs(classesList) do
     -- 之前按丝带亮度判断，导致萨满/术士这类深色丝带也变成白字，
     -- 看起来像“只有自己的职业特殊”，所以改成按职业 token 判断。
     local text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    text:SetPoint("CENTER", 2, 0)
+    text:SetPoint("CENTER", onRight and -2 or 2, 0)
     text:SetText(data.className)
     local fontPath = text:GetFont()
-    if classID == realClassToken then
+    if classID == homeClass then
+        -- 本职业：保留浅色描边字
         text:SetFont(fontPath, 15, "OUTLINE")
         text:SetTextColor(1, 0.96, 0.84)
+    elseif onRight then
+        -- 右侧书签已经压暗：亮一点的丝带用深褐字，暗一点的丝带用米色字
+        text:SetFont(fontPath, 15, "")
+        local luminance = 0.299 * bodyR + 0.587 * bodyG + 0.114 * bodyB
+        if luminance > 0.42 then
+            text:SetTextColor(0.16, 0.09, 0.03)
+        else
+            text:SetTextColor(0.90, 0.84, 0.72)
+        end
     else
         text:SetFont(fontPath, 15, "")
         text:SetTextColor(0.16, 0.09, 0.03)

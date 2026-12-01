@@ -569,8 +569,14 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         end
         return
     end
-    -- 如果没加参数，或者输入其他内容，就开关面板
-    if AP_MainFrame:IsShown() then AP_MainFrame:Hide() else AP_MainFrame:Show() end
+    -- 如果没加参数，或者输入其他内容，就开关面板。
+    -- 每次通过 /AP 打开时，强制回到第 1 页「设定」，不保留上次停留的页签。
+    if AP_MainFrame:IsShown() then
+        AP_MainFrame:Hide()
+    else
+        SelectTab(1)
+        AP_MainFrame:Show()
+    end
 end
 
 local loginFrame = CreateFrame("Frame")
