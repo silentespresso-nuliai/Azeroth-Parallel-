@@ -821,6 +821,20 @@ end
 -- CLASS_CONFIGS.PALADIN 里，不再单独占顶层 local 名额。
 -- Lua 5.1 一个文件顶层最多 200 个 local，职业一多就会顶到上限。
 
+-- 复用德鲁伊 8~45 级的通用旅程时，复制一份并把“部族”换成更中性的“同伴”。
+-- 这样人类/矮人/亡灵等职业读起来不别扭，同时不修改德鲁伊原来的数据。
+-- 这个函数放在顶层，圣骑士、牧师以及以后的职业都能共用。
+local function CloneCommonLevel(value)
+    if type(value) == "string" then
+        return (value:gsub("部族", "同伴"))
+    elseif type(value) == "table" then
+        local copy = {}
+        for k, v in pairs(value) do copy[k] = CloneCommonLevel(v) end
+        return copy
+    end
+    return value
+end
+
 local PALADIN_LEVELS = {
     [1] = {
         title = "大战之后 · 第一年",
@@ -968,24 +982,9 @@ local PALADIN_LEVELS = {
 
 -- 8~45 级复用德鲁伊的通用旅程（中间等级复用通用故事）。
 -- 10 / 15 / 20 / 25 / 35 是模式驱动的自动节点，文本在通用逻辑里。
--- 复制一份并把“部族”换成更中性的“同伴”，这样人类/矮人/亡灵圣骑士
--- 读起来不别扭，同时不修改德鲁伊原来的数据。
-do
-    local function ReplaceClanWord(value)
-        if type(value) == "string" then
-            return (value:gsub("部族", "同伴"))
-        elseif type(value) == "table" then
-            local copy = {}
-            for k, v in pairs(value) do copy[k] = ReplaceClanWord(v) end
-            return copy
-        end
-        return value
-    end
-
-    for lv = 8, 45 do
-        if LEVEL_DATA[lv] then
-            PALADIN_LEVELS[lv] = ReplaceClanWord(LEVEL_DATA[lv])
-        end
+for lv = 8, 45 do
+    if LEVEL_DATA[lv] then
+        PALADIN_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
     end
 end
 
@@ -1079,6 +1078,293 @@ CLASS_CONFIGS.PALADIN = {
         { label = "亡灵",     group = "UndeadPaladin",    faction = "UndeadPaladin" },
         { label = "烈日行者", group = nil,                 faction = "Sunwalker" },
         { label = "独行誓者", group = "LoneOath",         faction = "LoneOath" },
+    },
+}
+
+-- ==========================================
+-- 1.7 牧师：圣光牧师 / 月之女祭司 / 遗忘之影 / 巫毒祭司
+-- ==========================================
+-- 1 级出身按种族拆成六组：人类 / 矮人 / 侏儒 / 暗夜精灵 / 亡灵 / 巨魔。
+-- 人类、矮人、侏儒都属于圣光教会，但传统不同，所以各写一组。
+local PRIEST_LEVELS = {
+    [1] = {
+        title = "大战之后 · 第一年",
+        prompt = "你的过去，决定你从何处出发。",
+        factions = {
+            -- 人类：圣光教会的正统传承
+            HolyChurch_Human = {
+                {
+                    title = "洛丹伦的初信徒",
+                    icon = "Interface\\Icons\\Spell_Holy_HolyBolt",
+                    text = "你在洛丹伦的教堂里长大，第一次听见钟声就学会了跪下。",
+                },
+                {
+                    title = "暴风城的抄经人",
+                    icon = "Interface\\Icons\\INV_Misc_Book_09",
+                    text = "你替教会抄了半辈子祷词，字写得比刀口还整齐。",
+                },
+                {
+                    title = "战地看护",
+                    icon = "Interface\\Icons\\INV_Misc_Bag_08",
+                    text = "你在兽人战争的伤兵营里学会了止血与祈祷，也学会了什么时候闭嘴。",
+                },
+            },
+            -- 矮人：圣光信仰与铁炉堡的锻造、山道生活结合
+            HolyChurch_Dwarf = {
+                {
+                    title = "铁炉堡的晨祷者",
+                    icon = "Interface\\Icons\\INV_Hammer_04",
+                    text = "你在铁炉堡的圣光教堂长大，熔炉的热气里混着祷词。",
+                },
+                {
+                    title = "山道随军牧师",
+                    icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                    text = "你跟着矮人部队走过雪线，替伤员包扎，也替死者念词。",
+                },
+                {
+                    title = "圣徽匠",
+                    icon = "Interface\\Icons\\INV_Hammer_01",
+                    text = "你不只会祈祷，还会修圣徽与护甲，教会离不开你的手。",
+                },
+            },
+            -- 侏儒：流亡与辐射之后的信仰
+            HolyChurch_Gnome = {
+                {
+                    title = "诺莫瑞根的幸存者",
+                    icon = "Interface\\Icons\\INV_Misc_Gem_Stone_01",
+                    text = "辐射与流亡没有熄灭你的信仰，反而让你更想弄明白圣光到底是什么。",
+                },
+                {
+                    title = "教会的抄写员",
+                    icon = "Interface\\Icons\\INV_Misc_Book_09",
+                    text = "你替教会整理典籍，用小字在页边写下自己的疑问。",
+                },
+                {
+                    title = "旅行医者",
+                    icon = "Interface\\Icons\\INV_Misc_Bag_08",
+                    text = "你带着药箱走遍联盟的营地，祈祷和绷带一起用。",
+                },
+            },
+            -- 暗夜精灵：艾露恩的月之女祭司
+            MoonPriestess = {
+                {
+                    title = "月神殿的见习者",
+                    icon = "Interface\\Icons\\INV_Misc_Gem_Stone_01",
+                    text = "你在泰达希尔的月神殿长大，祷词里全是月光。",
+                },
+                {
+                    title = "哨兵的随行祭司",
+                    icon = "Interface\\Icons\\Ability_Hunter_Pathfinding",
+                    text = "你跟随哨兵巡逻灰谷，替受伤的战士止血，也替倒下的同伴合眼。",
+                },
+                {
+                    title = "艾露恩的梦者",
+                    icon = "Interface\\Icons\\Spell_Nature_StarFall",
+                    text = "你常做同一个梦，梦里月亮在森林上方停留了很久，像是在等你。",
+                },
+            },
+            -- 亡灵：被遗忘者的暗影信仰
+            ShadowPriest = {
+                {
+                    title = "被遗忘者的听者",
+                    icon = "Interface\\Icons\\Spell_Shadow_Shadowform",
+                    text = "你死后听见了很多声音，最后决定把其中一个留下。",
+                },
+                {
+                    title = "瘟疫中的诵经人",
+                    icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                    text = "你在瘟疫里替死者念完了最后一段祷词，然后自己也死了。",
+                },
+                {
+                    title = "暗影中的抄写者",
+                    icon = "Interface\\Icons\\INV_Misc_Book_09",
+                    text = "你把那些低语抄在发黄的纸上，越抄越像自己说的话。",
+                },
+            },
+            -- 巨魔：洛阿与鼓声
+            VoodooPriest = {
+                {
+                    title = "暗矛的鼓手",
+                    icon = "Interface\\Icons\\Spell_Nature_Polymorph",
+                    text = "你从小在鼓声里长大，知道哪个节奏能让洛阿回头。",
+                },
+                {
+                    title = "巫毒学徒",
+                    icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                    text = "你跟着巫医学徒，第一次看见神灵的影子落在自己的手上。",
+                },
+                {
+                    title = "流亡的祭司",
+                    icon = "Interface\\Icons\\INV_Misc_Bag_08",
+                    text = "你的部族没了，洛阿却没有离开你。",
+                },
+            },
+        },
+    },
+
+    [2] = {
+        title = "大战之后 · 第二年",
+        prompt = "选择你的第二故乡。",
+        mode = "hometown",
+        factions = {
+            HolyChurch = {
+                title = "圣光牧师",
+                icon = "Interface\\Icons\\Spell_Holy_HolyBolt",
+                textHome = "你生来便在圣光的钟声里长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但机缘巧合下你被教会收养，晨祷的钟声恰好为你响起。",
+            },
+            MoonPriestess = {
+                title = "月之女祭司",
+                icon = "Interface\\Icons\\Spell_Nature_StarFall",
+                textHome = "你生来便沐浴在月光里，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一场迁徙把你带到了泰达希尔，艾露恩的月光恰好落在了你身上。",
+            },
+            ShadowPriest = {
+                title = "遗忘之影",
+                icon = "Interface\\Icons\\Spell_Shadow_Shadowform",
+                textHome = "你生来便听得见暗影里的低语，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但死亡没有带走你全部的听觉，暗影里的低语恰好叫了你的名字。",
+            },
+            VoodooPriest = {
+                title = "巫毒祭司",
+                icon = "Interface\\Icons\\Spell_Nature_Polymorph",
+                textHome = "你生来便听着洛阿的鼓声长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一场风暴把你带到了回音群岛，洛阿的鼓声恰好为你响了一次。",
+            },
+        },
+    },
+
+    [5] = {
+        title = "大战之后 · 第五年",
+        prompt = "流派在这一年开启。",
+        mode = "faction",
+        factions = {
+            HolyChurch = {
+                title = "圣光牧师",
+                icon = "Interface\\Icons\\Spell_Holy_HolyBolt",
+                text = "你在祭坛前跪下，圣光教会的祷词从你口中自然地流出来。",
+                alienText = "钟声在你耳边停了一拍，像是没有认出你。",
+            },
+            MoonPriestess = {
+                title = "月之女祭司",
+                icon = "Interface\\Icons\\Spell_Nature_StarFall",
+                text = "你在月光下完成了仪式，艾露恩的银色视线落在你肩上。",
+                alienText = "月光从你身上滑开了。",
+            },
+            ShadowPriest = {
+                title = "遗忘之影",
+                icon = "Interface\\Icons\\Spell_Shadow_Shadowform",
+                text = "你把名字交给了暗影，低语们终于安静下来。",
+                alienText = "暗影对你保持着礼貌的沉默。",
+            },
+            VoodooPriest = {
+                title = "巫毒祭司",
+                icon = "Interface\\Icons\\Spell_Nature_Polymorph",
+                text = "你在鼓声里与洛阿签下名字，它们笑了。",
+                alienText = "鼓声乱了半拍，洛阿没有回应。",
+            },
+        },
+    },
+}
+
+-- 8~45 级复用德鲁伊的通用旅程
+for lv = 8, 45 do
+    if LEVEL_DATA[lv] then
+        PRIEST_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
+    end
+end
+
+CLASS_CONFIGS.PRIEST = {
+    order = { "HolyChurch", "MoonPriestess", "ShadowPriest", "VoodooPriest" },
+
+    factionNames = {
+        HolyChurch = "圣光牧师",
+        MoonPriestess = "月之女祭司",
+        ShadowPriest = "遗忘之影",
+        VoodooPriest = "巫毒祭司",
+    },
+    -- 1 级出身组名：圣光教会三个种族各一组
+    groupNames = {
+        HolyChurch_Human = "圣光牧师·人类",
+        HolyChurch_Dwarf = "圣光牧师·矮人",
+        HolyChurch_Gnome = "圣光牧师·侏儒",
+        MoonPriestess = "月之女祭司",
+        ShadowPriest = "遗忘之影",
+        VoodooPriest = "巫毒祭司",
+    },
+
+    -- 种族 → 出身组。侏儒的 raceFile 是 Gnome。
+    raceGroups = {
+        { match = { "human", "人类" }, group = "HolyChurch_Human", faction = "HolyChurch" },
+        { match = { "dwarf", "矮人" }, group = "HolyChurch_Dwarf", faction = "HolyChurch" },
+        { match = { "gnome", "侏儒" }, group = "HolyChurch_Gnome", faction = "HolyChurch" },
+        { match = { "nightelf", "night elf", "暗夜精灵" }, group = "MoonPriestess", faction = "MoonPriestess" },
+        { match = { "scourge", "undead", "亡灵", "被遗忘者" }, group = "ShadowPriest", faction = "ShadowPriest" },
+        { match = { "troll", "巨魔" }, group = "VoodooPriest", faction = "VoodooPriest" },
+    },
+    -- 天裔没有牧师；这里只是代码兜底，按阵营给一个合理的组
+    fallbackAlliance = "HolyChurch_Human",
+    fallbackHorde = "ShadowPriest",
+
+    -- 武器类型在同一职业内不重复：
+    --   圣光牧师 → 单手锤，月之女祭司 → 法杖，
+    --   遗忘之影 → 魔杖，巫毒祭司 → 副手。
+    weapons = {
+        HolyChurch = { name = "晨祷", type = "单手锤",
+                       desc = "锤身很短，敲钟和敲人都够用。" },
+        MoonPriestess = { name = "月痕", type = "法杖",
+                          desc = "杖头嵌着一块被月光磨圆的石头，摸上去总是凉的。" },
+        ShadowPriest = { name = "低语", type = "魔杖",
+                         desc = "杖尖缠着一段发暗的布，凑近耳边能听见很轻的声音。" },
+        VoodooPriest = { name = "洛阿骨匣", type = "副手",
+                         desc = "一只用兽骨和藤条编成的小匣，摇起来有细碎的响声。" },
+    },
+    weaponIcons = {
+        HolyChurch = "Interface\\Icons\\INV_Hammer_04",
+        MoonPriestess = "Interface\\Icons\\INV_Staff_13",
+        ShadowPriest = "Interface\\Icons\\INV_Wand_01",
+        VoodooPriest = "Interface\\Icons\\INV_Misc_Orb_01",
+    },
+    -- 25 级绿字后替换的武器描述
+    upgradeDescs = {
+        HolyChurch = "晨祷的锤柄上渗出一层绿光，像有人替你把祷词念了一遍。",
+        MoonPriestess = "月痕的杖头亮起绿光，那块石头像是醒了一下。",
+        ShadowPriest = "低语的杖尖浮起一缕绿光，布条里的声音清楚了一点。",
+        VoodooPriest = "洛阿骨匣的缝隙里透出绿光，匣子自己响了一声。",
+    },
+    -- 35 级蓝色品质：武器描述换成更沉重的写法
+    legendDescs = {
+        HolyChurch = "晨祷的绿光沉成深蓝，锤身上的祷词像被重新刻了一遍。你握住它时，能听见很远的地方有人在低声祈祷。",
+        MoonPriestess = "月痕的绿光沉成深蓝，杖头的石头不再发凉，而是像一小片夜空。",
+        ShadowPriest = "低语的绿光沉成深蓝，布条安静下来。你第一次觉得那些低语是在等你回答。",
+        VoodooPriest = "洛阿骨匣的绿光沉成深蓝，匣子里的响声停了。洛阿这次没有笑。",
+    },
+    -- 35 级蓝色品质：署名换成各流派代表人物的台词
+    legendQuotes = {
+        HolyChurch = { text = "祈祷不能替你走路，但它能让你走得久一点。", author = "阿隆索斯·法奥" },
+        MoonPriestess = { text = "月亮不催促潮水，它只是每晚都来。", author = "泰兰德·语风" },
+        ShadowPriest = { text = "在暗影里，你终于能听清自己。", author = "遗忘之影的影祭司" },
+        VoodooPriest = { text = "洛阿在听，但你要先开口。", author = "沃金" },
+    },
+    -- 第十年的故事模板
+    weaponStories = {
+        HolyChurch = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧短锤。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        MoonPriestess = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧法杖。它不锋利，也不漂亮，只是用得顺手。你随手在杆上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        ShadowPriest = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧魔杖。它不锋利，也不漂亮，只是用得顺手。你随手在杖上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        VoodooPriest = "你从第一年那段「%s」的过去一路走来，身边一直带着这只旧骨匣。它不锋利，也不漂亮，只是用得顺手。你随手在匣盖上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+    },
+    coreStory = CORE_STORY,
+    levels = PRIEST_LEVELS,
+    -- 35 级蓝品质的升级故事：牧师版
+    legendStory = "绿光没有熄灭，只是慢慢沉了下去，变成一层更深的蓝。你忽然想起一些不属于你的记忆：钟声、低头的背影、还有一句没能说出口的祷词。远处似乎有人看着你，又似乎只是风。你握紧武器——它不再是顺手的东西了。",
+
+    debugFactions = {
+        { label = "人类",       group = "HolyChurch_Human", faction = "HolyChurch" },
+        { label = "矮人",       group = "HolyChurch_Dwarf", faction = "HolyChurch" },
+        { label = "侏儒",       group = "HolyChurch_Gnome", faction = "HolyChurch" },
+        { label = "月之女祭司", group = "MoonPriestess",    faction = "MoonPriestess" },
+        { label = "遗忘之影",   group = "ShadowPriest",     faction = "ShadowPriest" },
+        { label = "巫毒祭司",   group = "VoodooPriest",     faction = "VoodooPriest" },
     },
 }
 
@@ -3709,9 +3995,13 @@ end
 
 for i, def in ipairs(DEBUG_FACTIONS) do
     local btn = CreateFrame("Button", nil, adminPanel, "UIPanelButtonTemplate")
-    -- 按钮最多 6 个，按数量平均铺开，避免圣骑士 5 项时挤到面板外
+    -- 按钮按数量平均铺开，避免职业的出身组一多就挤出面板：
+    -- 德鲁伊 5 个、圣骑士 6 个、牧师 7 个，7 个时自动缩窄。
     local btnW, gap = 88, 6
     local total = #DEBUG_FACTIONS
+    if total >= 7 then
+        btnW, gap = 76, 4
+    end
     local startX = (600 - (total * btnW + (total - 1) * gap)) / 2
     btn:SetSize(btnW, 28)
     btn:SetPoint("TOPLEFT", adminPanel, "TOPLEFT", startX + (i - 1) * (btnW + gap), -94)

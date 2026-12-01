@@ -150,6 +150,8 @@ AP_FlavorData = {
                 id = "HolyChurch",
                 name = "圣光牧师",
                 reqFaction = "Alliance",
+                -- 默认种族：人类、矮人、侏儒。命运系统的 1 级出身会拆成三组。
+                races = { "Human", "Dwarf", "Gnome" },
                 icon = "Interface\\Icons\\Spell_Holy_HolyBolt",
                 description =
                 "圣光教会是人类、矮人与侏儒牧师共同的体系，既治愈伤痛，也守住信念。\n\n教会的钟声在暴风城与铁炉堡的街头回响，那里有最古老的祷词，也有最现实的责任。\n\n现在，轮到你为受伤的人祈祷。",
@@ -159,6 +161,8 @@ AP_FlavorData = {
                 id = "MoonPriestess",
                 name = "月之女祭司",
                 reqFaction = "Alliance",
+                -- 默认种族：暗夜精灵
+                races = { "NightElf" },
                 icon = "Interface\\Icons\\Spell_Nature_StarFall",
                 description =
                 "暗夜精灵的牧师向月神艾露恩祈祷，她们的祷词里有月光，也有森林的低语。\n\n在月色笼罩的神殿里，月之女祭司守护的不只是信仰，还有一个种族漫长的记忆。\n\n月光照着你，你照着同伴。",
@@ -168,6 +172,8 @@ AP_FlavorData = {
                 id = "ShadowPriest",
                 name = "遗忘之影",
                 reqFaction = "Horde",
+                -- 默认种族：亡灵（raceFile 是 Scourge）
+                races = { "Scourge" },
                 icon = "Interface\\Icons\\Spell_Shadow_Shadowform",
                 description =
                 "亡灵牧师的信仰并非来自光明，而是来自被遗忘者的暗影。他们接受死亡，也利用死亡。\n\n他们倾听无数被抛弃的低语，把它们变成对抗天灾与敌人的力量。\n\n你在暗影中看见的，才是真相。",
@@ -177,6 +183,8 @@ AP_FlavorData = {
                 id = "VoodooPriest",
                 name = "巫毒祭司",
                 reqFaction = "Horde",
+                -- 默认种族：巨魔
+                races = { "Troll" },
                 icon = "Interface\\Icons\\Spell_Nature_Polymorph",
                 description = "巨魔牧师的力量来自洛阿神，来自鼓声、鲜血与古老的契约。\n\n巫毒不是邪术，而是一种与神灵共同呼吸的方式。\n\n洛阿在听，你要对它们说什么？",
                 tiers = MakeTiers("祭司", { "洛阿侍者", "鼓声先知", "大巫医", "洛阿之选" })
