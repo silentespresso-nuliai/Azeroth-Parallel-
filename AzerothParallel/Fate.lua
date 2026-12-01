@@ -440,10 +440,146 @@ local LEVEL_DATA = {
         prompt = "你的旧武器在战斗中发出了一阵微光。",
         mode = "upgrade",
     },
+    [21] = {
+        title = "大战之后 · 第二十一年",
+        prompt = "一场山火过后，你走进焦黑的林地。",
+        mode = "attribute",
+        options = {
+            { title = "没烧透的种子", attribute = "luck", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你在灰烬里翻出一把还没烧透的种子。" },
+            { title = "幸存的树灵", attribute = "charm", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "幸存的树灵在你掌心安静下来，替你指了条路。" },
+            { title = "冲进火里", attribute = "bravery", bonus = 1,
+              icon = "Interface\\Icons\\INV_Sword_04",
+              text = "你冲进火里，把最后一窝幼兽抱了出来。" },
+            { title = "火线暗道", attribute = "cunning", bonus = 1,
+              icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+              text = "你顺着野兽踩出的暗道绕过了火线。" },
+        },
+    },
+    [22] = {
+        title = "大战之后 · 第二十二年",
+        prompt = "一条河突然干涸，鱼群在泥里翻白。",
+        mode = "attribute",
+        options = {
+            { title = "上游的雨", attribute = "luck", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "上游的雨恰好落了下来，河水慢慢回来了。" },
+            { title = "河灵", attribute = "charm", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "河灵告诉你水去了哪里。" },
+            { title = "徒手掘河", attribute = "bravery", bonus = 1,
+              icon = "Interface\\Icons\\INV_Sword_04",
+              text = "你徒手挖开堵塞的河道。" },
+            { title = "泥里的脚印", attribute = "cunning", bonus = 1,
+              icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+              text = "你顺着泥里的脚印找到了下毒的人。" },
+        },
+    },
+    [23] = {
+        title = "大战之后 · 第二十三年",
+        prompt = "月蚀之夜，林中的影子开始自己走动。",
+        mode = "attribute",
+        options = {
+            { title = "散开的云", attribute = "luck", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "云恰好在最关键的时候散开。" },
+            { title = "影子的条件", attribute = "charm", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你与影子里的古老意志谈了条件。" },
+            { title = "正面击散", attribute = "bravery", bonus = 1,
+              icon = "Interface\\Icons\\INV_Sword_04",
+              text = "你正面击散了最浓的那团暗影。" },
+            { title = "等它破绽", attribute = "cunning", bonus = 1,
+              icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+              text = "你假装没看见，等它先露出破绽。" },
+        },
+    },
+    [24] = {
+        title = "大战之后 · 第二十四年",
+        prompt = "一个旧敌带着伤倒在你门前。",
+        mode = "attribute",
+        options = {
+            { title = "认得的毒", attribute = "luck", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "他身上的毒恰好是你认得的。" },
+            { title = "听完故事", attribute = "charm", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你听完他的故事，放他走了。" },
+            { title = "捆起来", attribute = "bravery", bonus = 1,
+              icon = "Interface\\Icons\\INV_Sword_04",
+              text = "你把他捆起来，交给了该交的人。" },
+            { title = "问出秘密", attribute = "cunning", bonus = 1,
+              icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+              text = "你从他嘴里问出了更大的秘密。" },
+        },
+    },
     [25] = {
         title = "大战之后 · 第二十五年",
         prompt = "你擦拭武器时，刃口亮起了一层绿色的光。",
         mode = "upgrade",
+    },
+    [26] = {
+        title = "大战之后 · 第二十六年",
+        prompt = "你参加了一场没有名字的葬礼。",
+        options = {
+            { title = "替部族守夜", effect = "rep", hint = "流派声望 +10%",
+              icon = "Interface\\Icons\\INV_Misc_Banner_01",
+              text = "你把这场葬礼办得体面，部族开始把难事交给你。" },
+            { title = "独自练到天亮", effect = "core", hint = "核心修炼 +10%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "葬礼之后你练了很久，像是要把什么留住。" },
+            { title = "遗物里的信", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你在遗物里发现了一封没寄出的信，读完后有什么东西沉了下来。" },
+        },
+    },
+    [27] = {
+        title = "大战之后 · 第二十七年",
+        prompt = "海边的潮水退去，露出一条不该存在的路。",
+        options = {
+            { title = "带回潮水的东西", effect = "rep", hint = "流派声望 +10%",
+              icon = "Interface\\Icons\\INV_Misc_Banner_01",
+              text = "你带回来的东西让部族过了个安稳的冬天。" },
+            { title = "浪声里的练习", effect = "core", hint = "核心修炼 +10%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你在浪声里练到听不见别的，技能更顺了。" },
+            { title = "退潮的收获", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你趁退潮把能拿的都拿了。" },
+        },
+    },
+    [28] = {
+        title = "大战之后 · 第二十八年",
+        prompt = "瘟疫顺着风进了营地。",
+        options = {
+            { title = "守住营地", effect = "rep", hint = "流派声望 +10%",
+              icon = "Interface\\Icons\\INV_Misc_Banner_01",
+              text = "营地活下来了，所有人看你的眼神都不一样了。" },
+            { title = "病床边", effect = "core", hint = "核心修炼 +10%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你在病床边练着技能，直到它能稳住一口气。" },
+            { title = "营地的药草", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你在瘟疫里翻出了几样有用的东西。" },
+        },
+    },
+    [29] = {
+        title = "大战之后 · 第二十九年",
+        prompt = "旧遗迹的深处，有什么东西又醒了一次。",
+        options = {
+            { title = "火塘边的名字", effect = "rep", hint = "流派声望 +10%",
+              icon = "Interface\\Icons\\INV_Misc_Banner_01",
+              text = "部族把你的名字刻在了火塘边。" },
+            { title = "旧武器的教诲", effect = "core", hint = "核心修炼 +10%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你终于明白那件旧武器想教你的东西。" },
+            { title = "遗迹的遗物", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你拿走了它最在意的东西。" },
+        },
     },
     [35] = {
         title = "大战之后 · 第三十五年",
@@ -532,7 +668,29 @@ end
 -- 神器属性汇总：8、9 级是主属性，11、12、16~19 是副属性。
 -- 20 级奇遇后，主属性各再 +5，其他属性各 +1。
 local MAIN_ATTR_LEVELS = { 8, 9 }
-local SUB_ATTR_LEVELS = { 11, 12, 16, 17, 18, 19 }
+local SUB_ATTR_LEVELS = {
+    11, 12, 16, 17, 18, 19,
+    21, 22, 23, 24, 26, 27, 28, 29,
+}
+
+-- 只有 26~29 的三选一会带来声望/修炼加速；21~24 只加属性。
+local CHOICE_BOOST_LEVELS = { 26, 27, 28, 29 }
+
+local function GetFateBoost()
+    EnsureFateDB()
+    local rep, core = 0, 0
+    for _, lv in ipairs(CHOICE_BOOST_LEVELS) do
+        local c = AP_DB.fate.choices[lv]
+        if c then
+            if c.effect == "rep" then
+                rep = rep + 0.1
+            elseif c.effect == "core" then
+                core = core + 0.1
+            end
+        end
+    end
+    return rep, core
+end
 
 local function GetWeaponAttributeLines()
     EnsureFateDB()
@@ -794,6 +952,15 @@ weaponDescText:SetFont(weaponDescText:GetFont(), 18, "")
 AP_Theme.Paint(weaponDescText, "ink")
 weaponDescText:Hide()
 
+-- 声望/修炼速度加成，显示在描述下方
+local weaponBoostText = leftPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+weaponBoostText:SetPoint("TOP", leftPage, "TOP", 0, -120)
+weaponBoostText:SetWidth(340)
+weaponBoostText:SetJustifyH("CENTER")
+weaponBoostText:SetFont(weaponBoostText:GetFont(), 15, "OUTLINE")
+weaponBoostText:SetTextColor(0.85, 0.65, 0.15)
+weaponBoostText:Hide()
+
 -- 物品属性提示框：借用暴雪自带的 tooltip 背景与边框纹理，整体左右居中
 local weaponTip = CreateFrame("Frame", nil, leftPage, "BackdropTemplate")
 weaponTip:SetSize(240, 390)
@@ -846,23 +1013,23 @@ tipTypeText:SetFont(tipTypeText:GetFont(), 16, "")
 tipTypeText:SetTextColor(0.82, 0.82, 0.82)
 
 local tipAttackText = weaponTip:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-tipAttackText:SetPoint("TOPLEFT", weaponTip, "TOPLEFT", 12, -88)
+tipAttackText:SetPoint("TOPLEFT", weaponTip, "TOPLEFT", 12, -80)
 tipAttackText:SetWidth(216)
 tipAttackText:SetJustifyH("LEFT")
 tipAttackText:SetFont(tipAttackText:GetFont(), 18, "")
 tipAttackText:SetTextColor(1, 1, 1)
 
 local tipAttrText = weaponTip:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-tipAttrText:SetPoint("TOPLEFT", weaponTip, "TOPLEFT", 12, -108)
+tipAttrText:SetPoint("TOPLEFT", weaponTip, "TOPLEFT", 12, -102)
 tipAttrText:SetWidth(216)
 tipAttrText:SetJustifyH("LEFT")
-tipAttrText:SetSpacing(3)
+tipAttrText:SetSpacing(4)
 tipAttrText:SetFont(tipAttrText:GetFont(), 18, "")
 tipAttrText:SetTextColor(1, 1, 1)
 
 -- 署名两行：吐槽居左，玩家名居右，都放在提示框内部最下面
 local weaponSignLeft = weaponTip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-weaponSignLeft:SetPoint("BOTTOMLEFT", weaponTip, "BOTTOMLEFT", 12, 34)
+weaponSignLeft:SetPoint("BOTTOMLEFT", weaponTip, "BOTTOMLEFT", 12, 30)
 weaponSignLeft:SetWidth(216)
 weaponSignLeft:SetJustifyH("LEFT")
 weaponSignLeft:SetFont(weaponSignLeft:GetFont(), 18, "")
@@ -871,7 +1038,7 @@ weaponSignLeft:SetText("这破玩意能用吗")
 weaponSignLeft:Hide()
 
 local weaponSignRight = weaponTip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-weaponSignRight:SetPoint("BOTTOMRIGHT", weaponTip, "BOTTOMRIGHT", -12, 10)
+weaponSignRight:SetPoint("BOTTOMRIGHT", weaponTip, "BOTTOMRIGHT", -12, 8)
 weaponSignRight:SetWidth(216)
 weaponSignRight:SetJustifyH("RIGHT")
 weaponSignRight:SetFont(weaponSignRight:GetFont(), 18, "")
@@ -887,6 +1054,7 @@ local function RefreshWeaponPage()
         weaponIconTex:Hide()
         weaponGlow:Hide()
         weaponDescText:Hide()
+        weaponBoostText:Hide()
         weaponTip:Hide()
         weaponSignLeft:Hide()
         weaponSignRight:Hide()
@@ -910,10 +1078,30 @@ local function RefreshWeaponPage()
 
     weaponDescText:SetText(w.desc or "")
 
+    -- 21~24、26~29 的声望/修炼速度加成
+    local repBoost, coreBoost = GetFateBoost()
+    local boostParts = {}
+    if repBoost > 0 then
+        table.insert(boostParts, "声望 +" .. math.floor(repBoost * 100 + 0.5) .. "%")
+    end
+    if coreBoost > 0 then
+        table.insert(boostParts, "修炼 +" .. math.floor(coreBoost * 100 + 0.5) .. "%")
+    end
+    local hasBoost = #boostParts > 0
+    if hasBoost then
+        weaponBoostText:SetText(table.concat(boostParts, "　"))
+        weaponBoostText:ClearAllPoints()
+        weaponBoostText:SetPoint("TOP", weaponDescText, "BOTTOM", 0, -6)
+        weaponBoostText:Show()
+    else
+        weaponBoostText:Hide()
+    end
+
     -- 描述长了就把提示框往下让一点，并把框拉高到页面底部
     local descHeight = weaponDescText:GetStringHeight()
     if not descHeight or descHeight <= 0 then descHeight = 48 end
-    local tipTop = -(60 + descHeight + 12)
+    local boostHeight = hasBoost and 26 or 0
+    local tipTop = -(60 + descHeight + boostHeight + 12)
     weaponTip:ClearAllPoints()
     weaponTip:SetPoint("TOP", leftPage, "TOP", 0, tipTop)
     weaponTip:SetHeight(math.max(300, 528 + tipTop))
@@ -1049,6 +1237,17 @@ local function RefreshHistory()
             end
             if c.weaponStats and c.weaponStats ~= "" then
                 table.insert(lines, "|cffd4af5a" .. c.weaponStats .. "|r")
+            end
+            if c.tribeStory then
+                table.insert(lines, "|cff6b5a45" .. c.tribeStory .. "|r")
+            end
+            if c.trainStory then
+                table.insert(lines, "|cff6b5a45" .. c.trainStory .. "|r")
+            end
+            if c.effect == "rep" then
+                table.insert(lines, "|cffffd700流派声望 +10%|r")
+            elseif c.effect == "core" then
+                table.insert(lines, "|cffffd700核心修炼 +10%|r")
             end
             table.insert(lines, "")
         end
@@ -1250,11 +1449,23 @@ local function CommitChoice(level)
         record.faction = chosen
         record.factionName = FACTION_NAMES[chosen] or chosen
     end
-    if opt.attribute then
+    if opt.effect then record.effect = opt.effect end
+
+    if opt.effect == "attr" then
+        -- 26~29 的属性选项：随机一个属性 +2
+        local attrs = { "luck", "charm", "bravery", "cunning" }
+        local pick = attrs[math.random(#attrs)]
+        record.attribute = pick
+        record.attributeName = ATTRIBUTE_NAMES[pick]
+        record.bonus = 2
+    elseif opt.attribute then
         record.attribute = opt.attribute
         record.attributeName = ATTRIBUTE_NAMES[opt.attribute] or opt.attribute
         record.bonus = opt.bonus or 0
     end
+    -- 21~24 的流派故事/修炼故事：自动生效并写进历史
+    if d.tribeStory then record.tribeStory = d.tribeStory end
+    if d.trainStory then record.trainStory = d.trainStory end
 
     if level == 2 then
         record.isHome = opt.isHome
@@ -1289,6 +1500,13 @@ local function CommitChoice(level)
     end
     DEFAULT_CHAT_FRAME:AddMessage("|cffd4af5a[艾泽拉斯平行宇宙]|r 你已做出抉择：" ..
         label .. gainText .. suffix .. "。")
+    if d.tribeStory or d.trainStory then
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 流派声望速度 +10%，修炼速度 +10%。")
+    elseif opt.effect == "rep" then
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 流派声望获取 +10%。")
+    elseif opt.effect == "core" then
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 核心修炼速度 +10%。")
+    end
 end
 
 -- 三张竖卡并排，参考 sample.png：顶部标题、圆形图标、下方正文。
@@ -1337,6 +1555,16 @@ for i = 1, 4 do
     text:SetSpacing(2)
     text:SetFont(text:GetFont(), 16, "")
     btn.text = text
+
+    -- 选项底部的小字提示：例如“流派声望 +10%”“随机属性 +2”
+    local hint = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    hint:SetPoint("BOTTOM", btn, "BOTTOM", 0, 12)
+    hint:SetWidth(CARD_W - 24)
+    hint:SetJustifyH("CENTER")
+    hint:SetFont(hint:GetFont(), 12, "")
+    hint:SetTextColor(0.88, 0.72, 0.36)
+    hint:Hide()
+    btn.hint = hint
 
     btn:SetScript("OnClick", function()
         selectedIndex = i
@@ -1704,6 +1932,7 @@ local function LayoutOptionButtons(count)
             btn:ClearAllPoints()
             btn:SetPoint("TOP", card, "TOP", (i - (count + 1) / 2) * (width + gap), -92)
             btn.text:SetWidth(width - 24)
+            if btn.hint then btn.hint:SetWidth(width - 24) end
             btn:Show()
         else
             btn:Hide()
@@ -1769,6 +1998,12 @@ local function ShowChoice(level, factionOverride)
             btn.title:SetText(opt.title or "")
             btn.text:SetText(opt.text or "")
             btn.icon:SetTexture(opt.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            if opt.hint then
+                btn.hint:SetText(opt.hint)
+                btn.hint:Show()
+            else
+                btn.hint:Hide()
+            end
         end
     end
     confirmBtn:SetAlpha(0.4)

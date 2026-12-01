@@ -171,10 +171,22 @@ function FlavorManager.AddReputation(amount)
     local selectedData = FlavorManager.GetCurrentFactionData()
     if not selectedData then return end
 
+    -- 命运故事带来的声望加速：26~29 选了“流派故事”才生效
+    local repBoost = 0
+    if AP_DB.fate and AP_DB.fate.choices then
+        for _, lv in ipairs({ 26, 27, 28, 29 }) do
+            local c = AP_DB.fate.choices[lv]
+            if c and c.effect == "rep" then repBoost = repBoost + 0.1 end
+        end
+    end
+
     -- 异类惩罚：异类流派的声望成长减半（只作用于正向收益）
     local gain = amount
     if amount > 0 and IsAlienFaction(selectedData) then
         gain = math.max(1, math.floor(amount * 0.5))
+    end
+    if gain > 0 and repBoost > 0 then
+        gain = math.floor(gain * (1 + repBoost))
     end
 
     local oldTier = FlavorManager.GetTierInfo(selectedData)
@@ -1147,6 +1159,18 @@ profFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
     local factionData = FlavorManager.GetCurrentFactionData()
     if IsAlienFaction(factionData) then
         chance = chance * 0.5
+    end
+
+    -- 命运修炼故事：26~29 选了“修炼故事”才生效
+    local coreBoost = 0
+    if AP_DB.fate and AP_DB.fate.choices then
+        for _, lv in ipairs({ 26, 27, 28, 29 }) do
+            local c = AP_DB.fate.choices[lv]
+            if c and c.effect == "core" then coreBoost = coreBoost + 0.1 end
+        end
+    end
+    if coreBoost > 0 then
+        chance = math.min(1, chance * (1 + coreBoost))
     end
 
     if math.random() > chance then return end
