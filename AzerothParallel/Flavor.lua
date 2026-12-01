@@ -168,16 +168,27 @@ function FlavorManager.ConvertFaction(newFactionID)
 end
 
 function FlavorManager.AddReputation(amount)
+    -- 神器破碎时暂停声望获取
+    if AP_Fate and AP_Fate.IsBroken and AP_Fate.IsBroken() then
+        DEFAULT_CHAT_FRAME:AddMessage("|cffff2020[AP]|r 神器已破碎，做任务修复前无法获得声望。")
+        return
+    end
     local selectedData = FlavorManager.GetCurrentFactionData()
     if not selectedData then return end
 
     -- 命运故事带来的声望加速：26~29 选了“流派故事”才生效
     local repBoost = 0
     if AP_DB.fate and AP_DB.fate.choices then
-        for _, lv in ipairs({ 26, 27, 28, 29 }) do
+        for _, lv in ipairs({ 26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 38, 39, 41, 42, 43, 44, 45 }) do
             local c = AP_DB.fate.choices[lv]
-            if c and c.effect == "rep" then repBoost = repBoost + 0.1 end
+            if c and c.effect == "rep" then repBoost = repBoost + 0.05 end
         end
+    end
+    if AP_DB.fate and AP_DB.fate.opportunityRepBoost then
+        repBoost = repBoost + AP_DB.fate.opportunityRepBoost
+    end
+    if AP_DB.fate and AP_DB.fate.extraRepBoost then
+        repBoost = repBoost + AP_DB.fate.extraRepBoost
     end
 
     -- 异类惩罚：异类流派的声望成长减半（只作用于正向收益）
@@ -185,15 +196,15 @@ function FlavorManager.AddReputation(amount)
     if amount > 0 and IsAlienFaction(selectedData) then
         gain = math.max(1, math.floor(amount * 0.5))
     end
-    if gain > 0 and repBoost > 0 then
-        gain = math.floor(gain * (1 + repBoost))
+    if gain > 0 and repBoost ~= 0 then
+        gain = math.max(1, math.floor(gain * math.max(0.1, 1 + repBoost)))
     end
 
     local oldTier = FlavorManager.GetTierInfo(selectedData)
     AP_DB.flavor.rep[selectedData.id] = (AP_DB.flavor.rep[selectedData.id] or 0) + gain
     local newTier = FlavorManager.GetTierInfo(selectedData)
 
-    DEFAULT_CHAT_FRAME:AddMessage("|cff0070dd你获得了 " .. gain .. " 点 [" .. selectedData.name .. "] 声望。|r")
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r |cff0070dd你获得了 " .. gain .. " 点 [" .. selectedData.name .. "] 声望。|r")
     local repMsg = "你获得了 " .. gain .. " 点 [" .. selectedData.name .. "] 声望"
     if AP_EmoteUI and AP_EmoteUI.Notify then
         AP_EmoteUI.Notify(repMsg, 0, 0.5, 1)
@@ -1139,6 +1150,8 @@ profFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
 
     local term = GetProfTermMap()[spellName]
     if not term then return end
+    -- 神器破碎时暂停熟练度成长
+    if AP_Fate and AP_Fate.IsBroken and AP_Fate.IsBroken() then return end
 
     local db = GetSkillProfTable()
     local current = db[term.official] or 0
@@ -1164,10 +1177,15 @@ profFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
     -- 命运修炼故事：26~29 选了“修炼故事”才生效
     local coreBoost = 0
     if AP_DB.fate and AP_DB.fate.choices then
-        for _, lv in ipairs({ 26, 27, 28, 29 }) do
+        for _, lv in ipairs({ 26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 38, 39, 41, 42, 43, 44, 45 }) do
             local c = AP_DB.fate.choices[lv]
-            if c and c.effect == "core" then coreBoost = coreBoost + 0.1 end
+            if c and c.effect == "core" then coreBoost = coreBoost + 0.05 end
         end
+    end
+    if AP_DB.fate then
+        coreBoost = coreBoost + (AP_DB.fate.extraCoreBoost or 0)
+        local db = AP_DB.fate.debuffs
+        if db and db.lethargy then coreBoost = coreBoost - db.lethargy * 0.1 end
     end
     if coreBoost > 0 then
         chance = math.min(1, chance * (1 + coreBoost))

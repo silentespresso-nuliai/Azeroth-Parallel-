@@ -525,10 +525,10 @@ local LEVEL_DATA = {
         title = "大战之后 · 第二十六年",
         prompt = "你参加了一场没有名字的葬礼。",
         options = {
-            { title = "替部族守夜", effect = "rep", hint = "流派声望 +10%",
-              icon = "Interface\\Icons\\INV_Misc_Banner_01",
+            { title = "替部族守夜", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
               text = "你把这场葬礼办得体面，部族开始把难事交给你。" },
-            { title = "独自练到天亮", effect = "core", hint = "核心修炼 +10%",
+            { title = "独自练到天亮", effect = "core", hint = "核心修炼 +5%",
               icon = "Interface\\Icons\\INV_Misc_Book_09",
               text = "葬礼之后你练了很久，像是要把什么留住。" },
             { title = "遗物里的信", effect = "attr", hint = "随机属性 +2",
@@ -540,10 +540,10 @@ local LEVEL_DATA = {
         title = "大战之后 · 第二十七年",
         prompt = "海边的潮水退去，露出一条不该存在的路。",
         options = {
-            { title = "带回潮水的东西", effect = "rep", hint = "流派声望 +10%",
-              icon = "Interface\\Icons\\INV_Misc_Banner_01",
+            { title = "带回潮水的东西", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
               text = "你带回来的东西让部族过了个安稳的冬天。" },
-            { title = "浪声里的练习", effect = "core", hint = "核心修炼 +10%",
+            { title = "浪声里的练习", effect = "core", hint = "核心修炼 +5%",
               icon = "Interface\\Icons\\INV_Misc_Book_09",
               text = "你在浪声里练到听不见别的，技能更顺了。" },
             { title = "退潮的收获", effect = "attr", hint = "随机属性 +2",
@@ -555,10 +555,10 @@ local LEVEL_DATA = {
         title = "大战之后 · 第二十八年",
         prompt = "瘟疫顺着风进了营地。",
         options = {
-            { title = "守住营地", effect = "rep", hint = "流派声望 +10%",
-              icon = "Interface\\Icons\\INV_Misc_Banner_01",
+            { title = "守住营地", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
               text = "营地活下来了，所有人看你的眼神都不一样了。" },
-            { title = "病床边", effect = "core", hint = "核心修炼 +10%",
+            { title = "病床边", effect = "core", hint = "核心修炼 +5%",
               icon = "Interface\\Icons\\INV_Misc_Book_09",
               text = "你在病床边练着技能，直到它能稳住一口气。" },
             { title = "营地的药草", effect = "attr", hint = "随机属性 +2",
@@ -570,10 +570,10 @@ local LEVEL_DATA = {
         title = "大战之后 · 第二十九年",
         prompt = "旧遗迹的深处，有什么东西又醒了一次。",
         options = {
-            { title = "火塘边的名字", effect = "rep", hint = "流派声望 +10%",
-              icon = "Interface\\Icons\\INV_Misc_Banner_01",
+            { title = "火塘边的名字", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
               text = "部族把你的名字刻在了火塘边。" },
-            { title = "旧武器的教诲", effect = "core", hint = "核心修炼 +10%",
+            { title = "旧武器的教诲", effect = "core", hint = "核心修炼 +5%",
               icon = "Interface\\Icons\\INV_Misc_Book_09",
               text = "你终于明白那件旧武器想教你的东西。" },
             { title = "遗迹的遗物", effect = "attr", hint = "随机属性 +2",
@@ -581,10 +581,191 @@ local LEVEL_DATA = {
               text = "你拿走了它最在意的东西。" },
         },
     },
+    [30] = {
+        title = "大战之后 · 第三十年",
+        prompt = "你在旅途中听到了一些不一样的传闻。",
+        options = {
+            { title = "替部族跑一趟", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你替部族跑了一趟远路，回来时长老拍了拍你的肩。" },
+            { title = "闭门修炼", effect = "core", hint = "核心修炼 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你把自己关起来练了很久，核心技能更听话了。" },
+            { title = "捡来的东西", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你在路边捡到一件说不上来的东西，拿着它总觉得有点不一样。" },
+            { title = "去看看传闻", effect = "encounter", hint = "随机奇遇",
+              icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+              text = "你顺着传闻走进了一条没走过的路。" },
+        },
+    },
+    [31] = {
+        title = "大战之后 · 第三十一年",
+        prompt = "雪线以上，你发现一串不属于野兽的脚印。",
+        options = {
+            { title = "替部族跑腿", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你替部族跑了一趟雪线，回来时长老对你点了点头。" },
+            { title = "雪地修炼", effect = "core", hint = "核心修炼 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你在雪地里练到很晚，核心技能更顺手了。" },
+            { title = "雪里的东西", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你在雪里捡到一些有用的小东西。" },
+            { title = "跟着脚印", effect = "encounter", hint = "随机奇遇",
+              icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+              text = "你顺着脚印走进了一片没走过的雪林。" },
+        },
+    },
+    [32] = {
+        title = "大战之后 · 第三十二年",
+        prompt = "一个村庄在夜里敲响了警钟。",
+        options = {
+            { title = "守住村子", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你帮村里守了一夜，第二天他们送了你好远。" },
+            { title = "借着警钟修炼", effect = "core", hint = "核心修炼 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你在警钟声里练了一夜，心反而静了下来。" },
+            { title = "钟声的来源", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你顺着钟声找到了些有意思的线索。" },
+        },
+    },
+    [33] = {
+        title = "大战之后 · 第三十三年",
+        prompt = "你在一场交易里听到有人在打听你的名字。",
+        options = {
+            { title = "替部族出面", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你替部族把这件事压了下去，长老欠了你一个人情。" },
+            { title = "闭门不出", effect = "core", hint = "核心修炼 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你关起门来练了很久，把外面的风声都关在了门外。" },
+            { title = "交易里的东西", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你在交易里摸到了一件说不清用处的东西。" },
+            { title = "去看看是谁", effect = "encounter", hint = "随机奇遇",
+              icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+              text = "你顺着话头找了过去。" },
+        },
+    },
+    [34] = {
+        title = "大战之后 · 第三十四年",
+        prompt = "雨季提前来了，山道开始塌方。",
+        options = {
+            { title = "疏通山道", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你带着人把山道疏通了，过路的商队记住了你。" },
+            { title = "雨声里修炼", effect = "core", hint = "核心修炼 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你在雨声里练到天亮，技能好像也跟着顺了。" },
+            { title = "塌方里的东西", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你在塌方里翻出了一些还能用的东西。" },
+        },
+    },
     [35] = {
         title = "大战之后 · 第三十五年",
         prompt = "武器的绿光慢慢沉了下去，变成一层更深的蓝。",
         mode = "upgrade",
+    },
+    [36] = {
+        title = "大战之后 · 第三十六年",
+        prompt = "你在一处废弃的哨站里过夜。",
+        options = {
+            { title = "替部族守哨", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你把哨站重新点上了火，过路的部族成员记住了这盏灯。" },
+            { title = "哨站里修炼", effect = "core", hint = "核心修炼 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你在空哨站里练到后半夜，回声听起来像有人陪着。" },
+            { title = "哨站的旧物", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你在哨站的角落里翻出了一些旧东西。" },
+            { title = "外面有动静", effect = "crisis", hint = "随机危机",
+              icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+              text = "你听见哨站外面有什么东西在走动。" },
+        },
+    },
+    [37] = {
+        title = "大战之后 · 第三十七年",
+        prompt = "有人在半夜敲响你的门。",
+        options = {
+            { title = "替部族接待", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你替部族接待了这位不速之客，事情办得很体面。" },
+            { title = "关上门修炼", effect = "core", hint = "核心修炼 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你没有开门，在屋里练到了天亮。" },
+            { title = "门外的包裹", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "门外留下了一个包裹，里面的东西说不上好坏。" },
+            { title = "开门看看", effect = "encounter", hint = "随机奇遇",
+              icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+              text = "你把门打开了。" },
+        },
+    },
+    [38] = {
+        title = "大战之后 · 第三十八年",
+        prompt = "你走进了一片连鸟都不叫的林子。",
+        options = {
+            { title = "替部族探路", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你把这片林子的情况带回了部族，没人再走错路。" },
+            { title = "林子里修炼", effect = "core", hint = "核心修炼 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你在死寂的林子里练了很久，技能反而更清楚了。" },
+            { title = "林中的遗物", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你在林子里捡到了一些奇怪的东西。" },
+            { title = "林子深处", effect = "crisis", hint = "随机危机",
+              icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+              text = "越往里走，越像有什么在等着你。" },
+        },
+    },
+    [39] = {
+        title = "大战之后 · 第三十九年",
+        prompt = "你回到了第一次出发的地方。",
+        options = {
+            { title = "替部族立碑", effect = "rep", hint = "流派声望 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你在出发的地方立了一块碑，部族把你的名字刻在了上面。" },
+            { title = "原地修炼", effect = "core", hint = "核心修炼 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你在原地练到日落，像是把这三十年重新走了一遍。" },
+            { title = "旧地方的东西", effect = "attr", hint = "随机属性 +2",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你在旧地方找回了一些早就忘了的东西。" },
+            { title = "再走一次", effect = "encounter", hint = "随机奇遇",
+              icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+              text = "你沿着当年那条路又走了一次。" },
+        },
+    },
+    [41] = {
+        title = "大战之后 · 第四十一年",
+        prompt = "你回到部族，发现火塘边多了一些新面孔。",
+        mode = "high",
+    },
+    [42] = {
+        title = "大战之后 · 第四十二年",
+        prompt = "边境传来警讯，路上到处是烧过的痕迹。",
+        mode = "high",
+    },
+    [43] = {
+        title = "大战之后 · 第四十三年",
+        prompt = "一个陌生人带来口信，说有人在等你。",
+        mode = "high",
+    },
+    [44] = {
+        title = "大战之后 · 第四十四年",
+        prompt = "夜里营地被围，火把从四面亮起。",
+        mode = "high",
+    },
+    [45] = {
+        title = "大战之后 · 第四十五年",
+        prompt = "你站在四十多年前出发的地方，脚下已经不是当年的路。",
+        mode = "high",
     },
 }
 
@@ -671,10 +852,417 @@ local MAIN_ATTR_LEVELS = { 8, 9 }
 local SUB_ATTR_LEVELS = {
     11, 12, 16, 17, 18, 19,
     21, 22, 23, 24, 26, 27, 28, 29,
+    30, 31, 32, 33, 34, 36, 37, 38, 39,
+    41, 42, 43, 44, 45,
 }
 
--- 只有 26~29 的三选一会带来声望/修炼加速；21~24 只加属性。
-local CHOICE_BOOST_LEVELS = { 26, 27, 28, 29 }
+-- 30 级解锁的奇遇：每次进入随机抽一类，结果直接改属性或声望速度
+local ENCOUNTER_NAMES = {
+    dice = "酒馆色子",
+    panda = "熊猫人怒里哀",
+    weapon = "武器消耗",
+    ambush = "敌人偷袭",
+    crisis = "流派的危机",
+}
+local ENCOUNTER_ORDER = { "dice", "panda", "weapon", "ambush", "crisis" }
+
+local function RunEncounter()
+    EnsureFateDB()
+    -- “武器消耗”只在耐久解锁后进入奇遇池
+    local durabilityEnabled = (UnitLevel("player") or 1) >= 36
+        or (AP_DB.fate.choices[36] ~= nil)
+    local pool = { "dice", "panda", "ambush", "crisis" }
+    if durabilityEnabled then table.insert(pool, "weapon") end
+    local kind = pool[math.random(#pool)]
+    local attrs = AP_DB.fate.opportunityAttrs
+    if not attrs then
+        attrs = { luck = 0, charm = 0, bravery = 0, cunning = 0 }
+    end
+    local repBoost = AP_DB.fate.opportunityRepBoost or 0
+    local text
+
+    if kind == "dice" then
+        if math.random() < 0.5 then
+            attrs.luck = attrs.luck + 1
+            text = "你在酒馆和地精玩骰子，猜单双。你赢了，幸运跟着你回来了。"
+        else
+            attrs.charm = attrs.charm - 1
+            text = "你在酒馆和地精玩骰子，猜单双。你输了，魅力被地精笑了好一阵。"
+        end
+    elseif kind == "panda" then
+        if math.random() < 0.5 then
+            attrs.luck = attrs.luck + 1
+            attrs.charm = attrs.charm + 1
+            attrs.bravery = attrs.bravery + 1
+            attrs.cunning = attrs.cunning + 1
+            text = "一个胖胖的熊猫人旅者请你喝茶，说你的某项特质不错。他点了点头，你觉得自己整个人都轻了一点。"
+        else
+            text = "一个胖胖的熊猫人旅者请你喝茶。他摇了摇头，说时机还没到。"
+        end
+    elseif kind == "weapon" then
+        AP_DB.fate.durability = math.min(10, (AP_DB.fate.durability or 10) + 1)
+        text = "过度战斗让武器出现了裂纹，它在悲鸣。你花了些时间修补，耐久稍微回来了一点。"
+    elseif kind == "ambush" then
+        repBoost = repBoost - 0.1
+        text = "一个黑影盯上了你，你的专精力量暂时被压制。部族对你的信任也慢了一些。"
+    else -- crisis
+        if math.random() < 0.5 then
+            repBoost = repBoost + 0.1
+            text = "部族传来急报。你赶回去帮上了忙，长老在火塘边多看了你一眼。"
+        else
+            text = "部族传来急报。你赶到时已经晚了，好在没有人怪你。"
+        end
+    end
+
+    AP_DB.fate.opportunityAttrs = attrs
+    AP_DB.fate.opportunityRepBoost = repBoost
+    return ENCOUNTER_NAMES[kind], text
+end
+
+-- ==========================================
+-- 神器耐久 / Debuff / 危机
+-- ==========================================
+local DEBUFF_INFO = {
+    wound = { name = "食人魔留下的创伤", icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+              lines = { "主属性 -1" } },
+    lethargy = { name = "吸血鬼的吸血后遗症", icon = "Interface\\Icons\\Spell_Shadow_LifeDrain",
+                 lines = { "熟练度速度 -10%" } },
+    broken = { name = "狼人的咬痕", icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+               lines = { "耐久度 -2", "声望速度 -10%" } },
+    heresy = { name = "同僚的嘲弄", icon = "Interface\\Icons\\Spell_Shadow_Charm",
+               lines = { "魅力 -1" } },
+}
+
+local function GetDurability()
+    EnsureFateDB()
+    if AP_DB.fate.durability == nil then AP_DB.fate.durability = 10 end
+    return AP_DB.fate.durability
+end
+
+local function IsDurabilityEnabled()
+    EnsureFateDB()
+    local level = UnitLevel("player") or 1
+    if level >= 36 then return true end
+    return AP_DB.fate.choices[36] ~= nil
+end
+
+local function IsBroken()
+    return IsDurabilityEnabled() and GetDurability() <= 0
+end
+
+local function GetDebuff(key)
+    EnsureFateDB()
+    return (AP_DB.fate.debuffs and AP_DB.fate.debuffs[key]) or 0
+end
+
+local function AddDebuff(key, amount)
+    EnsureFateDB()
+    AP_DB.fate.debuffs = AP_DB.fate.debuffs or {}
+    AP_DB.fate.debuffs[key] = (AP_DB.fate.debuffs[key] or 0) + (amount or 1)
+end
+
+local CRISIS_DATA = {
+    ogre = { name = "食人魔", debuff = "wound",
+             icon = "Interface\\AddOns\\AzerothParallel\\Media\\fate\\ogre.tga",
+             shortText = "你在山路上被食人魔拦住，它举起巨锤想把你砸成肉饼。",
+             text = "你在山路上被一个食人魔拦住了去路。它用沾满油污的巨锤指着你，想要把你砸成肉饼。" },
+    vampire = { name = "吸血鬼", debuff = "lethargy",
+                icon = "Interface\\AddOns\\AzerothParallel\\Media\\fate\\vampire.tga",
+                shortText = "树林中，吸血鬼露出獠牙，带着甜腻气息向你扑来。",
+                text = "阴暗的树林中，一双猩红的眼睛盯上了你。吸血鬼露出了獠牙，带着令人作呕的甜腻气息向你扑来。" },
+    werewolf = { name = "狼人", debuff = "broken",
+                 icon = "Interface\\AddOns\\AzerothParallel\\Media\\fate\\werewolf.tga",
+                 shortText = "满月下，一头失去理智的狼人从灌木丛中窜出。",
+                 text = "满月之下，一头失去理智的狼人从灌木丛中窜出。它的爪子上还沾着上一个受害者的血迹。" },
+}
+
+local function GetRivalFactionName()
+    local _, classToken = UnitClass("player")
+    local data = AP_FlavorData and AP_FlavorData[classToken]
+    if not data then
+        return "一个陌生流派", "Interface\\Icons\\Spell_Holy_HolyBolt"
+    end
+    local current = (AP_DB.fate.choices[5] and AP_DB.fate.choices[5].faction)
+        or (AP_DB.flavor and AP_DB.flavor.currentFaction)
+    local fallback, fallbackIcon
+    for _, f in ipairs(data.factions) do
+        if f.id ~= current then
+            if f.reqFaction == "Alliance" then return f.name, f.icon end
+            fallback = fallback or f.name
+            fallbackIcon = fallbackIcon or f.icon
+        end
+    end
+    return fallback or "一个陌生流派",
+        fallbackIcon or "Interface\\Icons\\Spell_Holy_HolyBolt"
+end
+
+local function MakeCrisis(kind)
+    if kind == "rival" then
+        local rival, rivalIcon = GetRivalFactionName()
+        return {
+            kind = "rival",
+            name = "流派冲突",
+            debuff = "heresy",
+            shortText = "一位与你截然不同流派的同僚拦住你，嘲笑你的修习是异端。",
+            text = "你在旅途中，迎面撞见了一位与你截然不同流派的同僚——" .. rival ..
+                "。对方看你的眼神充满敌意，冷嘲热讽道：「你那种偏离正统的异端修习，简直是对这身力量的亵渎！」",
+            icon = rivalIcon or "Interface\\Icons\\Spell_Holy_HolyBolt",
+        }
+    end
+    local d = CRISIS_DATA[kind]
+    return {
+        kind = kind, name = d.name, debuff = d.debuff,
+        text = d.text, shortText = d.shortText,
+        icon = d.icon,
+    }
+end
+
+local function PickCrisis()
+    local order = { "ogre", "vampire", "werewolf", "rival" }
+    return MakeCrisis(order[math.random(#order)])
+end
+
+-- 奇遇选项的内容：先随机定下来，存进存档，之后这一年就一直显示同一个
+local ENCOUNTER_EVENTS = {
+    dice = { name = "酒馆色子", hint = "幸运判定",
+             text = "你在酒馆与地精玩骰子。猜猜单双？",
+             icon = "Interface\\Icons\\INV_Misc_Dice_02" },
+    panda = { name = "熊猫人怒里哀", hint = "随机属性判定",
+              text = "一个胖胖的熊猫人旅者出现了：“你的某项特质不错，要喝杯茶聊聊吗？”",
+              icon = "Interface\\AddOns\\AzerothParallel\\Media\\fate\\nuliai.tga" },
+    weapon = { name = "武器消耗", hint = "耐久 +1",
+               text = "过度战斗让武器出现了裂纹，它在悲鸣。你可以花点时间修补一下。",
+               icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05" },
+    ambush = { name = "敌人偷袭", hint = "声望速度 -10%",
+               text = "一个黑影盯上了你，你的专精力量暂时被压制。",
+               icon = "Interface\\Icons\\Ability_Stealth" },
+    crisis = { name = "流派的危机", hint = "随机判定",
+               text = "部族传来急报，长老需要你的某项特质来化解灾难。",
+               icon = "Interface\\Icons\\Spell_Nature_StrengthOfEarthTotem02" },
+}
+
+local function RollEncounterEvent(level)
+    local durabilityEnabled = (UnitLevel("player") or 1) >= 36
+        or (AP_DB.fate.choices[36] ~= nil)
+    local pool = { "dice", "panda", "ambush", "crisis" }
+    if durabilityEnabled then table.insert(pool, "weapon") end
+
+    local kind
+    -- 41 级以后，奇遇更容易撞上惩罚事件
+    if level and level >= 41 and math.random() < 0.5 then
+        kind = "ambush"
+    else
+        kind = pool[math.random(#pool)]
+    end
+    local info = ENCOUNTER_EVENTS[kind]
+    return {
+        kind = kind,
+        name = info.name,
+        text = info.text,
+        hint = info.hint,
+        icon = info.icon,
+    }
+end
+
+local function ApplyEncounter(kind)
+    EnsureFateDB()
+    local attrs = AP_DB.fate.opportunityAttrs
+    if not attrs then
+        attrs = { luck = 0, charm = 0, bravery = 0, cunning = 0 }
+    end
+    local repBoost = AP_DB.fate.opportunityRepBoost or 0
+    local text
+    local changes = {}
+
+    if kind == "dice" then
+        if math.random() < 0.5 then
+            attrs.luck = attrs.luck + 1
+            text = "你猜对了，幸运跟着你回来了。"
+            changes[1] = { text = "幸运 +1", negative = false }
+        else
+            attrs.charm = attrs.charm - 1
+            text = "你猜错了，魅力被地精笑了好一阵。"
+            changes[1] = { text = "魅力 -1", negative = true }
+        end
+    elseif kind == "panda" then
+        if math.random() < 0.5 then
+            attrs.luck = attrs.luck + 1
+            attrs.charm = attrs.charm + 1
+            attrs.bravery = attrs.bravery + 1
+            attrs.cunning = attrs.cunning + 1
+            text = "他点了点头，你觉得自己整个人都轻了一点。"
+            changes[1] = { text = "全属性 +1", negative = false }
+        else
+            text = "他摇了摇头，说时机还没到。"
+        end
+    elseif kind == "weapon" then
+        AP_DB.fate.durability = math.min(10, (AP_DB.fate.durability or 10) + 1)
+        text = "你花了些时间修补，耐久稍微回来了一点。"
+        changes[1] = { text = "耐久 +1", negative = false }
+    elseif kind == "ambush" then
+        repBoost = repBoost - 0.1
+        text = "你的专精力量被压制，部族对你的信任也慢了一些。"
+        changes[1] = { text = "声望速度 -10%", negative = true }
+    else
+        if math.random() < 0.5 then
+            repBoost = repBoost + 0.1
+            text = "你赶回去帮上了忙，长老在火塘边多看了你一眼。"
+            changes[1] = { text = "声望速度 +10%", negative = false }
+        else
+            text = "你赶到时已经晚了，好在没有人怪你。"
+        end
+    end
+
+    AP_DB.fate.opportunityAttrs = attrs
+    AP_DB.fate.opportunityRepBoost = repBoost
+    return text, changes
+end
+
+local function GetFixedEvent(level, effect)
+    EnsureFateDB()
+    AP_DB.fate.eventRolls = AP_DB.fate.eventRolls or {}
+    local key = tostring(level) .. ":" .. effect
+    local cached = AP_DB.fate.eventRolls[key]
+    if cached then return cached end
+
+    local ev
+    if effect == "encounter" then
+        ev = RollEncounterEvent(level)
+    else
+        ev = PickCrisis()
+        ev.icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
+    end
+    AP_DB.fate.eventRolls[key] = ev
+    return ev
+end
+
+-- 41~45：单数是「2 个普通 + 1 个奇遇」，双数是「1 个普通 + 2 个不同危机」
+local NORMAL_DEFS = {
+    rep = { title = "替部族跑腿", hint = "流派声望 +5%", effect = "rep",
+            icon = "Interface\\Icons\\INV_Misc_Note_01",
+            text = "你替部族跑了一趟远路，回来时长老对你点了点头。" },
+    core = { title = "闭门修炼", hint = "核心修炼 +5%", effect = "core",
+             icon = "Interface\\Icons\\INV_Misc_Book_09",
+             text = "你把自己关起来练了很久，核心技能更顺手了。" },
+    attr = { title = "路边的东西", hint = "随机属性 +2", effect = "attr",
+             icon = "Interface\\Icons\\INV_Misc_Dice_02",
+             text = "你在路边捡到一件说不上来的东西。" },
+}
+local NORMAL_KEYS = { "rep", "core", "attr" }
+local CRISIS_KINDS = { "ogre", "vampire", "werewolf", "rival" }
+
+local function BuildHighLevelOptions(data, level)
+    EnsureFateDB()
+    AP_DB.fate.eventRolls = AP_DB.fate.eventRolls or {}
+    local key = tostring(level) .. ":high"
+    local roll = AP_DB.fate.eventRolls[key]
+    local odd = (level % 2 == 1)
+
+    if not roll then
+        roll = {}
+        if odd then
+            local a = math.random(#NORMAL_KEYS)
+            local b = a
+            while b == a do b = math.random(#NORMAL_KEYS) end
+            roll.normals = { NORMAL_KEYS[a], NORMAL_KEYS[b] }
+            roll.encounter = RollEncounterEvent(level)
+        else
+            roll.normals = { NORMAL_KEYS[math.random(#NORMAL_KEYS)] }
+            local i = math.random(#CRISIS_KINDS)
+            local j = i
+            while j == i do j = math.random(#CRISIS_KINDS) end
+            roll.crises = { MakeCrisis(CRISIS_KINDS[i]), MakeCrisis(CRISIS_KINDS[j]) }
+        end
+        AP_DB.fate.eventRolls[key] = roll
+    end
+
+    local opts = {}
+    for _, k in ipairs(roll.normals or {}) do
+        local d = NORMAL_DEFS[k]
+        table.insert(opts, {
+            title = d.title, text = d.text, hint = d.hint,
+            effect = d.effect, icon = d.icon,
+        })
+    end
+
+    if odd then
+        local ev = roll.encounter or RollEncounterEvent(level)
+        table.insert(opts, {
+            title = "奇遇",
+            text = "你不知道前方等着什么，只能走进去看看。",
+            hint = "随机奇遇",
+            effect = "encounter",
+            icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+            event = ev,
+        })
+    else
+        for _, crisis in ipairs(roll.crises or {}) do
+            table.insert(opts, {
+                title = crisis.name,
+                text = crisis.shortText or crisis.text,
+                hint = "战斗判定 · 耐久 -1",
+                effect = "crisis",
+                icon = crisis.icon or "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+                event = crisis,
+            })
+        end
+    end
+
+    return opts
+end
+
+local function GetHighestAttribute()
+    EnsureFateDB()
+    local totals = { ["幸运"] = 0, ["魅力"] = 0, ["勇猛"] = 0, ["狡诈"] = 0 }
+    for _, lv in ipairs(MAIN_ATTR_LEVELS) do
+        local c = AP_DB.fate.choices[lv]
+        if c and c.attributeName then
+            totals[c.attributeName] = totals[c.attributeName] + (c.bonus or 0)
+        end
+    end
+    for _, lv in ipairs(SUB_ATTR_LEVELS) do
+        local c = AP_DB.fate.choices[lv]
+        if c and c.attributeName then
+            totals[c.attributeName] = totals[c.attributeName] + (c.bonus or 0)
+        end
+    end
+    if AP_DB.fate.choices[20] then
+        for _, lv in ipairs({ 8, 9 }) do
+            local c = AP_DB.fate.choices[lv]
+            if c and c.attributeName then
+                totals[c.attributeName] = totals[c.attributeName] + 5
+            end
+        end
+    end
+    if AP_DB.fate.choices[25] then
+        for name, v in pairs(totals) do totals[name] = v + 1 end
+    end
+    local opp = AP_DB.fate.opportunityAttrs
+    if opp then
+        for name, v in pairs(totals) do totals[name] = v + (opp[name] or 0) end
+    end
+    if GetDebuff("heresy") > 0 then
+        totals["魅力"] = totals["魅力"] - GetDebuff("heresy")
+    end
+    if GetDebuff("wound") > 0 then
+        local best, bestVal
+        for name, v in pairs(totals) do
+            if not bestVal or v > bestVal then best, bestVal = name, v end
+        end
+        if best then totals[best] = totals[best] - GetDebuff("wound") end
+    end
+    local best, bestVal
+    for name, v in pairs(totals) do
+        if not bestVal or v > bestVal then best, bestVal = name, v end
+    end
+    return best or "幸运", totals
+end
+
+-- 26~39 里的三选一（声望/修炼）都会带来对应加速；21~24 只加属性。
+local CHOICE_BOOST_LEVELS = {
+    26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 38, 39,
+    41, 42, 43, 44, 45,
+}
 
 local function GetFateBoost()
     EnsureFateDB()
@@ -683,12 +1271,19 @@ local function GetFateBoost()
         local c = AP_DB.fate.choices[lv]
         if c then
             if c.effect == "rep" then
-                rep = rep + 0.1
+                rep = rep + 0.05
             elseif c.effect == "core" then
-                core = core + 0.1
+                core = core + 0.05
             end
         end
     end
+    -- 奇遇/危机对声望和修炼速度的修正
+    local oppRep = AP_DB.fate.opportunityRepBoost
+    if oppRep then rep = rep + oppRep end
+    rep = rep + (AP_DB.fate.extraRepBoost or 0)
+    core = core + (AP_DB.fate.extraCoreBoost or 0)
+    -- 吸血鬼留下的萎靡：熟练度速度 -10%/层
+    core = core - GetDebuff("lethargy") * 0.1
     return rep, core
 end
 
@@ -741,6 +1336,32 @@ local function GetWeaponAttributeLines()
         end
     end
 
+    -- 30 级奇遇带来的属性修正（可能为负）
+    local opp = AP_DB.fate.opportunityAttrs
+    if opp then
+        for _, name in ipairs(order) do
+            local delta = opp[name] or 0
+            if delta ~= 0 then
+                totals[name] = totals[name] + delta
+            end
+        end
+    end
+
+    -- 危机留下的 Debuff：异端扣魅力，重伤扣最高属性
+    local debuffs = AP_DB.fate.debuffs
+    if debuffs then
+        if (debuffs.heresy or 0) > 0 and totals["魅力"] then
+            totals["魅力"] = totals["魅力"] - debuffs.heresy
+        end
+        if (debuffs.wound or 0) > 0 then
+            local best
+            for _, name in ipairs(order) do
+                if not best or totals[name] > totals[best] then best = name end
+            end
+            if best then totals[best] = totals[best] - debuffs.wound end
+        end
+    end
+
     -- 第 1、2 条属性跟随品质；第 3 条浮动属性绿色；第 4 条起白色
     local qualityColor
     if AP_DB.fate.choices[35] then
@@ -786,7 +1407,8 @@ end
 -- 攻击力随角色等级缓慢增长：15 + 等级的一半
 local function GetWeaponAttack()
     local level = UnitLevel("player") or 1
-    return 15 + math.floor(level * 0.5)
+    local attack = 15 + math.floor(level * 0.5)
+    return math.max(1, attack)
 end
 
 -- 武器名：10~19 灰，20~34 白，35 起蓝
@@ -1012,6 +1634,14 @@ tipTypeText:SetJustifyH("LEFT")
 tipTypeText:SetFont(tipTypeText:GetFont(), 16, "")
 tipTypeText:SetTextColor(0.82, 0.82, 0.82)
 
+-- 耐久度：和武器类别同一行，靠右显示
+local tipDurabilityText = weaponTip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+tipDurabilityText:SetPoint("TOPRIGHT", weaponTip, "TOPRIGHT", -12, -46)
+tipDurabilityText:SetJustifyH("RIGHT")
+tipDurabilityText:SetFont(tipDurabilityText:GetFont(), 14, "")
+tipDurabilityText:SetTextColor(0.82, 0.82, 0.82)
+tipDurabilityText:Hide()
+
 local tipAttackText = weaponTip:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 tipAttackText:SetPoint("TOPLEFT", weaponTip, "TOPLEFT", 12, -80)
 tipAttackText:SetWidth(216)
@@ -1045,8 +1675,57 @@ weaponSignRight:SetFont(weaponSignRight:GetFont(), 18, "")
 weaponSignRight:SetTextColor(0.66, 0.62, 0.56)
 weaponSignRight:Hide()
 
+-- Debuff 小图标：红色边框，显示在武器页右上角
+local DEBUFF_ORDER = { "wound", "lethargy", "broken", "heresy" }
+local debuffIcons = {}
+for i = 1, #DEBUFF_ORDER do
+    local btn = CreateFrame("Button", nil, leftPage, "BackdropTemplate")
+    btn:SetSize(26, 26)
+    btn:SetPoint("TOPRIGHT", leftPage, "TOPRIGHT", -8 - (i - 1) * 30, -8)
+    btn:SetBackdrop({
+        bgFile   = "Interface\\Buttons\\WHITE8x8",
+        edgeFile = "Interface\\Buttons\\WHITE8x8",
+        edgeSize = 2,
+    })
+    btn:SetBackdropColor(0.15, 0.03, 0.03, 0.95)
+    btn:SetBackdropBorderColor(0.55, 0.10, 0.08, 1)
+    btn.icon = btn:CreateTexture(nil, "ARTWORK")
+    btn.icon:SetPoint("TOPLEFT", 3, -3)
+    btn.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+    btn.count = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    btn.count:SetPoint("BOTTOMRIGHT", 2, -2)
+    btn.count:SetFont(btn.count:GetFont(), 12, "OUTLINE")
+    btn.count:SetTextColor(1, 0.9, 0.4)
+    btn:Hide()
+    btn:SetScript("OnEnter", function(self)
+        if not self.tipText then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.tipText, 1, 0.35, 0.3)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    debuffIcons[i] = btn
+end
+
+local function RefreshDebuffIcons()
+    for i, key in ipairs(DEBUFF_ORDER) do
+        local btn = debuffIcons[i]
+        local stacks = GetDebuff(key)
+        local info = DEBUFF_INFO[key]
+        if stacks > 0 and info then
+            btn.icon:SetTexture(info.icon)
+            btn.count:SetText(tostring(stacks))
+            btn.tipText = info.name .. "\n" .. table.concat(info.lines or {}, "\n")
+            btn:Show()
+        else
+            btn:Hide()
+        end
+    end
+end
+
 local function RefreshWeaponPage()
     EnsureFateDB()
+    RefreshDebuffIcons()
     local w = AP_DB.fate.weapon
     if not w then
         weaponEmptyText:Show()
@@ -1081,10 +1760,11 @@ local function RefreshWeaponPage()
     -- 21~24、26~29 的声望/修炼速度加成
     local repBoost, coreBoost = GetFateBoost()
     local boostParts = {}
-    if repBoost > 0 then
-        table.insert(boostParts, "声望 +" .. math.floor(repBoost * 100 + 0.5) .. "%")
+    if repBoost ~= 0 then
+        table.insert(boostParts, "声望 " .. (repBoost > 0 and "+" or "") ..
+            math.floor(repBoost * 100 + 0.5) .. "%")
     end
-    if coreBoost > 0 then
+    if coreBoost ~= 0 then
         table.insert(boostParts, "修炼 +" .. math.floor(coreBoost * 100 + 0.5) .. "%")
     end
     local hasBoost = #boostParts > 0
@@ -1112,8 +1792,27 @@ local function RefreshWeaponPage()
     -- 属性行自带颜色码（主/副/核心），这里用白色当底色
     tipAttrText:SetTextColor(1, 1, 1)
 
-    tipNameText:SetText(w.name or "")
+    local displayName = w.name or ""
+    if IsBroken() then displayName = "破碎·" .. displayName end
+    tipNameText:SetText(displayName)
     tipTypeText:SetText(w.type or "武器")
+
+    -- 耐久度：和武器类别同一行右侧；7 以上正常，6 以下淡黄，3 以下红色
+    if IsDurabilityEnabled() then
+        local dur = GetDurability()
+        tipDurabilityText:SetText("耐久度 " .. dur .. "/10")
+        if dur <= 3 then
+            tipDurabilityText:SetTextColor(1, 0.25, 0.20)
+        elseif dur <= 6 then
+            tipDurabilityText:SetTextColor(0.95, 0.85, 0.35)
+        else
+            tipDurabilityText:SetTextColor(0.82, 0.82, 0.82)
+        end
+        tipDurabilityText:Show()
+    else
+        tipDurabilityText:Hide()
+    end
+
     tipAttackText:SetText("攻击力 " .. tostring(GetWeaponAttack()))
     -- 所有属性抉择实时汇总到神器上，一条一行
     tipAttrText:SetText(table.concat(GetWeaponAttributeLines(), "\n"))
@@ -1168,6 +1867,8 @@ historyText:SetFont(historyText:GetFont(), 13, "")
 local function GetPendingLevel()
     EnsureFateDB()
     if not IsDruid() then return nil end
+    -- 神器破碎时暂停所有抉择
+    if IsBroken() then return nil end
     local playerLevel = UnitLevel("player") or 1
     local best = nil
     local tierLevel = GetFactionTierLevel()
@@ -1245,9 +1946,11 @@ local function RefreshHistory()
                 table.insert(lines, "|cff6b5a45" .. c.trainStory .. "|r")
             end
             if c.effect == "rep" then
-                table.insert(lines, "|cffffd700流派声望 +10%|r")
+                table.insert(lines, "|cffffd700流派声望 +5%|r")
             elseif c.effect == "core" then
-                table.insert(lines, "|cffffd700核心修炼 +10%|r")
+                table.insert(lines, "|cffffd700核心修炼 +5%|r")
+            elseif c.effect == "crisis" and c.result then
+                table.insert(lines, "|cffff8000" .. c.result .. "|r")
             end
             table.insert(lines, "")
         end
@@ -1346,9 +2049,16 @@ overlay:Hide()
 
 -- 进抉择时把背后的书收起来，避免书页文字透出来；关闭后如果书原本开着，再还回去。
 local bookWasShownBeforeChoice = false
+-- 危机/奇遇卡在弹窗段才创建，这里先声明，关闭弹窗时统一收起来
+local crisisCard
+local encounterCard
+-- 从调试面板打开的奇遇/危机，结算后回到调试面板
+local debugReturnToAdmin = false
 
 local function CloseFateOverlay()
     overlay:Hide()
+    if crisisCard then crisisCard:Hide() end
+    if encounterCard then encounterCard:Hide() end
     if bookWasShownBeforeChoice and AP_MainFrame then
         AP_MainFrame:Show()
     end
@@ -1387,14 +2097,27 @@ local currentOptions = nil  -- 当前弹窗实际显示的选项（属性抉择�
 
 local function UpdateOptionVisuals()
     for i, btn in ipairs(optionButtons) do
+        local fx = btn.optionEffect
         if i == selectedIndex then
             btn:SetBackdropColor(0.19, 0.15, 0.09, 1)
-            btn:SetBackdropBorderColor(0.95, 0.78, 0.40, 1)
+            if fx == "encounter" then
+                btn:SetBackdropBorderColor(1, 0.85, 0.35, 1)
+            elseif fx == "crisis" then
+                btn:SetBackdropBorderColor(0.85, 0.25, 0.18, 1)
+            else
+                btn:SetBackdropBorderColor(0.95, 0.78, 0.40, 1)
+            end
             if btn.title then btn.title:SetTextColor(1, 0.88, 0.55) end
             btn.text:SetTextColor(0.96, 0.90, 0.76)
         else
             btn:SetBackdropColor(0.09, 0.08, 0.07, 0.98)
-            btn:SetBackdropBorderColor(0.42, 0.36, 0.25, 1)
+            if fx == "encounter" then
+                btn:SetBackdropBorderColor(0.85, 0.65, 0.20, 1)
+            elseif fx == "crisis" then
+                btn:SetBackdropBorderColor(0.55, 0.12, 0.10, 1)
+            else
+                btn:SetBackdropBorderColor(0.42, 0.36, 0.25, 1)
+            end
             if btn.title then btn.title:SetTextColor(0.86, 0.72, 0.40) end
             btn.text:SetTextColor(0.80, 0.76, 0.66)
         end
@@ -1404,8 +2127,38 @@ end
 local confirmBtn
 
 -- 按等级取选项：1 级按种族取三条渊源，2/5 级动态生成四张流派卡。
-local function GetOptionsFor(data, faction)
-    if data.options then return data.options end
+local function GetOptionsFor(data, faction, level)
+    if data.options then
+        local result = {}
+        for i, opt in ipairs(data.options) do
+            if opt.effect == "encounter" then
+                -- 奇遇在选项里保持神秘：只显示问号，点进去才揭晓
+                local ev = GetFixedEvent(level, "encounter")
+                result[i] = {
+                    title = "奇遇",
+                    text = "你不知道前方等着什么，只能走进去看看。",
+                    hint = "随机奇遇",
+                    effect = "encounter",
+                    icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+                    event = ev,
+                }
+            elseif opt.effect == "crisis" then
+                local ev = GetFixedEvent(level, "crisis")
+                result[i] = {
+                    title = ev.name,
+                    text = ev.shortText or ev.text,
+                    hint = "战斗判定 · 耐久 -1",
+                    effect = "crisis",
+                    icon = ev.icon,
+                    event = ev,
+                }
+            else
+                result[i] = opt
+            end
+        end
+        return result
+    end
+    if data.mode == "high" then return BuildHighLevelOptions(data, level) end
     if data.mode == "hometown" then return BuildHometownOptions(data) end
     if data.mode == "faction" then return BuildFactionOptions(data) end
     return data.factions[faction]
@@ -1422,13 +2175,16 @@ local function ShuffleOptions(options)
     return copy
 end
 
+local StartCrisis     -- 危机战斗卡在弹窗段定义，前面先占个名字
+local StartEncounter  -- 奇遇结果卡同上
+
 local function CommitChoice(level)
     EnsureFateDB()
     local d = LEVEL_DATA[level]
     if not d then return end
 
     local faction = currentFaction or GetPlayerFaction()
-    local options = currentOptions or GetOptionsFor(d, faction)
+    local options = currentOptions or GetOptionsFor(d, faction, level)
     local opt = options and selectedIndex and options[selectedIndex]
     if not opt then return end
 
@@ -1451,7 +2207,15 @@ local function CommitChoice(level)
     end
     if opt.effect then record.effect = opt.effect end
 
-    if opt.effect == "attr" then
+    if opt.effect == "encounter" then
+        -- 奇遇先进入结果卡，告诉玩家发生了什么
+        if StartEncounter then StartEncounter(level, opt.event) end
+        return
+    elseif opt.effect == "crisis" then
+        -- 危机先进入战斗卡，结算后再记录
+        if StartCrisis then StartCrisis(level, opt.event) end
+        return
+    elseif opt.effect == "attr" then
         -- 26~29 的属性选项：随机一个属性 +2
         local attrs = { "luck", "charm", "bravery", "cunning" }
         local pick = attrs[math.random(#attrs)]
@@ -1492,21 +2256,20 @@ local function CommitChoice(level)
     RefreshPendingEntry()
     RefreshHistory()
 
-    local suffix = (level == 5 and opt.alien) and "（异类）" or ""
-    local label = record.factionName or opt.title or "未知"
-    local gainText = ""
-    if record.attributeName and (record.bonus or 0) > 0 then
-        gainText = "，" .. record.attributeName .. " +" .. record.bonus
+    -- 只有重要抉择点才在聊天框提示；普通抉择、奇遇、危机只写右页历史
+    if (level == 1 or level == 2 or level == 5 or level == 30)
+        and opt.effect ~= "encounter" and opt.effect ~= "crisis" then
+        local suffix = (level == 5 and opt.alien) and "（异类）" or ""
+        local label = record.factionName or record.title or opt.title or "未知"
+        local gainText = ""
+        if record.attributeName and (record.bonus or 0) > 0 then
+            gainText = "，" .. record.attributeName .. " +" .. record.bonus
+        end
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 你已做出抉择：" ..
+            label .. gainText .. suffix .. "。")
     end
-    DEFAULT_CHAT_FRAME:AddMessage("|cffd4af5a[艾泽拉斯平行宇宙]|r 你已做出抉择：" ..
-        label .. gainText .. suffix .. "。")
-    if d.tribeStory or d.trainStory then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 流派声望速度 +10%，修炼速度 +10%。")
-    elseif opt.effect == "rep" then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 流派声望获取 +10%。")
-    elseif opt.effect == "core" then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 核心修炼速度 +10%。")
-    end
+
+    if AP_Fate and AP_Fate.Continue then AP_Fate.Continue() end
 end
 
 -- 三张竖卡并排，参考 sample.png：顶部标题、圆形图标、下方正文。
@@ -1533,16 +2296,10 @@ for i = 1, 4 do
     title:SetFont(title:GetFont(), 18, "OUTLINE")
     btn.title = title
 
-    -- 圆形图标：外圈借用游戏自带的快捷栏圆环，中间是选项图标
-    local ring = btn:CreateTexture(nil, "ARTWORK")
-    ring:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-    ring:SetSize(72, 72)
-    ring:SetPoint("TOP", btn, "TOP", 0, -46)
-    ring:SetVertexColor(0.85, 0.68, 0.35)
-
+    -- 只保留图标，不再套圆环框
     local icon = btn:CreateTexture(nil, "ARTWORK")
     icon:SetSize(50, 50)
-    icon:SetPoint("CENTER", ring, "CENTER", 0, 0)
+    icon:SetPoint("CENTER", btn, "TOP", 0, -82)
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     btn.icon = icon
 
@@ -1556,7 +2313,7 @@ for i = 1, 4 do
     text:SetFont(text:GetFont(), 16, "")
     btn.text = text
 
-    -- 选项底部的小字提示：例如“流派声望 +10%”“随机属性 +2”
+    -- 选项底部的小字提示：例如“流派声望 +5%”“随机属性 +2”
     local hint = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     hint:SetPoint("BOTTOM", btn, "BOTTOM", 0, 12)
     hint:SetWidth(CARD_W - 24)
@@ -1656,6 +2413,8 @@ local function ShowWeapon()
     confirmBtn:Hide()
     coreCard:Hide()
     upgradeCard:Hide()
+    if crisisCard then crisisCard:Hide() end
+    if encounterCard then encounterCard:Hide() end
     weaponCard:Show()
 
     bookWasShownBeforeChoice = AP_MainFrame and AP_MainFrame:IsShown() or false
@@ -1695,6 +2454,7 @@ acceptWeaponBtn:SetScript("OnClick", function()
     RefreshHistory()
     if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
     print("|cffffd700[AP]|r 你得到了「" .. tostring(w.name) .. "」，暂时用得顺手。")
+    if AP_Fate and AP_Fate.Continue then AP_Fate.Continue() end
 end)
 
 -- ==========================================
@@ -1754,6 +2514,8 @@ local function ShowCoreStory()
     confirmBtn:Hide()
     weaponCard:Hide()
     upgradeCard:Hide()
+    if crisisCard then crisisCard:Hide() end
+    if encounterCard then encounterCard:Hide() end
     coreCard:Show()
 
     bookWasShownBeforeChoice = AP_MainFrame and AP_MainFrame:IsShown() or false
@@ -1784,6 +2546,7 @@ acceptCoreBtn:SetScript("OnClick", function()
     if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
     if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
     print("|cffffd700[AP]|r 你解锁了核心技能培养。")
+    if AP_Fate and AP_Fate.Continue then AP_Fate.Continue() end
 end)
 
 -- ==========================================
@@ -1858,6 +2621,8 @@ local function ShowUpgradeStory(level)
     confirmBtn:Hide()
     weaponCard:Hide()
     coreCard:Hide()
+    if crisisCard then crisisCard:Hide() end
+    if encounterCard then encounterCard:Hide() end
     upgradeCard:Show()
 
     bookWasShownBeforeChoice = AP_MainFrame and AP_MainFrame:IsShown() or false
@@ -1920,6 +2685,381 @@ acceptUpgradeBtn:SetScript("OnClick", function()
     RefreshWeaponPage()
     RefreshPendingEntry()
     RefreshHistory()
+    if AP_Fate and AP_Fate.Continue then AP_Fate.Continue() end
+end)
+
+-- ==========================================
+-- 危机战斗卡（暗红边框）
+-- ==========================================
+local pendingCrisis = nil
+
+crisisCard = CreateFrame("Frame", nil, card, "BackdropTemplate")
+crisisCard:SetSize(300, 440)
+crisisCard:SetPoint("CENTER", card, "CENTER", 0, -8)
+crisisCard:SetBackdrop({
+    bgFile   = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 2,
+})
+crisisCard:SetBackdropColor(0.10, 0.05, 0.05, 0.98)
+crisisCard:SetBackdropBorderColor(0.55, 0.12, 0.10, 1)
+crisisCard:Hide()
+
+-- 危机来源图标（食人魔 / 吸血鬼 / 狼人 / 对方流派）
+local crisisIconTex = crisisCard:CreateTexture(nil, "ARTWORK")
+crisisIconTex:SetSize(64, 64)
+crisisIconTex:SetPoint("TOP", crisisCard, "TOP", 0, -14)
+
+local crisisTitle = crisisCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+crisisTitle:SetPoint("TOP", crisisCard, "TOP", 0, -88)
+crisisTitle:SetWidth(260)
+crisisTitle:SetJustifyH("CENTER")
+crisisTitle:SetFont(crisisTitle:GetFont(), 22, "OUTLINE")
+crisisTitle:SetTextColor(0.85, 0.30, 0.22)
+
+local crisisTextFS = crisisCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+crisisTextFS:SetPoint("TOP", crisisTitle, "BOTTOM", 0, -18)
+crisisTextFS:SetWidth(250)
+crisisTextFS:SetJustifyH("CENTER")
+crisisTextFS:SetSpacing(4)
+crisisTextFS:SetFont(crisisTextFS:GetFont(), 15, "")
+crisisTextFS:SetTextColor(0.86, 0.80, 0.74)
+
+local crisisRollText = crisisCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+crisisRollText:SetPoint("CENTER", crisisCard, "CENTER", 0, -30)
+crisisRollText:SetFont(crisisRollText:GetFont(), 40, "OUTLINE")
+crisisRollText:SetTextColor(0.95, 0.75, 0.35)
+crisisRollText:SetText("")
+
+-- 掷骰后的胜负文本，就显示在骰子数字下面
+local crisisResultText = crisisCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+crisisResultText:SetPoint("TOP", crisisRollText, "BOTTOM", 0, -10)
+crisisResultText:SetWidth(250)
+crisisResultText:SetJustifyH("CENTER")
+crisisResultText:SetSpacing(4)
+crisisResultText:SetFont(crisisResultText:GetFont(), 14, "")
+crisisResultText:SetTextColor(0.86, 0.80, 0.74)
+crisisResultText:SetText("")
+
+-- 掷骰子图标：点「战斗」后出现，和数字一起显示
+local crisisDiceIcon = crisisCard:CreateTexture(nil, "ARTWORK")
+crisisDiceIcon:SetTexture("Interface\\Icons\\INV_Misc_Dice_02")
+crisisDiceIcon:SetSize(36, 36)
+crisisDiceIcon:SetPoint("RIGHT", crisisRollText, "LEFT", -8, 0)
+crisisDiceIcon:Hide()
+
+local crisisFightBtn = CreateFrame("Button", nil, crisisCard, "UIPanelButtonTemplate")
+crisisFightBtn:SetSize(160, 34)
+crisisFightBtn:SetPoint("BOTTOM", crisisCard, "BOTTOM", 0, 20)
+crisisFightBtn:SetText("战斗")
+
+local crisisPhase = "fight" -- fight = 等玩家点战斗；done = 已结算，等玩家离开
+
+-- 战斗图标：缩小放在战斗按钮左边
+local crisisFightIcon = crisisCard:CreateTexture(nil, "ARTWORK")
+crisisFightIcon:SetTexture("Interface\\Icons\\INV_Sword_04")
+crisisFightIcon:SetSize(24, 24)
+crisisFightIcon:SetPoint("RIGHT", crisisFightBtn, "LEFT", -10, 0)
+
+local function FinishCrisis(win)
+    if not pendingCrisis then return end
+    EnsureFateDB()
+    local level = pendingCrisis.level
+    local crisis = pendingCrisis.data
+    pendingCrisis = nil
+
+    -- 无论输赢，耐久都 -1；36 级危机即使还没记录 choices[36] 也算启用
+    local durabilityOn = IsDurabilityEnabled() or (level and level >= 36)
+    if durabilityOn then
+        AP_DB.fate.durability = math.max(0, GetDurability() - 1)
+    end
+
+    local highest, totals = GetHighestAttribute()
+    local result, extra
+    if win then
+        if crisis.kind == "rival" then
+            AP_DB.fate.extraCoreBoost = (AP_DB.fate.extraCoreBoost or 0) + 0.1
+            extra = "当前流派熟练度速度 +10%。"
+        elseif highest == "勇猛" then
+            if durabilityOn then
+                AP_DB.fate.durability = math.min(10, GetDurability() + 1)
+            end
+            extra = "耐久补回 1 点。"
+        elseif highest == "狡诈" then
+            AP_DB.fate.extraCoreBoost = (AP_DB.fate.extraCoreBoost or 0) + 0.1
+            extra = "核心熟练度速度 +10%。"
+        elseif highest == "幸运" then
+            local low, lowVal
+            for name, v in pairs(totals) do
+                if not lowVal or v < lowVal then low, lowVal = name, v end
+            end
+            if low then
+                AP_DB.fate.opportunityAttrs = AP_DB.fate.opportunityAttrs or {}
+                AP_DB.fate.opportunityAttrs[low] = (AP_DB.fate.opportunityAttrs[low] or 0) + 1
+            end
+            extra = "最低属性 +1。"
+        else
+            AP_DB.fate.extraRepBoost = (AP_DB.fate.extraRepBoost or 0) + 0.1
+            extra = "流派声望速度 +10%。"
+        end
+        result = "你赢了。"
+    else
+        AP_DB.fate.extraRepBoost = (AP_DB.fate.extraRepBoost or 0) - 0.1
+        AddDebuff(crisis.debuff)
+        if crisis.debuff == "broken" and durabilityOn then
+            AP_DB.fate.durability = math.max(0, GetDurability() - 2)
+        end
+        result = "你输了。"
+        extra = "流派声望速度 -10%，并留下了负面状态。"
+    end
+
+    AP_DB.fate.choices[level] = {
+        title = "危机 · " .. crisis.name,
+        text = crisis.text,
+        effect = "crisis",
+        result = result .. extra,
+        time = time(),
+    }
+
+    RefreshWeaponPage()
+    RefreshPendingEntry()
+    RefreshHistory()
+
+    -- 在骰子下面显示胜负一句话和奖惩
+    local flavor
+    if win then
+        if crisis.kind == "rival" then
+            flavor = "你用你的方式狠狠击碎了对方的傲慢。"
+        elseif highest == "勇猛" then
+            flavor = "你正面撞开它的攻击，把它逼退进黑暗里。"
+        elseif highest == "狡诈" then
+            flavor = "你故意露出破绽，等它扑空后从侧面结果了它。"
+        elseif highest == "幸运" then
+            flavor = "它脚下一滑，你顺势把武器送进了它的要害。"
+        else
+            flavor = "你几句话扰乱了它的心神，它迟疑的那一瞬已经够了。"
+        end
+        crisisResultText:SetTextColor(0.92, 0.82, 0.45)
+        crisisResultText:SetText(flavor .. "\n" .. (extra or ""))
+    else
+        if crisis.kind == "rival" then
+            flavor = "对方将你击倒在地，用最刻薄的语言嘲笑了你的流派。"
+        else
+            flavor = "你被它击倒在地，疼得半天没爬起来。"
+        end
+        local dbName = (DEBUFF_INFO[crisis.debuff] and DEBUFF_INFO[crisis.debuff].name) or "伤势"
+        local durLoss = (crisis.debuff == "broken") and 3 or 1
+        crisisResultText:SetTextColor(0.90, 0.35, 0.28)
+        crisisResultText:SetText(flavor .. "\n耐久 -" .. durLoss ..
+            "，声望速度 -10%，获得「" .. dbName .. "」。")
+    end
+
+    crisisPhase = "done"
+    crisisFightBtn:SetText("离开")
+    crisisFightBtn:Enable()
+    crisisFightBtn:SetAlpha(1)
+end
+
+StartCrisis = function(level, crisis)
+    crisis = crisis or PickCrisis()
+    if not crisis.icon then
+        crisis.icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
+    end
+    pendingCrisis = { level = level, data = crisis }
+    crisisIconTex:SetTexture(crisis.icon or "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01")
+    crisisTitle:SetText("危机 · " .. crisis.name)
+    crisisTextFS:SetText(crisis.text)
+    crisisPhase = "fight"
+    crisisRollText:SetText("")
+    crisisResultText:SetText("")
+    crisisResultText:SetTextColor(0.86, 0.80, 0.74)
+    crisisDiceIcon:Hide()
+    crisisFightBtn:SetText("战斗")
+    crisisFightBtn:Enable()
+    crisisFightBtn:SetAlpha(1)
+
+    cardTitle:Hide()
+    cardPrompt:Hide()
+    for _, btn in ipairs(optionButtons) do btn:Hide() end
+    confirmBtn:Hide()
+    weaponCard:Hide()
+    coreCard:Hide()
+    upgradeCard:Hide()
+    if encounterCard then encounterCard:Hide() end
+    crisisCard:Show()
+
+    bookWasShownBeforeChoice = AP_MainFrame and AP_MainFrame:IsShown() or false
+    if AP_MainFrame and bookWasShownBeforeChoice then
+        AP_MainFrame:Hide()
+    end
+    overlay:Show()
+end
+
+crisisFightBtn:SetScript("OnClick", function()
+    -- 已经结算完：按钮变成“离开”，关闭并继续下一个待选
+    if crisisPhase == "done" then
+        CloseFateOverlay()
+        if debugReturnToAdmin then
+            debugReturnToAdmin = false
+            if AP_Fate and AP_Fate.ShowAdmin then AP_Fate.ShowAdmin() end
+        elseif AP_Fate and AP_Fate.Continue then
+            AP_Fate.Continue()
+        end
+        return
+    end
+    if not pendingCrisis then return end
+    crisisFightBtn:Disable()
+    crisisFightBtn:SetAlpha(0.5)
+    crisisFightBtn:SetText("战斗中…")
+    crisisDiceIcon:Show()
+
+    local highest = GetHighestAttribute()
+    -- 占位：真正的战斗结算在下面的 FinishCrisis 里
+    local threshold = (highest == "幸运") and 40 or 50
+    local finalRoll = math.random(100)
+    local win = finalRoll > threshold
+
+    local ticks = 0
+    local function Tick()
+        ticks = ticks + 1
+        if ticks < 18 then
+            crisisRollText:SetText(tostring(math.random(100)))
+            C_Timer.After(0.05, Tick)
+        else
+            crisisRollText:SetText(tostring(finalRoll))
+            C_Timer.After(0.35, function() FinishCrisis(win) end)
+        end
+    end
+    Tick()
+end)
+
+-- ==========================================
+-- 奇遇结果卡（金黄边框）
+-- ==========================================
+encounterCard = CreateFrame("Frame", nil, card, "BackdropTemplate")
+encounterCard:SetSize(300, 380)
+encounterCard:SetPoint("CENTER", card, "CENTER", 0, -8)
+encounterCard:SetBackdrop({
+    bgFile   = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 2,
+})
+encounterCard:SetBackdropColor(0.10, 0.09, 0.05, 0.98)
+encounterCard:SetBackdropBorderColor(0.85, 0.65, 0.20, 1)
+encounterCard:Hide()
+
+local encounterIcon = encounterCard:CreateTexture(nil, "ARTWORK")
+encounterIcon:SetSize(44, 44)
+encounterIcon:SetPoint("TOP", encounterCard, "TOP", 0, -18)
+
+local encounterTitle = encounterCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+encounterTitle:SetPoint("TOP", encounterCard, "TOP", 0, -74)
+encounterTitle:SetWidth(260)
+encounterTitle:SetJustifyH("CENTER")
+encounterTitle:SetFont(encounterTitle:GetFont(), 22, "OUTLINE")
+encounterTitle:SetTextColor(0.92, 0.78, 0.35)
+
+local encounterDesc = encounterCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+encounterDesc:SetPoint("TOP", encounterTitle, "BOTTOM", 0, -10)
+encounterDesc:SetWidth(250)
+encounterDesc:SetJustifyH("CENTER")
+encounterDesc:SetSpacing(4)
+encounterDesc:SetFont(encounterDesc:GetFont(), 14, "")
+encounterDesc:SetTextColor(0.86, 0.80, 0.74)
+
+-- 属性/资源变动的实际结果：正面绿色，负面红色
+local encounterChanges = encounterCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+encounterChanges:SetPoint("TOP", encounterDesc, "BOTTOM", 0, -8)
+encounterChanges:SetWidth(250)
+encounterChanges:SetJustifyH("CENTER")
+encounterChanges:SetSpacing(3)
+encounterChanges:SetFont(encounterChanges:GetFont(), 15, "OUTLINE")
+encounterChanges:Hide()
+
+local encounterResult = encounterCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+encounterResult:SetPoint("TOP", encounterDesc, "BOTTOM", 0, -14)
+encounterResult:SetWidth(250)
+encounterResult:SetJustifyH("CENTER")
+encounterResult:SetSpacing(4)
+encounterResult:SetFont(encounterResult:GetFont(), 14, "")
+encounterResult:SetTextColor(0.92, 0.82, 0.45)
+
+local encounterLeaveBtn = CreateFrame("Button", nil, encounterCard, "UIPanelButtonTemplate")
+encounterLeaveBtn:SetSize(160, 34)
+encounterLeaveBtn:SetPoint("BOTTOM", encounterCard, "BOTTOM", 0, 20)
+encounterLeaveBtn:SetText("离开")
+
+StartEncounter = function(level, ev)
+    EnsureFateDB()
+    ev = ev or GetFixedEvent(level, "encounter")
+    local resultText, changes = ApplyEncounter(ev.kind)
+
+    local changeLines = {}
+    local hasNegative = false
+    for _, c in ipairs(changes or {}) do
+        table.insert(changeLines, c.text)
+        if c.negative then hasNegative = true end
+    end
+    local changeText = table.concat(changeLines, "，")
+
+    AP_DB.fate.choices[level] = {
+        title = "奇遇 · " .. ev.name,
+        text = (ev.text or "") .. "\n" .. resultText ..
+            (changeText ~= "" and ("（" .. changeText .. "）") or ""),
+        effect = "encounter",
+        time = time(),
+    }
+
+    encounterIcon:SetTexture(ev.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    encounterTitle:SetText("奇遇 · " .. ev.name)
+    encounterDesc:SetText(ev.text or "")
+    encounterResult:SetText(resultText)
+
+    if #changeLines > 0 then
+        encounterChanges:SetText(table.concat(changeLines, "\n"))
+        if hasNegative then
+            encounterChanges:SetTextColor(0.92, 0.30, 0.24)
+        else
+            encounterChanges:SetTextColor(0.55, 0.95, 0.40)
+        end
+        encounterChanges:Show()
+        encounterResult:ClearAllPoints()
+        encounterResult:SetPoint("TOP", encounterChanges, "BOTTOM", 0, -10)
+    else
+        encounterChanges:Hide()
+        encounterResult:ClearAllPoints()
+        encounterResult:SetPoint("TOP", encounterDesc, "BOTTOM", 0, -14)
+    end
+
+    RefreshWeaponPage()
+    RefreshPendingEntry()
+    RefreshHistory()
+
+    cardTitle:Hide()
+    cardPrompt:Hide()
+    for _, btn in ipairs(optionButtons) do btn:Hide() end
+    confirmBtn:Hide()
+    weaponCard:Hide()
+    coreCard:Hide()
+    upgradeCard:Hide()
+    crisisCard:Hide()
+    encounterCard:Show()
+
+    bookWasShownBeforeChoice = AP_MainFrame and AP_MainFrame:IsShown() or false
+    if AP_MainFrame and bookWasShownBeforeChoice then
+        AP_MainFrame:Hide()
+    end
+    overlay:Show()
+end
+
+encounterLeaveBtn:SetScript("OnClick", function()
+    CloseFateOverlay()
+    if debugReturnToAdmin then
+        debugReturnToAdmin = false
+        if AP_Fate and AP_Fate.ShowAdmin then AP_Fate.ShowAdmin() end
+    elseif AP_Fate and AP_Fate.Continue then
+        AP_Fate.Continue()
+    end
 end)
 
 -- 3 张卡时用 190 宽，4 张卡时用 150 宽；始终保持整体居中。
@@ -1967,7 +3107,7 @@ local function ShowChoice(level, factionOverride)
     end
 
     local faction = factionOverride or GetPlayerFaction()
-    local options = GetOptionsFor(d, faction)
+    local options = GetOptionsFor(d, faction, level)
     if not options or #options == 0 then return end
 
     -- 属性类抉择打乱顺序；普通抉择保持固定顺序
@@ -1986,6 +3126,8 @@ local function ShowChoice(level, factionOverride)
     weaponCard:Hide()
     coreCard:Hide()
     upgradeCard:Hide()
+    crisisCard:Hide()
+    encounterCard:Hide()
     confirmBtn:Show()
 
     cardTitle:SetText(d.title or ("大战之后 · 第 " .. level .. " 年"))
@@ -1998,6 +3140,13 @@ local function ShowChoice(level, factionOverride)
             btn.title:SetText(opt.title or "")
             btn.text:SetText(opt.text or "")
             btn.icon:SetTexture(opt.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            -- 本地圆形图不裁边，完整显示；游戏图标保持原来的裁边
+            if opt.icon and opt.icon:find("Media\\", 1, true) then
+                btn.icon:SetTexCoord(0, 1, 0, 1)
+            else
+                btn.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            end
+            btn.optionEffect = opt.effect
             if opt.hint then
                 btn.hint:SetText(opt.hint)
                 btn.hint:Show()
@@ -2060,6 +3209,23 @@ eventFrame:SetScript("OnEvent", function(_, event)
     end
 end)
 
+-- 神器破碎后，完成 10 个任务恢复耐久
+local repairFrame = CreateFrame("Frame")
+repairFrame:RegisterEvent("QUEST_TURNED_IN")
+repairFrame:SetScript("OnEvent", function()
+    if not IsBroken() then return end
+    EnsureFateDB()
+    AP_DB.fate.repairQuestCount = (AP_DB.fate.repairQuestCount or 0) + 1
+    if AP_DB.fate.repairQuestCount >= 10 then
+        AP_DB.fate.repairQuestCount = 0
+        AP_DB.fate.durability = 10
+        RefreshWeaponPage()
+        print("|cffffd700[AP]|r 神器修复完成，耐久恢复 10 点。")
+    else
+        print("|cffffd700[AP]|r 修复进度 " .. AP_DB.fate.repairQuestCount .. "/10。")
+    end
+end)
+
 -- ==========================================
 -- 5. Admin 调试面板
 -- ==========================================
@@ -2070,7 +3236,7 @@ end)
 -- 普通玩家看不到这个面板；它只是本地调试入口，不影响其他玩家。
 
 local adminPanel = CreateFrame("Frame", "AP_FateAdminPanel", UIParent, "BackdropTemplate")
-adminPanel:SetSize(600, 580)
+adminPanel:SetSize(600, 660)
 adminPanel:SetPoint("CENTER")
 adminPanel:SetFrameStrata("DIALOG")
 adminPanel:SetFrameLevel(300)
@@ -2181,6 +3347,52 @@ for level = 1, 60 do
     end)
 end
 
+-- 奇遇调试：直接指定一种奇遇，不用随机抽
+local debugEncounters = {
+    { key = "dice", label = "酒馆色子" },
+    { key = "panda", label = "熊猫人" },
+    { key = "weapon", label = "武器消耗" },
+    { key = "ambush", label = "敌人偷袭" },
+    { key = "crisis", label = "流派的危机" },
+}
+for i, def in ipairs(debugEncounters) do
+    local btn = CreateFrame("Button", nil, adminPanel, "UIPanelButtonTemplate")
+    btn:SetSize(100, 28)
+    btn:SetPoint("TOPLEFT", adminPanel, "TOPLEFT", 38 + (i - 1) * 106, -530)
+    btn:SetText(def.label)
+    btn:SetScript("OnClick", function()
+        local info = ENCOUNTER_EVENTS[def.key]
+        if not info then return end
+        local ev = {
+            kind = def.key, name = info.name, text = info.text,
+            hint = info.hint, icon = info.icon,
+        }
+        debugReturnToAdmin = true
+        adminPanel:Hide()
+        StartEncounter(30, ev)
+    end)
+end
+
+-- 危机调试：直接指定一种危机
+local debugCrises = {
+    { key = "ogre", label = "食人魔" },
+    { key = "vampire", label = "吸血鬼" },
+    { key = "werewolf", label = "狼人" },
+    { key = "rival", label = "流派冲突" },
+}
+for i, def in ipairs(debugCrises) do
+    local btn = CreateFrame("Button", nil, adminPanel, "UIPanelButtonTemplate")
+    btn:SetSize(110, 28)
+    btn:SetPoint("TOPLEFT", adminPanel, "TOPLEFT", 71 + (i - 1) * 116, -566)
+    btn:SetText(def.label)
+    btn:SetScript("OnClick", function()
+        local crisis = MakeCrisis(def.key)
+        debugReturnToAdmin = true
+        adminPanel:Hide()
+        StartCrisis(38, crisis)
+    end)
+end
+
 local clearBtn = CreateFrame("Button", nil, adminPanel, "UIPanelButtonTemplate")
 clearBtn:SetSize(150, 30)
 clearBtn:SetPoint("BOTTOMLEFT", adminPanel, "BOTTOMLEFT", 34, 22)
@@ -2189,6 +3401,7 @@ clearBtn:SetScript("OnClick", function()
     EnsureFateDB()
     AP_DB.fate.choices = {}
     AP_DB.fate.conversions = {}
+    AP_DB.fate.eventRolls = {}
     -- 旧武器和异类记录也一起清掉，否则人物卡第二个图标仍会亮
     AP_DB.fate.weapon = nil
     AP_DB.fate.factionChosen = nil
@@ -2257,6 +3470,16 @@ AP_Fate = {
         RefreshHistory()
         RefreshWeaponPage()
     end,
+    IsBroken = IsBroken,
+    ShowAdmin = function() adminPanel:Show() end,
+    -- 一个抉择完成后，如果还有待选，自动连续弹出下一个
+    Continue = function()
+        SafeAfter(0.25, function()
+            if overlay:IsShown() then return end
+            local nextLevel = GetPendingLevel()
+            if nextLevel then ShowChoice(nextLevel) end
+        end)
+    end,
     -- 玩家从职业流派页转投时，由 Flavor.lua 调用：
     --   1. 保留 1、2 级（出身与第二故乡）；
     --   2. 5 级直接改成新流派，并重新判断是否异类；
@@ -2265,6 +3488,8 @@ AP_Fate = {
     HandleFactionConvert = function(newFactionID, oldFactionID)
         EnsureFateDB()
         local fate = AP_DB.fate
+        -- 转投后奇遇/危机会重新随机
+        fate.eventRolls = {}
 
         -- 转投记录写进当年的抉择历史，不单独开小节
         if oldFactionID and oldFactionID ~= newFactionID then
