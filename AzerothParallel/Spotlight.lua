@@ -235,6 +235,59 @@ local function GetCustomSpell()
     return GetCoreSpellName()
 end
 
+-- ==========================================
+-- 核心特效来源（兼修流派选择）
+-- ==========================================
+-- 候选：主流派排第一，后面按职业数据顺序排列所有已兼修流派
+local function GetEffectFactionOptions()
+    local flavor = AP_DB.flavor or {}
+    local classData = AP_FlavorData and AP_FlavorData[flavor.currentClass]
+    local current = flavor.currentFaction
+    local learned = flavor.learnedFactions or {}
+    local options = {}
+
+    if not classData or not classData.factions then
+        if current then options[1] = { id = current, name = current } end
+        return options
+    end
+    for _, f in ipairs(classData.factions) do
+        if f.id == current then
+            options[1] = f
+            break
+        end
+    end
+    for _, f in ipairs(classData.factions) do
+        if f.id ~= current and learned[f.id] then
+            options[#options + 1] = f
+        end
+    end
+    return options
+end
+
+-- 当前选择的特效流派；返回 nil 表示玩家把特效来源选成了「已关闭」
+local function GetSelectedEffectFaction()
+    local flavor = AP_DB.flavor or {}
+    local selected = AP_DB.spotlight and AP_DB.spotlight.coreEffectFaction
+    if selected == "OFF" then return nil end
+    local current = flavor.currentFaction
+    if not selected or selected == "" then return current end
+    for _, f in ipairs(GetEffectFactionOptions()) do
+        if f.id == selected then return selected end
+    end
+    return current
+end
+
+-- 显示名：流派名·特效名（特效没有名字时只用流派名）
+local function EffectFactionLabel(faction)
+    if not faction then return "已关闭" end
+    local classToken = AP_DB.flavor and AP_DB.flavor.currentClass
+    local theme = AP_Aura and AP_Aura.GetTheme and AP_Aura.GetTheme(classToken, faction.id)
+    if theme and theme.name and theme.name ~= "" then
+        return faction.name .. "·" .. theme.name
+    end
+    return faction.name
+end
+
 -- 是否在队伍/团队中：用于“只在组队时触发”的开关
 local function IsInGroupNow()
     local ok, value
@@ -1241,7 +1294,11 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
     -- ===== 核心技能培养的等级门槛 =====
     -- 40/50 特效有各自的开关，独立于 20 级高光开关
     if custom and AP_Aura and AP_Aura.Trigger then
-        AP_Aura.Trigger(classToken, AP_DB.flavor and AP_DB.flavor.currentFaction)
+        -- 特效来源可以是主流派，也可以是玩家在核心页选中的兼修流派
+        local effectFaction = GetSelectedEffectFaction()
+        if effectFaction then
+            AP_Aura.Trigger(classToken, effectFaction)
+        end
     end
 
     -- 起手让位给正面形象时，只跳过本次高光视觉和广播；特效已经执行过了
@@ -1962,6 +2019,40 @@ if panel and panel.LeftPage and panel.RightPage then
             if AP_HeadAura and AP_HeadAura.Toggle then AP_HeadAura.Toggle() end
         end)
 
+    -- ---------- 核心特效来源（主流派 / 已兼修流派） ----------
+    -- 兼修只是多开一个流派的声望，称谓和身份不变；这里决定 40/50 特效用谁的风格
+    local function EffectFactionText()
+        local selected = GetSelectedEffectFaction()
+        if not selected then return "已关闭" end
+        for _, f in ipairs(GetEffectFactionOptions()) do
+            if f.id == selected then return EffectFactionLabel(f) end
+        end
+        return tostring(selected)
+    end
+
+    local function CycleEffectFaction()
+        -- 循环顺序：主流派 → 所有已兼修流派 → 已关闭
+        local ids = {}
+        for _, f in ipairs(GetEffectFactionOptions()) do
+            ids[#ids + 1] = f.id
+        end
+        ids[#ids + 1] = "OFF"
+        local selected = GetSelectedEffectFaction()
+        local nextID = ids[1]
+        if selected then
+            for i, id in ipairs(ids) do
+                if id == selected then
+                    nextID = ids[i + 1] or ids[1]
+                    break
+                end
+            end
+        end
+        AP_DB.spotlight.coreEffectFaction = nextID
+    end
+
+    local effectFactionValue, effectFactionRowBtn = MakeToggleRow(right, "核心特效", -296,
+        EffectFactionText, CycleEffectFaction)
+
     -- ---------- 触发范围 / 释放间隔 ----------
     local scopeValue, scopeRowBtn = MakeToggleRow(right, "触发范围", -30, ScopeText, function()
         AP_DB.spotlight.groupOnly = not AP_DB.spotlight.groupOnly
@@ -2147,6 +2238,16 @@ if panel and panel.LeftPage and panel.RightPage then
         local showHead = level >= 50
         SetRowShown(headAuraValue, headAuraRowBtn, showHead)
         if showHead then headAuraValue:SetText(HeadAuraText()) end
+
+        -- 只有兼修过别的流派，才有“来源流派”可切换；否则这一行不出现
+        local showEffectFaction = level >= 40 and #GetEffectFactionOptions() > 1
+        SetRowShown(effectFactionValue, effectFactionRowBtn, showEffectFaction)
+        if showEffectFaction then effectFactionValue:SetText(EffectFactionText()) end
+    end
+
+    -- 兼修状态变化时，让核心页立刻刷新“核心特效”选择器（Flavor 里会调用）
+    function AP_RefreshCoreEffectChoice()
+        if RefreshCoreUI then RefreshCoreUI() end
     end
 
     -- 重练：清空该技能的熟练度和核心技能选择
@@ -2220,7 +2321,10 @@ if panel and panel.LeftPage and panel.RightPage then
 
         -- 40 级才试放施放特效；respectLock 保证 50 级以下不提前出现头顶特效
         if level >= 40 and AP_Aura and AP_Aura.Trigger then
-            AP_Aura.Trigger(classToken, AP_DB.flavor and AP_DB.flavor.currentFaction, true, 6, true)
+            local effectFaction = GetSelectedEffectFaction()
+            if effectFaction then
+                AP_Aura.Trigger(classToken, effectFaction, true, 6, true)
+            end
         end
 
         -- 20 级：自己 + 四名队友槽位 + 彩蛋（音效由 PlaySpotSound 按 30 级过滤）

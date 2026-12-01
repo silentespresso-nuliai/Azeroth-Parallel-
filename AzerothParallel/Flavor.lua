@@ -11,6 +11,13 @@ local RightPage = p1.RightPage
 AP_DB.flavor = AP_DB.flavor or {}
 AP_DB.flavor.rep = AP_DB.flavor.rep or {}
 AP_DB.flavor.history = AP_DB.flavor.history or {}
+AP_DB.flavor.learnedFactions = AP_DB.flavor.learnedFactions or {}
+
+-- 兼修相关表可能在插件文件执行完之后才随存档注入，读写前再确认一次
+local function EnsureLearnTables()
+    AP_DB.flavor = AP_DB.flavor or {}
+    AP_DB.flavor.learnedFactions = AP_DB.flavor.learnedFactions or {}
+end
 
 local _, realClassToken = UnitClass("player")
 AP_DB.flavor.currentClass = realClassToken
@@ -126,6 +133,20 @@ function FlavorManager.GetPreviewFactionData()
     return FindFaction(classData, AP_DB.flavor.previewFaction) or classData.factions[1], classData
 end
 
+-- 当前实际在加声望的流派：
+--   兼修时有当前兼修目标就用它；否则用主流派。
+-- 称谓/核心/专武仍然读 currentFaction，不受这里影响。
+function FlavorManager.GetRepFactionData()
+    EnsureLearnTables()
+    local classData = FlavorData[AP_DB.flavor.currentClass]
+    local learnID = AP_DB.flavor.learnFaction
+    if learnID and classData then
+        local learned = FindFaction(classData, learnID)
+        if learned then return learned, classData end
+    end
+    return FlavorManager.GetCurrentFactionData()
+end
+
 function FlavorManager.GetTierInfo(selectedData)
     if not selectedData or not selectedData.tiers then return nil, nil, 0 end
     local currentRep = AP_DB.flavor.rep[selectedData.id] or 0
@@ -138,6 +159,18 @@ function FlavorManager.GetTierInfo(selectedData)
         end
     end
     return currentTier, nextTier, currentRep
+end
+
+-- 当前职业是否已有任意流派达到最高阶级（崇拜）。
+-- 满足后，转投本职业其他流派不再清零目标流派声望。
+function FlavorManager.HasExaltedFaction()
+    local classData = FlavorData[AP_DB.flavor.currentClass]
+    if not classData or not classData.factions then return false end
+    for _, faction in ipairs(classData.factions) do
+        local tier, nextTier = FlavorManager.GetTierInfo(faction)
+        if tier and not nextTier then return true end
+    end
+    return false
 end
 
 function FlavorManager.AddHistory(text)
@@ -155,16 +188,39 @@ function FlavorManager.ConvertFaction(newFactionID)
     if not newData then return end
 
     local oldFactionID = AP_DB.flavor.currentFaction
+    local keepRep = FlavorManager.HasExaltedFaction()
+
+    -- ===== 兼修：人还属于原来的满级流派 =====
+    -- 只开启/切换一个“第二流派”的声望目标：
+    -- 称谓、核心、专武、命运抉择全部不变；目标流派声望不清零。
+    if keepRep then
+        EnsureLearnTables()
+        AP_DB.flavor.learnedFactions[newFactionID] = true
+        AP_DB.flavor.learnFaction = newFactionID
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 你开始兼修 " .. newData.name ..
+            "：称谓、核心、专武保持原流派；" .. newData.name .. " 的声望不会清零，成长加倍。")
+        UIErrorsFrame:AddMessage("你开始兼修 " .. newData.name, 1, 0.82, 0, 1)
+        FlavorManager.AddHistory("兼修了 " .. newData.name)
+        if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+        if AP_RefreshCoreEffectChoice then AP_RefreshCoreEffectChoice() end
+        return
+    end
+
+    -- ===== 未满级：原来的转投流程 =====
+    AP_DB.flavor.learnFaction = nil
+    AP_DB.flavor.learnedFactions = {}
     AP_DB.flavor.currentFaction = newFactionID
     AP_DB.flavor.rep[newFactionID] = 0
     -- 通知命运系统：记录转投、5 级改成新流派、5 级之后的抉择全部返还
     if AP_Fate and AP_Fate.HandleFactionConvert then
         AP_Fate.HandleFactionConvert(newFactionID, oldFactionID)
     end
-    DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 你已正式转投 " .. newData.name .. "，声望已清零。")
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 你已转投 " .. newData.name ..
+        "，目标流派声望已清零。")
     UIErrorsFrame:AddMessage("你已转投 " .. newData.name, 1, 0.82, 0, 1)
     FlavorManager.AddHistory("转投了 " .. newData.name)
     if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+    if AP_RefreshCoreEffectChoice then AP_RefreshCoreEffectChoice() end
 end
 
 function FlavorManager.AddReputation(amount)
@@ -173,7 +229,7 @@ function FlavorManager.AddReputation(amount)
         DEFAULT_CHAT_FRAME:AddMessage("|cffff2020[AP]|r 神器已破碎，做任务修复前无法获得声望。")
         return
     end
-    local selectedData = FlavorManager.GetCurrentFactionData()
+    local selectedData = FlavorManager.GetRepFactionData()
     if not selectedData then return end
 
     -- 命运故事带来的声望加速：26~29 选了“流派故事”才生效
@@ -198,6 +254,10 @@ function FlavorManager.AddReputation(amount)
     end
     if gain > 0 and repBoost ~= 0 then
         gain = math.max(1, math.floor(gain * math.max(0.1, 1 + repBoost)))
+    end
+    -- 兼修目标：声望成长加倍；异类减半和兼修加倍刚好互相抵消
+    if amount > 0 and AP_DB.flavor.learnFaction == selectedData.id then
+        gain = math.max(1, math.floor(gain * 2))
     end
 
     local oldTier = FlavorManager.GetTierInfo(selectedData)
@@ -225,9 +285,23 @@ end
 
 AP_FlavorManager = FlavorManager
 
--- 转化流派前弹出确认框（声望清零不可逆）
+-- 转化流派前弹出确认框（未达崇拜：目标流派声望清零）
 StaticPopupDialogs["AP_FLAVOR_CONVERT_CONFIRM"] = {
-    text = "确定要转投 |cffffd700%s|r 吗？\n\n你在当前流派的声望将会清零。\n第五年之后的命运抉择会全部返还，需要重新选择；灵魂武器会保留。",
+    text = "确定要转投 |cffffd700%s|r 吗？\n\n目标流派的声望将会清零（你当前流派的声望不受影响）。\n|cff888888提示：本职业任意一个流派达到崇拜后，转投会变成「兼修」：称谓、核心、专武和命运抉择都不变，只提升目标流派声望且不清零。|r\n第五年之后的命运抉择会全部返还，需要重新选择；灵魂武器会保留。",
+    button1 = ACCEPT,
+    button2 = CANCEL,
+    OnAccept = function(self, data)
+        if data then FlavorManager.ConvertFaction(data) end
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+-- 已达崇拜：兼修确认框（不清零目标流派声望）
+StaticPopupDialogs["AP_FLAVOR_CONVERT_KEEP_CONFIRM"] = {
+    text = "确定要兼修 |cffffd700%s|r 吗？\n\n你仍属于原来的满级流派：称谓、核心技能、专武和命运抉择都保持不变。\n本次只会开启该流派的声望培养：目标流派声望不会清零，成长加倍。\n之后可在「核心奥义」页选择该流派的特效来源。",
     button1 = ACCEPT,
     button2 = CANCEL,
     OnAccept = function(self, data)
@@ -241,7 +315,21 @@ StaticPopupDialogs["AP_FLAVOR_CONVERT_CONFIRM"] = {
 
 -- 跨阵营转投：额外弹“异类”确认，之后声望/熟练度成长减半
 StaticPopupDialogs["AP_FLAVOR_HERETIC_CONFIRM"] = {
-    text = "|cffff2020异类！|r\n\n你做出了一个非同常人的选择。\n你在该流派的熟练度以及声望成长将会更加困难，确定吗？\n\n|cff888888（转投后，当前流派声望仍会清零；第五年之后的命运抉择会全部返还，灵魂武器会保留）|r\n\n|cffffd700%s|r",
+    text = "|cffff2020异类！|r\n\n你做出了一个非同常人的选择。\n你在该流派的熟练度以及声望成长将会更加困难，确定吗？\n\n|cff888888（转投后，目标流派声望会清零；第五年之后的命运抉择会全部返还，灵魂武器会保留）\n提示：本职业任意一个流派达到崇拜后，转投会变成「兼修」：称谓/核心/专武不变，只提升目标流派声望且不清零。|r\n\n|cffffd700%s|r",
+    button1 = "我确定",
+    button2 = CANCEL,
+    OnAccept = function(self, data)
+        if data then FlavorManager.ConvertFaction(data) end
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+-- 跨阵营兼修：已达崇拜，不清零目标流派声望
+StaticPopupDialogs["AP_FLAVOR_HERETIC_KEEP_CONFIRM"] = {
+    text = "|cffff2020异类！|r\n\n你做出了一个非同常人的选择。\n你在该流派的熟练度以及声望成长将会更加困难，确定吗？\n\n|cff888888（你仍属于原来的满级流派：称谓、核心、专武、命运不变；只开启目标流派声望，不清零。异类成长减半，但兼修加倍，正好抵消。之后可在「核心奥义」页选择该流派的特效来源。）|r\n\n|cffffd700%s|r",
     button1 = "我确定",
     button2 = CANCEL,
     OnAccept = function(self, data)
@@ -593,7 +681,25 @@ convertBtn:SetText("转化流派 (声望清零)")
 convertBtn:SetScript("OnClick", function()
     local data = FindFaction(FlavorData[AP_DB.flavor.currentClass], AP_DB.flavor.previewFaction)
     if not data then return end
-    -- 跨阵营走“异类”确认；同阵营/中立走普通确认
+    local keepRep = FlavorManager.HasExaltedFaction()
+
+    if keepRep then
+        EnsureLearnTables()
+        -- 已经兼修过这个流派：直接切换当前培养目标，不弹“转投”确认
+        if AP_DB.flavor.learnedFactions[data.id] then
+            FlavorManager.ConvertFaction(data.id)
+            return
+        end
+        -- 第一次兼修：只开声望，不动称谓/核心/专武
+        if IsCrossFaction(data) then
+            StaticPopup_Show("AP_FLAVOR_HERETIC_KEEP_CONFIRM", data.name, nil, data.id)
+        else
+            StaticPopup_Show("AP_FLAVOR_CONVERT_KEEP_CONFIRM", data.name, nil, data.id)
+        end
+        return
+    end
+
+    -- 未满级：原来的转投确认
     if IsCrossFaction(data) then
         StaticPopup_Show("AP_FLAVOR_HERETIC_CONFIRM", data.name, nil, data.id)
     else
@@ -1628,13 +1734,29 @@ function UI.Refresh()
         end
     end
 
+    local keepRep = FlavorManager.HasExaltedFaction()
+    EnsureLearnTables()
+
     local canConvert = false
     if AP_DB.flavor.previewClass == AP_DB.flavor.currentClass and previewData
         and previewData.id ~= AP_DB.flavor.currentFaction then
         canConvert = true
     end
+    -- 当前正在培养的兼修流派：按钮消失
+    if canConvert and keepRep and AP_DB.flavor.learnFaction == previewData.id then
+        canConvert = false
+    end
 
     if canConvert then
+        if keepRep then
+            if AP_DB.flavor.learnedFactions[previewData.id] then
+                convertBtn:SetText("继续兼修 (切换目标)")
+            else
+                convertBtn:SetText("兼修流派 (声望保留)")
+            end
+        else
+            convertBtn:SetText("转化流派 (声望清零)")
+        end
         convertBtn:Show()
     else
         convertBtn:Hide()
@@ -1695,11 +1817,18 @@ function UI.Refresh()
         lastShownFactionID = previewData.id
     end
 
-    -- 只有“正在看自己当前流派”才算当前身份。
+    -- 主流派 = 当前身份；兼修目标 = 正在加声望的第二流派。
     -- 预览别的流派/职业时，声望条显示的是那个流派自己的存档数据，并用灰色区分。
     local isOwn = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
         and previewData.id == AP_DB.flavor.currentFaction)
-    if isOwn then
+    local isLearning = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+        and AP_DB.flavor.learnFaction == previewData.id)
+    local isLearned = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+        and not isOwn and not isLearning
+        and AP_DB.flavor.learnedFactions and AP_DB.flavor.learnedFactions[previewData.id])
+    local isActiveRep = isOwn or isLearning
+
+    if isActiveRep then
         repBar:SetStatusBarColor(THEME.accent[1], THEME.accent[2], THEME.accent[3])
     else
         repBar:SetStatusBarColor(0.50, 0.44, 0.36)
@@ -1709,6 +1838,10 @@ function UI.Refresh()
     if tier then
         if isOwn then
             levelDisplay:SetText("|cff5c3f23当前身份：|r" .. tier.name)
+        elseif isLearning then
+            levelDisplay:SetText("|cff5c3f23兼修中：|r" .. previewData.name .. " · " .. tier.name)
+        elseif isLearned then
+            levelDisplay:SetText("|cff7a6a55已兼修：|r" .. previewData.name .. " · " .. tier.name .. "|cff7a6a55（未在当前培养）|r")
         else
             levelDisplay:SetText("|cff7a6a55预览：" .. previewData.name .. " · " .. tier.name .. "|r")
         end
@@ -1718,7 +1851,7 @@ function UI.Refresh()
             repBar:SetMinMaxValues(prevExp, nextExp)
             repBar:SetValue(rep)
             repText:SetText(string.format("%d / %d", rep, nextExp))
-            if isOwn then
+            if isActiveRep then
                 nextTierDisplay:SetText("下一阶级：" .. nextTier.name .. " (还需 " .. (nextExp - rep) .. ")")
             else
                 nextTierDisplay:SetText("|cff7a6a55预览下一阶级：" .. nextTier.name .. " (还需 " .. (nextExp - rep) .. ")|r")
@@ -1727,7 +1860,7 @@ function UI.Refresh()
             repBar:SetMinMaxValues(0, 1)
             repBar:SetValue(1)
             repText:SetText("崇拜")
-            nextTierDisplay:SetText(isOwn and "已到达最高阶级。" or "|cff7a6a55该流派已达最高阶级。|r")
+            nextTierDisplay:SetText(isActiveRep and "已到达最高阶级。" or "|cff7a6a55该流派已达最高阶级。|r")
         end
     end
 end
