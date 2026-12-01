@@ -3,8 +3,67 @@
 -- ==========================================
 
 AP_DB = AP_DB or {}
+
+-- ------------------------------------------
+-- 角色隔离（小白版）：
+--   同一账号下可能有多个角色，以前的命运抉择、灵魂武器、
+--   职业流派声望/称谓/履历都直接挂在 AP_DB 上，会互相覆盖。
+--   现在统一放进 AP_DB.charData[「服务器-角色名」]，
+--   再把 AP_DB.fate / AP_DB.flavor 指向“当前角色”那一份，
+--   这样所有旧代码继续读写 AP_DB.fate / AP_DB.flavor 即可，不用全改。
+-- ------------------------------------------
+local function GetCharKey()
+    local realm = (GetRealmName and GetRealmName()) or "?"
+    local name = UnitName("player") or "?"
+    return realm .. "-" .. name
+end
+
+-- 每个角色只认自己的数据，不做任何自动迁移。
+-- 账号级 AP_DB.fate / flavor 可能是上一个角色退出时留下的副本，
+-- 一旦收编给新角色就会串档；旧版本数据由管理员自己重置。
+AP_DB.charData = AP_DB.charData or {}
+local layoutKey = GetCharKey()
+local charData = AP_DB.charData[layoutKey]
+if not charData then
+    charData = {}
+    AP_DB.charData[layoutKey] = charData
+end
+charData.fate = charData.fate or {}
+charData.flavor = charData.flavor or {}
+
+AP_DB.fate = charData.fate
+AP_DB.flavor = charData.flavor
+
+-- 核心培养（Spotlight）也按角色隔离：核心技能、熟练度、核心称谓
+-- 都是角色进度，不能几个角色共用一份。
+-- 账号级旧数据不做迁移：宁可让管理员重新设置，也不要把上一个角色的
+-- 核心技能错误地归给当前角色。
+charData.spotlight = charData.spotlight or {}
+AP_DB.spotlight = charData.spotlight
+
+-- 插件文件加载时，UnitName 偶尔可能还没切到新角色，导致 key 算错。
+-- 登录事件里再核对一次：如果 key 变了，就重新绑定到正确的角色数据。
+local boundKey = layoutKey
+local rebindFrame = CreateFrame("Frame")
+rebindFrame:RegisterEvent("PLAYER_LOGIN")
+rebindFrame:SetScript("OnEvent", function()
+    local key = GetCharKey()
+    if key == boundKey then return end
+    boundKey = key
+    local cd = AP_DB.charData[key]
+    if not cd then
+        cd = {}
+        AP_DB.charData[key] = cd
+    end
+    cd.fate = cd.fate or {}
+    cd.flavor = cd.flavor or {}
+    cd.spotlight = cd.spotlight or {}
+    AP_DB.fate = cd.fate
+    AP_DB.flavor = cd.flavor
+    AP_DB.spotlight = cd.spotlight
+end)
+
 AP_DB.danmaku = AP_DB.danmaku or {}
-AP_DB.flavor = AP_DB.flavor or {}
 
 local MEDIA = "Interface\\AddOns\\AzerothParallel\\Media\\"
 
@@ -80,15 +139,15 @@ AP_MainFrame.CloseButton = closeBtn
 -- ------------------------------------------
 AP_Tabs = {}
 AP_Panels = {}
--- 视觉顺序 → 实际面板号：核心培养（面板 4）排第三，敬请期待（面板 3）排最后
+-- 视觉顺序 → 实际面板号：核心培养（面板 4）排第三，灵魂武器（面板 3）排最后
 local tabPage = { 1, 2, 4, 3 }
-local tabNames = { "设定", "职业流派", "预留", "核心奥义" }          -- 按面板号命名
-local tabLabels = { "设定", "职业\n流派", "核心\n培养", "敬请\n期待" } -- 按视觉顺序
+local tabNames = { "设定", "职业流派", "灵魂武器", "核心奥义" }          -- 按面板号命名
+local tabLabels = { "设定", "职业\n流派", "核心\n培养", "灵魂\n武器" } -- 按视觉顺序
 -- 颜色/花纹仍按面板号：设定 / 职业流派 / 预留 / 核心奥义
 local tabColors = {
     { 0.70, 0.17, 0.15 },   -- 红：设定（龙纹）
     { 0.27, 0.58, 0.34 },   -- 绿：职业流派（藤蔓）
-    { 0.48, 0.28, 0.66 },   -- 紫：预留 / 敬请期待（巴洛克卷叶）
+    { 0.48, 0.28, 0.66 },   -- 紫：灵魂武器（巴洛克卷叶）
     { 0.56, 0.56, 0.60 },   -- 蓝灰：核心奥义 / 核心培养（星芒）
 }
 
@@ -96,7 +155,7 @@ local tabColors = {
 local tabDeco = {
     "Deco_2.tga", -- 设定：龙纹
     "Deco_1.tga", -- 职业流派：藤蔓
-    "Deco_3.tga", -- 预留 / 敬请期待：巴洛克卷叶
+    "Deco_3.tga", -- 灵魂武器：巴洛克卷叶
     "Deco_4.tga", -- 核心奥义 / 核心培养：星芒
 }
 
@@ -121,6 +180,20 @@ local function ApplyTabLayout(tab)
 end
 
 local function SelectTab(index)
+    -- 每次进入核心页都重新判定一次锁层，避免清空存档后仍显示旧内容
+    if index == 4 and AP_RefreshCoreLock then AP_RefreshCoreLock() end
+    -- 进入灵魂武器页时重算待选，18/19 级要看流派称谓等级
+    if index == 3 and AP_Fate and AP_Fate.RefreshPending then AP_Fate.RefreshPending() end
+
+    -- 职业流派书签 5 级才解锁；没到等级时点了只提示，不切页
+    if index == 2 then
+        local level = (UnitLevel and UnitLevel("player")) or 1
+        if level < 5 then
+            print("|cffffd700[AP]|r 第五年（5 级）才能选择职业流派。")
+            return
+        end
+    end
+
     -- 记住最后停留的页签，下次 /AP 打开时回到这一页
     AP_DB.ui = AP_DB.ui or {}
     AP_DB.ui.lastTab = index
@@ -130,12 +203,8 @@ local function SelectTab(index)
         if tabDeco[index] then
             AP_MainFrame.decoArt:SetTexture(MEDIA .. tabDeco[index])
         end
-        -- 核心培养页不叠花纹：Deco_4 的图案会在标题右侧形成几个淡色窄框
-        if index == 4 then
-            AP_MainFrame.decoArt:Hide()
-        else
-            AP_MainFrame.decoArt:Show()
-        end
+        -- 核心培养页也显示花纹：Deco_4 星芒
+        AP_MainFrame.decoArt:Show()
     end
 
     for i = 1, #AP_Tabs do
@@ -292,7 +361,7 @@ aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 
 -- 版本号优先从 toc 读取，读不到就用当前版本兜底
-local addonVersion = "1.0.0-beta.8"
+local addonVersion = "1.0.0-beta.10"
 if C_AddOns and C_AddOns.GetAddOnMetadata then
     local ok, v = pcall(C_AddOns.GetAddOnMetadata, "AzerothParallel", "Version")
     if ok and v then addonVersion = v end
@@ -437,8 +506,32 @@ local function CheckBrand()
 end
 CheckBrand()
 
--- 首次进入默认打开第 2 页（职业流派）；之后在登录时恢复上次停留页
-SelectTab(2)
+-- 首次进入默认打开职业流派页；没到 5 级时先停在设定页
+SelectTab(((UnitLevel and UnitLevel("player")) or 1) >= 5 and 2 or 1)
+
+-- 书签解锁状态：流派 5 级解锁，核心技能等第十五年命运抉择
+function AP_RefreshFlavorTabLock()
+    local level = (UnitLevel and UnitLevel("player")) or 1
+    local flavorLocked = level < 5
+    -- 灵魂武器：第十年拿到武器才算解锁
+    local weaponUnlocked = AP_DB.fate and AP_DB.fate.weapon
+    local coreUnlocked = level >= 15
+        and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
+    for i = 1, #AP_Tabs do
+        local tab = AP_Tabs[i]
+        if tab.pageIndex == 2 then
+            tab:SetAlpha(flavorLocked and 0.45 or 1)
+        elseif tab.pageIndex == 3 then
+            -- 灵魂武器没解锁时，和核心培养一样淡化
+            tab:SetAlpha(weaponUnlocked and 1 or 0.45)
+        elseif tab.pageIndex == 4 then
+            tab:SetAlpha(coreUnlocked and 1 or 0.45)
+        end
+    end
+    -- 核心页不拦入口，未解锁时由 Fate.lua 在页面上铺“尚未解锁”占位
+    if AP_RefreshCoreLock then AP_RefreshCoreLock() end
+end
+AP_RefreshFlavorTabLock()
 
 SLASH_AZEROTHPARALLEL1 = "/AP"
 SlashCmdList["AZEROTHPARALLEL"] = function(msg)
@@ -522,8 +615,32 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         end
         return
     end
-    -- 如果没加参数，或者输入其他内容，就开关面板
-    if AP_MainFrame:IsShown() then AP_MainFrame:Hide() else AP_MainFrame:Show() end
+    -- /AP admin：切换调试身份（只有自己调试用，不影响其他玩家）
+    if cmd == "admin" then
+        if AP_Fate and AP_Fate.ToggleAdmin then
+            AP_Fate.ToggleAdmin()
+        else
+            print("|cffffd700[AP]|r 命运模块未加载。")
+        end
+        return
+    end
+    -- /AP fate：打开命运调试面板，可跳过等级逐个点开抉择
+    if cmd == "fate" then
+        if AP_Fate and AP_Fate.OpenAdminPanel then
+            AP_Fate.OpenAdminPanel()
+        else
+            print("|cffffd700[AP]|r 命运模块未加载。")
+        end
+        return
+    end
+    -- 如果没加参数，或者输入其他内容，就开关面板。
+    -- 每次通过 /AP 打开时，强制回到第 1 页「设定」，不保留上次停留的页签。
+    if AP_MainFrame:IsShown() then
+        AP_MainFrame:Hide()
+    else
+        SelectTab(1)
+        AP_MainFrame:Show()
+    end
 end
 
 local loginFrame = CreateFrame("Frame")
@@ -532,8 +649,12 @@ loginFrame:SetScript("OnEvent", function()
     -- 存档变量这时已经注入，恢复上次停留的页签
     if AP_DB.ui and tonumber(AP_DB.ui.lastTab) then
         local idx = tonumber(AP_DB.ui.lastTab)
+        local level = (UnitLevel and UnitLevel("player")) or 1
+        -- 上次停在流派页、但还没到 5 级时，回退到设定页
+        if idx == 2 and level < 5 then idx = 1 end
         if AP_Tabs[idx] then SelectTab(idx) end
     end
+    AP_RefreshFlavorTabLock()
 
     print("|cff00ff00++++++++++++++++++++++++|r")
     print("|cff00ff00+|r |cffd4af37AP: Azeroth Parallel|r |cff00ff00+|r")

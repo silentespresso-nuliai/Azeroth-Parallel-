@@ -65,6 +65,17 @@ local function IsCrossFaction(f)
     return false
 end
 
+-- 命运系统 5 级选完流派后，异类判定以 AP_DB.fate.alienFaction 为准；
+-- 老存档没有命运记录时，退回原来的跨阵营判断。
+local function IsAlienFaction(f)
+    if not f then return false end
+    local fate = AP_DB.fate
+    if fate and fate.factionChosen then
+        return fate.alienFaction == f.id
+    end
+    return IsCrossFaction(f)
+end
+
 local function FindFaction(classData, factionID)
     if not classData or not classData.factions then return nil end
     for _, f in ipairs(classData.factions) do
@@ -143,8 +154,13 @@ function FlavorManager.ConvertFaction(newFactionID)
     local newData = FindFaction(FlavorData[AP_DB.flavor.currentClass], newFactionID)
     if not newData then return end
 
+    local oldFactionID = AP_DB.flavor.currentFaction
     AP_DB.flavor.currentFaction = newFactionID
     AP_DB.flavor.rep[newFactionID] = 0
+    -- 通知命运系统：记录转投、5 级改成新流派、5 级之后的抉择全部返还
+    if AP_Fate and AP_Fate.HandleFactionConvert then
+        AP_Fate.HandleFactionConvert(newFactionID, oldFactionID)
+    end
     DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 你已正式转投 " .. newData.name .. "，声望已清零。")
     UIErrorsFrame:AddMessage("你已转投 " .. newData.name, 1, 0.82, 0, 1)
     FlavorManager.AddHistory("转投了 " .. newData.name)
@@ -152,20 +168,43 @@ function FlavorManager.ConvertFaction(newFactionID)
 end
 
 function FlavorManager.AddReputation(amount)
+    -- 神器破碎时暂停声望获取
+    if AP_Fate and AP_Fate.IsBroken and AP_Fate.IsBroken() then
+        DEFAULT_CHAT_FRAME:AddMessage("|cffff2020[AP]|r 神器已破碎，做任务修复前无法获得声望。")
+        return
+    end
     local selectedData = FlavorManager.GetCurrentFactionData()
     if not selectedData then return end
 
-    -- 异类惩罚：跨阵营流派的声望成长减半（只作用于正向收益）
+    -- 命运故事带来的声望加速：26~29 选了“流派故事”才生效
+    local repBoost = 0
+    if AP_DB.fate and AP_DB.fate.choices then
+        for _, lv in ipairs({ 26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 38, 39, 41, 42, 43, 44, 45 }) do
+            local c = AP_DB.fate.choices[lv]
+            if c and c.effect == "rep" then repBoost = repBoost + 0.05 end
+        end
+    end
+    if AP_DB.fate and AP_DB.fate.opportunityRepBoost then
+        repBoost = repBoost + AP_DB.fate.opportunityRepBoost
+    end
+    if AP_DB.fate and AP_DB.fate.extraRepBoost then
+        repBoost = repBoost + AP_DB.fate.extraRepBoost
+    end
+
+    -- 异类惩罚：异类流派的声望成长减半（只作用于正向收益）
     local gain = amount
-    if amount > 0 and IsCrossFaction(selectedData) then
+    if amount > 0 and IsAlienFaction(selectedData) then
         gain = math.max(1, math.floor(amount * 0.5))
+    end
+    if gain > 0 and repBoost ~= 0 then
+        gain = math.max(1, math.floor(gain * math.max(0.1, 1 + repBoost)))
     end
 
     local oldTier = FlavorManager.GetTierInfo(selectedData)
     AP_DB.flavor.rep[selectedData.id] = (AP_DB.flavor.rep[selectedData.id] or 0) + gain
     local newTier = FlavorManager.GetTierInfo(selectedData)
 
-    DEFAULT_CHAT_FRAME:AddMessage("|cff0070dd你获得了 " .. gain .. " 点 [" .. selectedData.name .. "] 声望。|r")
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r |cff0070dd你获得了 " .. gain .. " 点 [" .. selectedData.name .. "] 声望。|r")
     local repMsg = "你获得了 " .. gain .. " 点 [" .. selectedData.name .. "] 声望"
     if AP_EmoteUI and AP_EmoteUI.Notify then
         AP_EmoteUI.Notify(repMsg, 0, 0.5, 1)
@@ -180,13 +219,15 @@ function FlavorManager.AddReputation(amount)
         FlavorManager.AddHistory("头衔变更为 " .. newTier.name)
     end
     if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+    -- 流派称谓升级后，18/19 级抉择可能刚好满足条件
+    if AP_Fate and AP_Fate.RefreshPending then AP_Fate.RefreshPending() end
 end
 
 AP_FlavorManager = FlavorManager
 
 -- 转化流派前弹出确认框（声望清零不可逆）
 StaticPopupDialogs["AP_FLAVOR_CONVERT_CONFIRM"] = {
-    text = "确定要转投 |cffffd700%s|r 吗？\n\n你在当前流派的声望将会清零。",
+    text = "确定要转投 |cffffd700%s|r 吗？\n\n你在当前流派的声望将会清零。\n第五年之后的命运抉择会全部返还，需要重新选择；灵魂武器会保留。",
     button1 = ACCEPT,
     button2 = CANCEL,
     OnAccept = function(self, data)
@@ -200,7 +241,7 @@ StaticPopupDialogs["AP_FLAVOR_CONVERT_CONFIRM"] = {
 
 -- 跨阵营转投：额外弹“异类”确认，之后声望/熟练度成长减半
 StaticPopupDialogs["AP_FLAVOR_HERETIC_CONFIRM"] = {
-    text = "|cffff2020异类！|r\n\n你做出了一个非同常人的选择。\n你在该流派的熟练度以及声望成长将会更加困难，确定吗？\n\n|cff888888（转投后，当前流派声望仍会清零）|r\n\n|cffffd700%s|r",
+    text = "|cffff2020异类！|r\n\n你做出了一个非同常人的选择。\n你在该流派的熟练度以及声望成长将会更加困难，确定吗？\n\n|cff888888（转投后，当前流派声望仍会清零；第五年之后的命运抉择会全部返还，灵魂武器会保留）|r\n\n|cffffd700%s|r",
     button1 = "我确定",
     button2 = CANCEL,
     OnAccept = function(self, data)
@@ -218,21 +259,19 @@ StaticPopupDialogs["AP_FLAVOR_HERETIC_CONFIRM"] = {
 local UI = {}
 AP_FlavorUI = UI
 
--- 职业书签顺序：默认和游戏内一致（战士、圣骑士、猎人、潜行者、牧师、萨满、法师、术士、德鲁伊），
--- 但玩家自己的职业永远排在第一枚，其余按上面的顺序往后串。
+-- 职业书签顺序：默认和游戏内一致（战士、圣骑士、猎人、潜行者、牧师、萨满、法师、术士、德鲁伊）。
+-- 本职业书签固定留在左页，其余职业全部放到右页右缘（贴图水平翻转，从右侧伸出）。
+-- 玩家职业如果在图鉴里没有数据，就退回德鲁伊作为左侧的“本职业”。
 local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
-local classesList = {}
-do
-    -- 玩家职业如果在图鉴里有数据，就第一个放；没有（例如数据还没做的职业）就退回德鲁伊打头
-    local firstClass = FlavorData[realClassToken] and realClassToken or "DRUID"
-    table.insert(classesList, firstClass)
-    for _, token in ipairs(CLASS_ORDER) do
-        if token ~= firstClass then table.insert(classesList, token) end
-    end
+local homeClass = FlavorData[realClassToken] and realClassToken or "DRUID"
+local classesList = { homeClass }
+for _, token in ipairs(CLASS_ORDER) do
+    if token ~= homeClass then table.insert(classesList, token) end
 end
 
 -- ==========================================
--- 职业书签：彩旗状丝带，从书页左缘垂出
+-- 职业书签：彩旗状丝带
+-- 本职业从书页左缘垂出；其他职业从右页右缘垂出，贴图水平翻转，燕尾朝外。
 -- 丝带贴图是白灰色的燕尾旗 (Media/Ribbon.tga)，运行时用职业色上色
 -- ==========================================
 local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\Ribbon.tga"
@@ -249,37 +288,70 @@ local function ApplyRibbonLayout(btn)
         pop = RIBBON_POP_HOVER
     end
     btn:ClearAllPoints()
-    btn:SetPoint("TOPRIGHT", LeftPage, "TOPLEFT", RIBBON_BASE_X - pop, btn.baseY)
+    if btn.side == "right" then
+        -- 右页书签：从右缘向右伸出，选中/悬停时继续向右拉出
+        btn:SetPoint("TOPLEFT", RightPage, "TOPRIGHT", -(RIBBON_BASE_X - pop), btn.baseY)
+    else
+        -- 左页书签：从书页左缘向左伸出
+        btn:SetPoint("TOPRIGHT", LeftPage, "TOPLEFT", RIBBON_BASE_X - pop, btn.baseY)
+    end
     btn.body:SetAlpha(btn.isSelected and 1 or 0.88)
     btn:SetFrameLevel(p1:GetFrameLevel() + (btn.isSelected and 6 or 3))
 end
 
-for i, classID in ipairs(classesList) do
+local leftSlot, rightSlot = 0, 0
+for _, classID in ipairs(classesList) do
     local data = FlavorData[classID]
     local c = data.classColor or RAID_CLASS_COLORS[classID] or { r = 0.5, g = 0.5, b = 0.5 }
 
+    -- 本职业在左页，其余职业在右页；两侧各自从上往下数，互不影响。
+    local onRight = (classID ~= homeClass)
+    local slot
+    if onRight then
+        rightSlot = rightSlot + 1
+        slot = rightSlot
+    else
+        leftSlot = leftSlot + 1
+        slot = leftSlot
+    end
+
     local btn = CreateFrame("Button", nil, p1)
     btn:SetSize(RIBBON_W, RIBBON_H)
-    btn.baseY = -24 - (i - 1) * RIBBON_STEP
+    btn.side = onRight and "right" or "left"
+    if onRight then
+        -- 右侧从下往上排：第一枚贴右页底部，越往后越往上
+        btn.baseY = -(RightPage:GetHeight() - 24 - RIBBON_H) + (slot - 1) * RIBBON_STEP
+    else
+        btn.baseY = -24 - (slot - 1) * RIBBON_STEP
+    end
 
-    -- 投在书页上的阴影（同一张贴图染成黑色，向右下偏一点）
+    -- 投在书页上的阴影（同一张贴图染成黑色，向右下偏一点；右侧镜像后向左下）
     local shadow = btn:CreateTexture(nil, "BACKGROUND")
     shadow:SetTexture(RIBBON_TEXTURE)
     shadow:SetVertexColor(0, 0, 0, 0.4)
-    shadow:SetPoint("TOPLEFT", btn, "TOPLEFT", 3, -3)
-    shadow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 3, -3)
+    local shadowDX = onRight and -3 or 3
+    shadow:SetPoint("TOPLEFT", btn, "TOPLEFT", shadowDX, -3)
+    shadow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", shadowDX, -3)
+    if onRight then shadow:SetTexCoord(1, 0, 0, 1) end
 
     -- 丝带本体
     local body = btn:CreateTexture(nil, "ARTWORK")
     body:SetTexture(RIBBON_TEXTURE)
     body:SetAllPoints()
-    body:SetVertexColor(c.r, c.g, c.b)
+    if onRight then body:SetTexCoord(1, 0, 0, 1) end -- 水平翻转，燕尾朝右
+    local bodyR, bodyG, bodyB = c.r, c.g, c.b
+    if onRight then
+        -- 其余职业整体压暗、略偏褐；只有左侧本职业保留原本的鲜亮职业色
+        bodyR, bodyG, bodyB = c.r * 0.68 + 0.03, c.g * 0.68 + 0.02, c.b * 0.68 + 0.02
+    end
+    body:SetVertexColor(bodyR, bodyG, bodyB)
     btn.body = body
 
     -- 悬停时微微提亮
     local hl = btn:CreateTexture(nil, "HIGHLIGHT")
     hl:SetTexture(RIBBON_TEXTURE)
     hl:SetAllPoints()
+    if onRight then hl:SetTexCoord(1, 0, 0, 1) end
     hl:SetVertexColor(1, 1, 1, 0.3)
     hl:SetBlendMode("ADD")
 
@@ -287,12 +359,22 @@ for i, classID in ipairs(classesList) do
     -- 之前按丝带亮度判断，导致萨满/术士这类深色丝带也变成白字，
     -- 看起来像“只有自己的职业特殊”，所以改成按职业 token 判断。
     local text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    text:SetPoint("CENTER", 2, 0)
+    text:SetPoint("CENTER", onRight and -2 or 2, 0)
     text:SetText(data.className)
     local fontPath = text:GetFont()
-    if classID == realClassToken then
+    if classID == homeClass then
+        -- 本职业：保留浅色描边字
         text:SetFont(fontPath, 15, "OUTLINE")
         text:SetTextColor(1, 0.96, 0.84)
+    elseif onRight then
+        -- 右侧书签已经压暗：亮一点的丝带用深褐字，暗一点的丝带用米色字
+        text:SetFont(fontPath, 15, "")
+        local luminance = 0.299 * bodyR + 0.587 * bodyG + 0.114 * bodyB
+        if luminance > 0.42 then
+            text:SetTextColor(0.16, 0.09, 0.03)
+        else
+            text:SetTextColor(0.90, 0.84, 0.72)
+        end
     else
         text:SetFont(fontPath, 15, "")
         text:SetTextColor(0.16, 0.09, 0.03)
@@ -1109,6 +1191,8 @@ profFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
 
     local term = GetProfTermMap()[spellName]
     if not term then return end
+    -- 神器破碎时暂停熟练度成长
+    if AP_Fate and AP_Fate.IsBroken and AP_Fate.IsBroken() then return end
 
     local db = GetSkillProfTable()
     local current = db[term.official] or 0
@@ -1125,10 +1209,27 @@ profFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
         chance = 0.10
     end
 
-    -- 异类惩罚：跨阵营流派时，熟练度成长概率减半（核心等级由熟练度换算，也会同步变慢）
+    -- 异类惩罚：异类流派时，熟练度成长概率减半（核心等级由熟练度换算，也会同步变慢）
     local factionData = FlavorManager.GetCurrentFactionData()
-    if IsCrossFaction(factionData) then
+    if IsAlienFaction(factionData) then
         chance = chance * 0.5
+    end
+
+    -- 命运修炼故事：26~29 选了“修炼故事”才生效
+    local coreBoost = 0
+    if AP_DB.fate and AP_DB.fate.choices then
+        for _, lv in ipairs({ 26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 38, 39, 41, 42, 43, 44, 45 }) do
+            local c = AP_DB.fate.choices[lv]
+            if c and c.effect == "core" then coreBoost = coreBoost + 0.05 end
+        end
+    end
+    if AP_DB.fate then
+        coreBoost = coreBoost + (AP_DB.fate.extraCoreBoost or 0)
+        local db = AP_DB.fate.debuffs
+        if db and db.lethargy then coreBoost = coreBoost - db.lethargy * 0.1 end
+    end
+    if coreBoost > 0 then
+        chance = math.min(1, chance * (1 + coreBoost))
     end
 
     if math.random() > chance then return end

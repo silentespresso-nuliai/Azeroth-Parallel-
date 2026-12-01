@@ -1156,6 +1156,19 @@ AP_Terms["HUNTER"] = {
         { category = "陷阱", official = "冰冻陷阱", alias = "荒野冰阱" },
         { category = "技能", official = "稳固射击", alias = "沉稳定射" },
     },
+
+    -- 哨兵：边境侦察与守望。技能名围绕“警戒、鹰眼、哨位”来写，
+    -- 和其他猎人流派一样，只替换动作条 / 技能书 / 鼠标提示里的显示名。
+    ["Sentinel"] = {
+        { category = "技能", official = "猎人印记", alias = "哨戒印记" },
+        { category = "技能", official = "瞄准射击", alias = "鹰眼射击" },
+        { category = "技能", official = "多重射击", alias = "警戒齐射" },
+        { category = "技能", official = "急速射击", alias = "哨戒速射" },
+        { category = "技能", official = "逃脱", alias = "哨位撤离" },
+        { category = "技能", official = "召唤宠物", alias = "召唤哨鹰" },
+        { category = "技能", official = "假死", alias = "哨兵装死" },
+        { category = "陷阱", official = "冰冻陷阱", alias = "边境冰阱" },
+    },
 }
 
 -- ============================================================
@@ -1307,5 +1320,28 @@ AP_Terms["SHAMAN"] = {
         { category = "技能", official = "视界术", alias = "窥魂术" },
         { category = "图腾", official = "清毒图腾", alias = "解毒巫术" },
         { category = "图腾", official = "灼热图腾", alias = "火蛊图腾" },
+    },
+
+    -- 矮人：蛮锤氏族。风暴与狮鹫。
+    ["Wildhammer"] = {
+        { category = "技能", official = "闪电箭", alias = "风暴之箭" },
+        { category = "技能", official = "治疗波", alias = "鹰巢之息" },
+        { category = "技能", official = "治疗链", alias = "狮鹫之链" },
+        { category = "技能", official = "复生", alias = "风暴归来" },
+        { category = "技能", official = "元素掌握", alias = "风暴掌握" },
+        { category = "图腾", official = "风怒图腾", alias = "风暴图腾" },
+        { category = "图腾", official = "大地之力图腾", alias = "鹰巢之力图腾" },
+        { category = "技能", official = "视界术", alias = "狮鹫远眺" },
+    },
+
+    -- 天裔：塑风者。风与气流。
+    ["Windspeaker"] = {
+        { category = "技能", official = "闪电箭", alias = "风之箭" },
+        { category = "技能", official = "治疗波", alias = "天穹之息" },
+        { category = "技能", official = "治疗链", alias = "气流之链" },
+        { category = "技能", official = "复生", alias = "风归" },
+        { category = "技能", official = "视界术", alias = "风之远眺" },
+        { category = "技能", official = "元素掌握", alias = "塑风掌握" },
+        { category = "图腾", official = "风怒图腾", alias = "塑风图腾" },
     },
 }

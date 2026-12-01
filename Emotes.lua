@@ -109,7 +109,8 @@ local EMOTES = {
         name = "打招呼",
         desc = "向周围的人打个招呼。",
         emote = "HELLO",
-        icon = GetPlayerRaceIcon()
+        -- 用内置气球图标代替种族图标，避免部分客户端显示成问号
+        icon = "Interface\\Icons\\INV_Misc_Balloon_01"
     },
     {
         name = "再见",
@@ -353,6 +354,35 @@ local function FriendlyTargetUnit()
     return nil
 end
 
+-- 客户端对单条聊天有字节上限（约 255 字节），自定义说话/表情写太长会报
+-- 「Chat message limits exceeded」。这里按 UTF-8 字符边界安全截断再发。
+local function Utf8Truncate(text, maxBytes)
+    if type(text) ~= "string" then return "" end
+    local i, bytes, total = 1, 0, #text
+    while i <= total do
+        local b = text:byte(i)
+        local charLen = 1
+        if b >= 0xF0 then charLen = 4
+        elseif b >= 0xE0 then charLen = 3
+        elseif b >= 0xC0 then charLen = 2 end
+        if bytes + charLen > maxBytes then
+            return text:sub(1, i - 1)
+        end
+        bytes = bytes + charLen
+        i = i + charLen
+    end
+    return text
+end
+
+local function SafeSendChat(text, chatType)
+    local msg = Utf8Truncate(text, 200)
+    local ok = pcall(SendChatMessage, msg, chatType)
+    if not ok then
+        -- 某些客户端限制更严，再缩到 120 字节重试一次
+        pcall(SendChatMessage, Utf8Truncate(text, 120), chatType)
+    end
+end
+
 -- 自定义按钮的内容如果以 / 开头，就当作表情执行。
 -- 例：/moon -> DoEmote("MOON")；/dance -> DoEmote("DANCE")。
 -- 注意：不能用 RunMacroText，它在 WoW 里是受保护函数，插件调用必定失败。
@@ -384,10 +414,10 @@ local function Perform(entry)
             RunSlashText(entry.text)
         elseif entry.customIsEmote then
             -- 自定义表情槽：等同于 /e 文本
-            SendChatMessage(entry.text, "EMOTE")
+            SafeSendChat(entry.text, "EMOTE")
         else
             -- 自定义说话槽：在说话频道带 RP 前缀
-            SendChatMessage(RP_PREFIX .. entry.text, "SAY")
+            SafeSendChat(RP_PREFIX .. entry.text, "SAY")
         end
     elseif entry.lines and #entry.lines > 0 then
         -- 兜底：随机挑一句，并且不和上一句重复（「要说的话」实际走的是选择列表）
@@ -398,7 +428,7 @@ local function Perform(entry)
         local channel = entry.channel or "SAY"
         local text = entry.lines[i]
         if channel == "SAY" then text = RP_PREFIX .. text end
-        SendChatMessage(text, channel)
+        SafeSendChat(text, channel)
     end
 end
 
@@ -668,6 +698,9 @@ end
 -- ==========================================
 local MODEL_W = 720 -- 宽度再放大 0.5 倍（480 → 720）
 local MODEL_H = 660 -- 再高一点，方便 Shift 拖到合适位置
+-- 镜头缩放：1 = 脸部特写，0 = 全身；0.55 是胸口和手臂的取景，人物比 0.5 稍大一点。
+-- 想只改取景范围就调这个数，数值越小，人物显示得越多。
+local MODEL_PORTRAIT_ZOOM = 0.55
 local modelFrame = CreateFrame("Frame", nil, card, "BackdropTemplate")
 modelFrame:SetSize(MODEL_W, MODEL_H)
 -- 同样用 MEDIUM：暴雪窗口（HIGH/DIALOG）会压住模型，模型本身点击穿透。
@@ -863,8 +896,8 @@ local function RefreshModelUnit()
     pcall(playerModel.SetRotation, playerModel, 0) -- 0 = 正面朝向镜头
 
     -- 脸部 + 上半身（1 = 脸部特写，数值越小视野越宽）
-    -- 0.72：人物再放大一点
-    local okZoom = pcall(playerModel.SetPortraitZoom, playerModel, 0.72)
+    -- 0.55：比原来的脖子特写多露胸口和手臂，同时人物稍大一点
+    local okZoom = pcall(playerModel.SetPortraitZoom, playerModel, MODEL_PORTRAIT_ZOOM)
     if not okZoom then
         -- 老客户端没有 SetPortraitZoom 时退回脸部镜头
         pcall(playerModel.SetCamera, playerModel, 0)
@@ -1396,11 +1429,12 @@ local function MakeMiniButton(index, icon, tooltipText, onClick)
     btn.texture = tex -- 允许之后动态换图标（第一个小图标跟随流派）
 
     btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    btn.tooltipText = tooltipText
 
     btn:SetScript("OnEnter", function(self)
         self:SetBackdropColor(currentTheme.border[1], currentTheme.border[2], currentTheme.border[3], 0.35)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(tooltipText, 1, 0.85, 0.3)
+        GameTooltip:AddLine(self.tooltipText or tooltipText, 1, 0.85, 0.3)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function(self)
@@ -1414,18 +1448,20 @@ end
 
 -- 1) 核心奥义：图标与当前流派图标一致，点击打开核心页（不播放高光）
 coreIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_QuestionMark",
-    "核心奥义：打开核心页", function()
+    "核心奥义：打开核心页（第十五年后）", function()
         UI.OpenCoreSettings()
     end)
 
--- 2) 技能熟练度：直接打开「职业流派 → 称谓典籍」页（卡片保持显示，不隐藏）
-MakeMiniButton(2, "Interface\\Icons\\INV_Sword_04",
-    "技能熟练度：打开称谓典籍", function()
-        if AP_FlavorUI and AP_FlavorUI.OpenSkillBook then
-            AP_FlavorUI.OpenSkillBook()
-        elseif AP_MainFrame then
-            AP_MainFrame:Show()
+-- 2) 灵魂武器：第十年拿到旧武器后才可用；没解锁时图标变灰、点击只提示
+local fateIcon
+fateIcon = MakeMiniButton(2, "Interface\\Icons\\INV_Staff_13",
+    "灵魂武器：打开武器页（第十年后）", function()
+        if not (AP_DB and AP_DB.fate and AP_DB.fate.weapon) then
+            print("|cffffd700[AP]|r 第十年得到旧武器后才能打开这一页。")
+            return
         end
+        if AP_MainFrame then AP_MainFrame:Show() end
+        if AP_SelectTab then AP_SelectTab(3) end
     end)
 
 -- 3) 属性：显示 / 隐藏下面的属性条
@@ -1451,6 +1487,27 @@ MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Book_09",
             end
         end
     end)
+
+-- 小图标的解锁状态：核心等第十五年，灵魂武器等第十年拿到旧武器
+local function RefreshMiniLocks()
+    local level = (UnitLevel and UnitLevel("player")) or 1
+    local coreOk = level >= 15
+        and AP_DB and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
+    if coreIcon then
+        coreIcon:SetAlpha(coreOk and 1 or 0.35)
+        coreIcon.tooltipText = coreOk and "核心奥义：打开核心页"
+            or "核心奥义：打开核心页（第十五年后）"
+    end
+
+    local fateOk = AP_DB and AP_DB.fate and AP_DB.fate.weapon
+    if fateIcon then
+        fateIcon:SetAlpha(fateOk and 1 or 0.35)
+        fateIcon.tooltipText = fateOk and "灵魂武器：打开武器页"
+            or "灵魂武器：打开武器页（第十年后）"
+    end
+end
+UI.RefreshMiniLocks = RefreshMiniLocks
+RefreshMiniLocks()
 
 -- 关闭按钮（右上角小叉）
 local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
@@ -1781,7 +1838,7 @@ function UI.PickItem(item)
         pcall(DoEmote, item.token, FriendlyTargetUnit())
         RecordEmote(item.token)
     else
-        SendChatMessage(RP_PREFIX .. item.text, "SAY")
+        SafeSendChat(RP_PREFIX .. item.text, "SAY")
     end
     picker:Hide()
 end
@@ -1869,6 +1926,7 @@ function UI.Show()
     ApplyTheme(EnsureEmoteDB().theme)
     UpdateNameplate()
     UpdateStats()
+    if UI.RefreshMiniLocks then UI.RefreshMiniLocks() end
     frame:Show()
     card:Show()
     UI.RefreshModel()
@@ -1886,6 +1944,14 @@ end
 
 -- 从卡片第一个图标打开「核心奥义」页；只打开页面，不播放高光
 function UI.OpenCoreSettings()
+    -- 第十五年命运抉择完成后才解锁核心技能
+    local level = (UnitLevel and UnitLevel("player")) or 1
+    local unlocked = level >= 15
+        and AP_DB and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
+    if not unlocked then
+        print("|cffffd700[AP]|r 第十五年解锁核心技能后才能打开这一页。")
+        return
+    end
     if AP_MainFrame then AP_MainFrame:Show() end
     if AP_SelectTab then
         AP_SelectTab(4) -- 面板 4 = 核心奥义（视觉上排第三个页签）

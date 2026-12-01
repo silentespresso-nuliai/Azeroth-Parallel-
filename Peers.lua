@@ -39,7 +39,8 @@ desc:SetText("装了本插件、并且和你在同一个小队 / 团队 / 公会
 
 -- 开关：和 /AP net 共用同一个状态
 local toggle = CreateFrame("CheckButton", "AP_PeersToggle", page, "ChatConfigCheckButtonTemplate")
-toggle:SetPoint("TOPLEFT", page, "TOPLEFT", 30, -96)
+-- 往下让一点，避免和上面的说明文字最后一行贴在一起
+toggle:SetPoint("TOPLEFT", page, "TOPLEFT", 30, -112)
 local toggleText = _G[toggle:GetName() .. "Text"]
 toggleText:SetText("接收同好名录")
 toggleText:SetFont(toggleText:GetFont(), 15, "")
@@ -52,7 +53,7 @@ toggle:SetScript("OnClick", function(self)
 end)
 
 local status = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-status:SetPoint("TOPLEFT", page, "TOPLEFT", 30, -132)
+status:SetPoint("TOPLEFT", page, "TOPLEFT", 30, -148)
 status:SetWidth(340)
 status:SetJustifyH("LEFT")
 status:SetFont(status:GetFont(), 12, "")
@@ -60,7 +61,7 @@ status:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3
 
 local scrollFrame = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
 scrollFrame:SetSize(340, 300)
-scrollFrame:SetPoint("TOPLEFT", page, "TOPLEFT", 30, -158)
+scrollFrame:SetPoint("TOPLEFT", page, "TOPLEFT", 30, -174)
 local scrollChild = CreateFrame("Frame", nil, scrollFrame)
 scrollFrame:SetScrollChild(scrollChild)
 scrollChild:SetWidth(300)

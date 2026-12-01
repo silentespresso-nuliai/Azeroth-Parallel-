@@ -185,7 +185,9 @@ frame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
 
     local alias, name, officialName
     if force then
-        alias = coreAlias
+        -- 核心技能 15 级改名后，施法条统一显示「核心·新名字」，
+        -- 和称谓典籍里的普通技能别名区分开。
+        alias = "核心·" .. coreAlias
         officialName = coreSpell
     else
         -- 新客户端事件参数里直接带 spellID
