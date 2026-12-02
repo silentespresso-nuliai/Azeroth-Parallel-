@@ -66,11 +66,19 @@ local rebindFrame = CreateFrame("Frame")
 rebindFrame:RegisterEvent("PLAYER_LOGIN")
 rebindFrame:SetScript("OnEvent", function()
     BindCharData(true)
+    -- 登录后补跑职业流派的角色初始化，再按命运第五年记录修复流派
+    if AP_FlavorManager and AP_FlavorManager.EnsureCharacterData then
+        AP_FlavorManager.EnsureCharacterData()
+    end
+    if AP_FlavorManager and AP_FlavorManager.SyncFactionFromFate then
+        AP_FlavorManager.SyncFactionFromFate()
+    end
     -- 重新绑定到新角色后，让各模块立刻按新数据刷新，
     -- 否则界面上会继续留着上一个角色的满级称谓、声望和核心技能。
     if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
     if AP_Fate and AP_Fate.RefreshPending then AP_Fate.RefreshPending() end
     if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
+    if AP_EmoteUI and AP_EmoteUI.UpdateNameplate then AP_EmoteUI.UpdateNameplate() end
     if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
 end)
 
@@ -396,7 +404,7 @@ aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 
 -- 版本号优先从 toc 读取，读不到就用当前版本兜底
-local addonVersion = "1.0.0-beta.11-debug2"
+local addonVersion = "1.0.0-beta.11-debug3"
 if C_AddOns and C_AddOns.GetAddOnMetadata then
     local ok, v = pcall(C_AddOns.GetAddOnMetadata, "AzerothParallel", "Version")
     if ok and v then addonVersion = v end
@@ -705,6 +713,15 @@ local function PrintDiagnostics()
     local emoteCardShown = AP_EmoteCard and AP_EmoteCard.IsShown and AP_EmoteCard:IsShown()
 
     Line("称谓覆盖：" .. DiagOnOff(flavorDB.tooltipAlias))
+    -- 流派指针：排查“命运选了流派但页面只显示预览 / 人物卡图标变问号”
+    local fateDB = (AP_DB and AP_DB.fate) or {}
+    local fate5 = fateDB.choices and fateDB.choices[5]
+    Line("流派数据：职业=" .. tostring(flavorDB.currentClass)
+        .. " / 当前=" .. tostring(flavorDB.currentFaction)
+        .. " / 预览职业=" .. tostring(flavorDB.previewClass)
+        .. " / 预览=" .. tostring(flavorDB.previewFaction))
+    Line("命运第五年：" .. tostring(fate5 and fate5.faction)
+        .. " / factionChosen=" .. tostring(fateDB.factionChosen))
     Line("表情卡：" .. (emoteCardShown and "打开" or "关闭")
         .. " / 3D 正面形象：" .. DiagOnOff(emoteDB.showModel))
     Line("高光总开关：" .. DiagOnOff(spotDB.enabled)

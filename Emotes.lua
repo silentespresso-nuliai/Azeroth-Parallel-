@@ -717,6 +717,8 @@ end
 
 -- 每次面板显示时都刷新一遍：在职业流派页改名或转投后，下次打开就是新的
 frame:HookScript("OnShow", UpdateNameplate)
+-- 供 Core 在登录重绑角色数据后主动刷新一次（修复流派图标变问号）
+UI.UpdateNameplate = UpdateNameplate
 
 -- ==========================================
 -- 卡片正上方的浮动提示（声望 / 熟练度提升）
