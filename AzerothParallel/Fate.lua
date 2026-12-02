@@ -4257,6 +4257,13 @@ local closeFateBtn = CreateFrame("Button", nil, card, "UIPanelCloseButton")
 closeFateBtn:SetPoint("TOPRIGHT", card, "TOPRIGHT", -4, -4)
 closeFateBtn:SetScript("OnClick", function() CloseFateOverlay() end)
 
+-- 左上角品牌标识：方便玩家截图传播时，让没装插件的人也看到插件名
+local cardBrand = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+cardBrand:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -6)
+cardBrand:SetFont(cardBrand:GetFont(), 13, "OUTLINE")
+cardBrand:SetTextColor(0.80, 0.70, 0.50)
+cardBrand:SetText("艾泽拉斯平行宇宙 · 命运抉择")
+
 local cardTitle = card:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
 cardTitle:SetPoint("TOP", card, "TOP", 0, -28)
 cardTitle:SetFont(cardTitle:GetFont(), 26, "OUTLINE")

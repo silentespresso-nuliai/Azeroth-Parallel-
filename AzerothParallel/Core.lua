@@ -47,8 +47,10 @@ local boundKey = layoutKey
 local rebindFrame = CreateFrame("Frame")
 rebindFrame:RegisterEvent("PLAYER_LOGIN")
 rebindFrame:SetScript("OnEvent", function()
+    -- 无条件重新绑定：插件文件加载时，客户端可能还没切到新角色，
+    -- UnitName 会返回上一个登录过的角色，按那次算出来的 key 去拿数据就会串号。
+    -- 登录事件触发时角色已经确定，以这里的 key 为准。
     local key = GetCharKey()
-    if key == boundKey then return end
     boundKey = key
     local cd = AP_DB.charData[key]
     if not cd then
@@ -61,6 +63,13 @@ rebindFrame:SetScript("OnEvent", function()
     AP_DB.fate = cd.fate
     AP_DB.flavor = cd.flavor
     AP_DB.spotlight = cd.spotlight
+
+    -- 重新绑定到新角色后，让各模块立刻按新数据刷新，
+    -- 否则界面上会继续留着上一个角色的满级称谓、声望和核心技能。
+    if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+    if AP_Fate and AP_Fate.RefreshPending then AP_Fate.RefreshPending() end
+    if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
+    if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
 end)
 
 AP_DB.danmaku = AP_DB.danmaku or {}
@@ -549,6 +558,28 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         if amount and AP_FlavorManager and AP_FlavorManager.AddReputation then
             AP_FlavorManager.AddReputation(amount)
         end
+        return
+    end
+    -- /AP resetchar：只清空当前角色的命运抉择 / 职业流派 / 核心培养数据。
+    -- 账号下其他角色的 charData 不受影响。
+    if cmd == "resetchar" then
+        local function ClearTable(t)
+            if type(t) ~= "table" then return end
+            for k in pairs(t) do t[k] = nil end
+        end
+        ClearTable(AP_DB.fate)
+        ClearTable(AP_DB.flavor)
+        ClearTable(AP_DB.spotlight)
+        -- 清空后把当前职业写回流派页，避免界面不知道自己是哪个职业
+        local _, classFile = UnitClass("player")
+        AP_DB.flavor.currentClass = classFile
+        AP_DB.flavor.previewClass = classFile
+        if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+        if AP_Fate and AP_Fate.RefreshPending then AP_Fate.RefreshPending() end
+        if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
+        if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
+        if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
+        print("|cffffd700[AP]|r 已清空当前角色的命运抉择、职业流派和核心培养数据。")
         return
     end
     -- /AP emote：开关“表情动作”图标面板（也可以直接输入 /ape）
