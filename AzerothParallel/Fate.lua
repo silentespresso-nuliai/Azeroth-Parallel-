@@ -4260,9 +4260,11 @@ closeFateBtn:SetScript("OnClick", function() CloseFateOverlay() end)
 -- 左上角品牌标识：方便玩家截图传播时，让没装插件的人也看到插件名
 local cardBrand = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 cardBrand:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -6)
+cardBrand:SetWidth(600)
+cardBrand:SetJustifyH("CENTER")
 cardBrand:SetFont(cardBrand:GetFont(), 13, "OUTLINE")
 cardBrand:SetTextColor(0.80, 0.70, 0.50)
-cardBrand:SetText("艾泽拉斯平行宇宙 · 命运抉择")
+cardBrand:SetText("Azeroth Parallel 艾泽拉斯平行宇宙 (C) · 命运抉择")
 
 local cardTitle = card:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
 cardTitle:SetPoint("TOP", card, "TOP", 0, -28)
@@ -4547,6 +4549,10 @@ end
 confirmBtn = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
 confirmBtn:SetSize(180, 34)
 confirmBtn:SetPoint("BOTTOM", card, "BOTTOM", 0, 28)
+
+-- 品牌行放在红色确定按钮下方，居中，和按钮留一点间隔
+cardBrand:ClearAllPoints()
+cardBrand:SetPoint("TOP", confirmBtn, "BOTTOM", 0, -4)
 confirmBtn:SetText("确认抉择")
 confirmBtn:SetAlpha(0.4)
 confirmBtn:SetScript("OnClick", function()
