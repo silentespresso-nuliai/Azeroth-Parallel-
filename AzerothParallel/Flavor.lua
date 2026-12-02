@@ -173,6 +173,68 @@ function FlavorManager.HasExaltedFaction()
     return false
 end
 
+-- 登录重新绑定角色数据后，补跑一次文件加载时的初始化。
+-- 插件加载时 UnitName/UnitGUID 可能还没准备好，Core 会先绑到临时角色；
+-- 登录后换了新的数据表，currentClass / previewClass 可能是空的，
+-- 于是流派页一直显示“预览”，人物卡第一个图标也会变成问号。
+function FlavorManager.EnsureCharacterData()
+    EnsureLearnTables()
+    AP_DB.flavor.rep = AP_DB.flavor.rep or {}
+    AP_DB.flavor.history = AP_DB.flavor.history or {}
+
+    local _, classToken = UnitClass("player")
+    if classToken then
+        local classChanged = (AP_DB.flavor.currentClass ~= classToken)
+        AP_DB.flavor.currentClass = classToken
+
+        local classData = FlavorData[classToken]
+        if classData then
+            -- 当前流派必须是本职业里真实存在的 id
+            if not FindFaction(classData, AP_DB.flavor.currentFaction) then
+                AP_DB.flavor.currentFaction = classData.factions[1].id
+            end
+
+            -- 预览职业失效时回到自己的职业；换角色导致职业变化时也回到自己
+            if classChanged or not FlavorData[AP_DB.flavor.previewClass] then
+                AP_DB.flavor.previewClass = classToken
+            end
+            local previewClassData = FlavorData[AP_DB.flavor.previewClass]
+            if previewClassData
+                and not FindFaction(previewClassData, AP_DB.flavor.previewFaction) then
+                AP_DB.flavor.previewFaction = AP_DB.flavor.currentFaction
+            end
+        end
+    end
+
+    if not AP_DB.flavor.customName or AP_DB.flavor.customName == "" then
+        AP_DB.flavor.customName = UnitName("player")
+    end
+end
+
+-- 兼容旧存档：命运第五年已经选过流派，但职业流派页还停在默认流派。
+-- 第五年记录会在转投时同步更新，所以它始终代表“当前主流派”；
+-- 兼修不会改主流派，也不会改这条记录，因此可以安全地用它修复。
+function FlavorManager.SyncFactionFromFate()
+    local fate = AP_DB.fate
+    local choice = fate and fate.choices and fate.choices[5]
+    local fateFaction = choice and choice.faction
+    if not fateFaction then return false end
+
+    local classData = FlavorData[AP_DB.flavor.currentClass]
+    if not classData or not FindFaction(classData, fateFaction) then return false end
+
+    local oldCurrent = AP_DB.flavor.currentFaction
+    if oldCurrent == fateFaction then return false end
+
+    AP_DB.flavor.currentFaction = fateFaction
+    -- 只在预览还停在旧主流派（或为空/失效）时对齐，避免打断正在看的其他流派
+    local preview = AP_DB.flavor.previewFaction
+    if not preview or preview == oldCurrent or not FindFaction(classData, preview) then
+        AP_DB.flavor.previewFaction = fateFaction
+    end
+    return true
+end
+
 function FlavorManager.AddHistory(text)
     -- 和上一条完全相同时不重复记录（比如反复进出同一区域）
     if AP_DB.flavor.history[1] == text then return end
