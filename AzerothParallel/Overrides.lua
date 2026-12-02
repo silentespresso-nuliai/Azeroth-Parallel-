@@ -180,7 +180,14 @@ local function ExtractSpellID(methodName, a1, a2)
     return nil
 end
 
--- 只包装 GameTooltip 实例的方法；不碰任何全局取名字的函数。
+-- 只给 GameTooltip 的方法挂“安全后置钩子”；不碰任何全局取名字的函数。
+--
+-- 绝对不能写成 GameTooltip[methodName] = function(...)：
+-- 那等于把暴雪自己的 tooltip 方法换成了插件函数。动作条、技能书、buff 图标
+-- 在战斗中刷新时会走这些方法，客户端会判定“受保护界面被插件污染”，
+-- 于是把动作栏 1 隐藏起来，直到脱战才恢复。
+-- hooksecurefunc 是暴雪提供的安全钩子：原函数保持不动，插件代码只在它
+-- 执行完之后附加运行，不会污染安全调用链。
 --
 -- 节流：同一个技能在极短时间内会被多个 tooltip 方法重复处理
 -- （例如 SetSpellByID 之后紧跟着 SetHyperlink），没必要每次都查表、改字。
@@ -188,29 +195,31 @@ end
 -- 不会像全局时间节流那样漏掉玩家快速划过的新技能。
 local lastAttemptID, lastAttemptAt = nil, 0
 
-local function HookTooltipMethod(methodName)
-    local orig = GameTooltip[methodName]
-    if type(orig) ~= "function" then return end
+local function AfterTooltipMethod(methodName, ...)
+    if not enabled then return end
 
-    GameTooltip[methodName] = function(self, ...)
-        local result = orig(self, ...)
-
-        if enabled then
-            local ok, spellID = pcall(ExtractSpellID, methodName, ...)
-            if ok and spellID then
-                local now = (type(GetTime) == "function" and GetTime()) or 0
-                if lastAttemptID == spellID and now - lastAttemptAt < 0.05 then
-                    return result
-                end
-                lastAttemptID, lastAttemptAt = spellID, now
-            end
-            if not (ok and ApplyAliasByID(spellID)) then
-                ApplyAliasByText()
-            end
+    local ok, spellID = pcall(ExtractSpellID, methodName, ...)
+    if ok and spellID then
+        local now = (type(GetTime) == "function" and GetTime()) or 0
+        if lastAttemptID == spellID and now - lastAttemptAt < 0.05 then
+            return
         end
-
-        return result
+        lastAttemptID, lastAttemptAt = spellID, now
     end
+    if not (ok and ApplyAliasByID(spellID)) then
+        ApplyAliasByText()
+    end
+end
+
+local function HookTooltipMethod(methodName)
+    if type(GameTooltip[methodName]) ~= "function" then return end
+    -- 极旧客户端没有 hooksecurefunc 时直接放弃这项显示，
+    -- 也绝不冒险替换暴雪方法。
+    if type(hooksecurefunc) ~= "function" then return end
+
+    hooksecurefunc(GameTooltip, methodName, function(_, ...)
+        AfterTooltipMethod(methodName, ...)
+    end)
 end
 
 -- 技能书、动作条、buff 图标、聊天里的法术链接，最终都会走到这几个方法
