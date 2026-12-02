@@ -323,11 +323,10 @@ local BRAND = {
     author = "怒里哀",
     statement = "原创声明：本插件为「怒里哀」原创作品，仅供角色扮演娱乐使用。未经作者许可，请勿用于商业售卖或付费整合包。",
     nga = "https://bbs.nga.cn/read.php?tid=47965408",
-    afd = "https://ifdian.net/a/nuliai",
     xhs = "https://xhslink.cn/o/6OToP5OQrkn",
 }
 local BRAND_SALT = "AP-nuliai-2026"
-local BRAND_SIGNATURE = "48a03e81"
+local BRAND_SIGNATURE = "47482a99"
 
 local function BrandHash(text)
     local h = 5381
@@ -339,7 +338,7 @@ end
 
 local function GetBrandSignature()
     local text = table.concat({
-        BRAND.author, BRAND.statement, BRAND.nga, BRAND.afd, BRAND.xhs, BRAND_SALT,
+        BRAND.author, BRAND.statement, BRAND.nga, BRAND.xhs, BRAND_SALT,
     }, "|")
     return BrandHash(text)
 end
@@ -397,7 +396,7 @@ aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 
 -- 版本号优先从 toc 读取，读不到就用当前版本兜底
-local addonVersion = "1.0.0-beta.11-debug1"
+local addonVersion = "1.0.0-beta.11-debug2"
 if C_AddOns and C_AddOns.GetAddOnMetadata then
     local ok, v = pcall(C_AddOns.GetAddOnMetadata, "AzerothParallel", "Version")
     if ok and v then addonVersion = v end
@@ -529,8 +528,7 @@ local function CreateCopyLink(label, url, anchor, yOffset)
 end
 
 local ngaLink = CreateCopyLink("NGA", BRAND.nga, aboutStatement, -18)
-local afdLink = CreateCopyLink("AFD", BRAND.afd, ngaLink, -4)
-local xhsLink = CreateCopyLink("XHS", BRAND.xhs, afdLink, -4)
+local xhsLink = CreateCopyLink("XHS", BRAND.xhs, ngaLink, -4)
 
 -- 软防伪：签名不匹配时只警告，不影响插件功能
 local function CheckBrand()
@@ -568,6 +566,165 @@ function AP_RefreshFlavorTabLock()
     if AP_RefreshCoreLock then AP_RefreshCoreLock() end
 end
 AP_RefreshFlavorTabLock()
+
+-- ------------------------------------------
+-- /AP diag：给玩家反馈 bug 用的一键诊断。
+-- 只读取本地状态，不修改任何设置；输出不带颜色代码，方便整段复制粘贴。
+-- 新客户端在战斗中会把一部分单位数据标记成 secret，直接读会报错，
+-- 所以下面所有游戏数据都用 pcall 包起来，读不到就显示“无法读取”。
+-- ------------------------------------------
+local function DiagIsSecret(value)
+    if type(issecretvalue) ~= "function" then return false end
+    local ok, secret = pcall(issecretvalue, value)
+    return ok and secret and true or false
+end
+
+-- 安全读一个值并转成文本；secret / 报错 / 为空都返回“无法读取”
+local function DiagReadText(fn, ...)
+    local ok, value = pcall(fn, ...)
+    if not ok or DiagIsSecret(value) then return "无法读取" end
+    local okText, text = pcall(tostring, value)
+    if okText and not DiagIsSecret(text) then return text end
+    return "无法读取"
+end
+
+-- 安全读布尔值；读不到返回 nil，调用方显示“未知”
+local function DiagReadBool(fn, ...)
+    local ok, value = pcall(fn, ...)
+    if not ok or DiagIsSecret(value) then return nil end
+    return value and true or false
+end
+
+local function DiagOnOff(value)
+    if value == nil then return "未知" end
+    return value and "开启" or "关闭"
+end
+
+-- 插件自己的版本号，从 .toc 的 Version 字段取
+local function DiagGetVersion()
+    local addonName = "AzerothParallel"
+    if C_AddOns and C_AddOns.GetAddOnMetadata then
+        local ok, value = pcall(C_AddOns.GetAddOnMetadata, addonName, "Version")
+        if ok and value then return tostring(value) end
+    elseif type(GetAddOnMetadata) == "function" then
+        local ok, value = pcall(GetAddOnMetadata, addonName, "Version")
+        if ok and value then return tostring(value) end
+    end
+    return "未知"
+end
+
+-- 常见动作条 / 界面插件是否加载；没有就说明大概率是原生动作条
+local function DiagIsAddOnLoaded(addonName)
+    if C_AddOns and C_AddOns.IsAddOnLoaded then
+        local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, addonName)
+        return ok and loaded and true or false
+    end
+    if type(IsAddOnLoaded) == "function" then
+        local ok, loaded = pcall(IsAddOnLoaded, addonName)
+        return ok and loaded and true or false
+    end
+    return false
+end
+
+local function PrintDiagnostics()
+    local function Line(text)
+        print("[AP diag] " .. tostring(text))
+    end
+
+    Line("===== 以下内容可整段复制 =====")
+    Line("插件版本：" .. DiagGetVersion())
+
+    -- 客户端版本 / 内部版本号 / Interface 号
+    local okBuild, clientVersion, build, _, toc = pcall(GetBuildInfo)
+    if okBuild then
+        Line("客户端：" .. DiagReadText(tostring, clientVersion)
+            .. " (" .. DiagReadText(tostring, build) .. ")"
+            .. " / Interface " .. DiagReadText(tostring, toc))
+    else
+        Line("客户端：无法读取")
+    end
+
+    -- 角色名 / 职业 / 等级
+    local okClass, className, classToken = pcall(UnitClass, "player")
+    if not okClass or DiagIsSecret(className) or DiagIsSecret(classToken) then
+        className, classToken = "无法读取", "?"
+    end
+    Line("角色：" .. DiagReadText(UnitName, "player")
+        .. " / " .. tostring(className) .. "(" .. tostring(classToken) .. ")"
+        .. " / " .. DiagReadText(UnitLevel, "player") .. " 级")
+
+    -- 宠物：这次动作栏问题集中在带宠物的职业，单独列一行
+    local hasPet = DiagReadBool(UnitExists, "pet")
+    if hasPet == nil then
+        Line("宠物：无法读取")
+    elseif hasPet then
+        Line("宠物：有（" .. DiagReadText(UnitName, "pet") .. "）")
+    else
+        Line("宠物：无")
+    end
+
+    -- 是否在战斗中，以及 CombatEntry 把这次进战判成主动还是被动
+    local inCombat = DiagReadBool(UnitAffectingCombat, "player")
+    local entryText = "无"
+    if type(AP_CombatEntry) == "table" and type(AP_CombatEntry.Get) == "function" then
+        local okEntry, entry = pcall(AP_CombatEntry.Get)
+        if okEntry and entry == "active" then
+            entryText = "主动"
+        elseif okEntry and entry == "passive" then
+            entryText = "被动"
+        elseif not okEntry then
+            entryText = "无法读取"
+        end
+    end
+    Line("当前状态：" .. (inCombat == nil and "无法读取" or (inCombat and "战斗中" or "脱战"))
+        .. " / 进战判定：" .. entryText)
+
+    -- 屏幕与 UI 缩放：界面遮挡、位置错位类问题需要
+    local uiScale = "未知"
+    local okScale, scaleValue = pcall(function() return UIParent:GetScale() end)
+    if okScale and type(scaleValue) == "number" then
+        uiScale = string.format("%.0f%%", scaleValue * 100)
+    end
+    Line("屏幕：" .. DiagReadText(GetScreenWidth) .. "x" .. DiagReadText(GetScreenHeight)
+        .. " / UI 缩放：" .. uiScale)
+
+    -- 动作条来源：动作栏消失类问题必须先排除第三方动作条
+    local barAddons = {}
+    for _, addonName in ipairs({ "Bartender4", "Dominos", "ElvUI", "ElvUI_ActionBars", "NDui" }) do
+        if DiagIsAddOnLoaded(addonName) then
+            barAddons[#barAddons + 1] = addonName
+        end
+    end
+    Line("动作条插件：" .. (#barAddons > 0 and table.concat(barAddons, ", ") or "未检测到（原生）"))
+
+    -- 本插件的关键开关，方便判断是否和某个功能同时出现
+    local flavorDB = (AP_DB and AP_DB.flavor) or {}
+    local emoteDB = (AP_DB and AP_DB.emote) or {}
+    local spotDB = (AP_DB and AP_DB.spotlight) or {}
+    local networkDB = (AP_DB and AP_DB.network) or {}
+    local emoteCardShown = AP_EmoteCard and AP_EmoteCard.IsShown and AP_EmoteCard:IsShown()
+
+    Line("称谓覆盖：" .. DiagOnOff(flavorDB.tooltipAlias))
+    Line("表情卡：" .. (emoteCardShown and "打开" or "关闭")
+        .. " / 3D 正面形象：" .. DiagOnOff(emoteDB.showModel))
+    Line("高光总开关：" .. DiagOnOff(spotDB.enabled)
+        .. " / 40 级施放特效：" .. DiagOnOff(spotDB.auraEnabled)
+        .. " / 50 级头顶特效：" .. DiagOnOff(spotDB.headAuraEnabled))
+    Line("网络互通：" .. DiagOnOff(networkDB.enabled))
+
+    -- 没有打开脚本错误时，玩家复现了也看不到报错，这里直接提醒
+    local scriptErrors = "未知"
+    if type(GetCVar) == "function" then
+        local ok, value = pcall(GetCVar, "scriptErrors")
+        if ok and not DiagIsSecret(value) then
+            scriptErrors = tostring(value)
+        end
+    end
+    Line("错误显示 scriptErrors：" .. scriptErrors
+        .. (scriptErrors == "1" and "" or "（复现前建议 /console scriptErrors 1）"))
+
+    Line("===== 结束，可复制以上内容 =====")
+end
 
 SLASH_AZEROTHPARALLEL1 = "/AP"
 SlashCmdList["AZEROTHPARALLEL"] = function(msg)
@@ -627,6 +784,12 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         else
             print("|cffffd700[AP]|r 施法条模块未加载。")
         end
+        return
+    end
+    -- /AP diag：一键打印排查环境（版本、客户端、动作条插件、关键开关）。
+    -- 只读不写；玩家把输出整段复制给开发者即可，不涉及存档修改。
+    if cmd == "diag" then
+        PrintDiagnostics()
         return
     end
     if cmd == "net" then
