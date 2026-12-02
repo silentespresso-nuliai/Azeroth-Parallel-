@@ -1486,7 +1486,7 @@ end)
 local MINI_SIZE = 22
 local MINI_GAP = 6
 local miniRow = CreateFrame("Frame", nil, nameplate)
-miniRow:SetSize(MINI_SIZE * 4 + MINI_GAP * 3, MINI_SIZE)
+miniRow:SetSize(MINI_SIZE * 5 + MINI_GAP * 4, MINI_SIZE)
 miniRow:SetPoint("TOP", plateFaction, "BOTTOM", 0, -4)
 
 local function MakeMiniButton(index, icon, tooltipText, onClick)
@@ -1547,8 +1547,14 @@ MakeMiniButton(3, "Interface\\Icons\\Spell_Nature_Strength",
         self:SetAlpha(show and 1 or 0.5)
     end)
 
--- 4) 主界面：打开 / 关闭 /AP 面板；打开时固定切到「设定」页
-MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Book_09",
+-- 4) 表情动作卡：打开 / 关闭表情动作卡片
+MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Note_01",
+    "表情动作：打开 / 关闭表情动作卡", function()
+        UI.Toggle()
+    end)
+
+-- 5) 主界面：打开 / 关闭 /AP 面板；打开时固定切到「设定」页
+MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
     "主界面：打开 / 关闭 /AP 面板（默认设定页）", function()
         if AP_MainFrame then
             if AP_MainFrame:IsShown() then
