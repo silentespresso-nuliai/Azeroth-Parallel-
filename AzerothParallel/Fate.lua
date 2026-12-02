@@ -3120,8 +3120,9 @@ end
 
 local function AddDebuff(key, amount)
     EnsureFateDB()
-    AP_DB.fate.debuffs = AP_DB.fate.debuffs or {}
-    AP_DB.fate.debuffs[key] = (AP_DB.fate.debuffs[key] or 0) + (amount or 1)
+    -- 同一时间只保留一个 Debuff：新的危机失败会替换掉旧的，不再叠加。
+    -- 旧 Debuff 不会保留到第二个，下一次升级时整张表会被清空。
+    AP_DB.fate.debuffs = { [key] = amount or 1 }
 end
 
 local CRISIS_DATA = {
@@ -5433,6 +5434,16 @@ local function NotifyLevelUp()
     -- 升到 5 级时解锁职业流派书签
     if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
     if not IsFateSupported() then return end
+
+    -- Debuff 只持续到下一次升级：升级时清空。
+    -- AddDebuff 已经保证同一时间最多一个，所以这里整表清掉即可。
+    local debuffs = AP_DB.fate.debuffs
+    if debuffs and next(debuffs) ~= nil then
+        AP_DB.fate.debuffs = {}
+        -- 声望/熟练度速度可能受 Debuff 影响，顺便刷新一下流派页
+        if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+    end
+
     if GetPendingLevel() then
         print("|cffffd700[AP]|r 你有一个新的抉择点，打开 /AP 查看。")
     end
@@ -5453,8 +5464,18 @@ eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_LEVEL_UP")
 eventFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
-        -- 刚进游戏不自动弹窗，只把书页里的“待选”状态刷新好
+        -- 先把书页入口刷新好
         RefreshFateEntries()
+        -- 登录后自动弹出待选抉择：很多玩家装完插件不知道该从哪里开始。
+        -- 延迟 1 秒，避开登录瞬间的加载和界面初始化；
+        -- 如果这次没有待选项（已全部选完、或职业还没实装），就安静地不弹。
+        SafeAfter(1.0, function()
+            if overlay:IsShown() then return end
+            local level = GetPendingLevel()
+            if level then
+                ShowChoice(level)
+            end
+        end)
     else
         SafeAfter(0.6, NotifyLevelUp)
     end
