@@ -1547,11 +1547,27 @@ MakeMiniButton(3, "Interface\\Icons\\Spell_Nature_Strength",
         self:SetAlpha(show and 1 or 0.5)
     end)
 
--- 4) 表情动作卡：打开 / 关闭表情动作卡片
-MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Note_01",
-    "表情动作：打开 / 关闭表情动作卡", function()
-        UI.Toggle()
+-- 4) 表情动作卡：只切换下面的表情图标面板，
+--    上面的人物卡/名牌保持显示（和右上角 × 的行为一致）。
+--    面板关掉时图标淡出，和第三个属性图标一样。
+local emoteToggleIcon
+emoteToggleIcon = MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Note_01",
+    "表情动作：打开 / 关闭下面的表情动作卡", function(self)
+        if frame:IsShown() then
+            frame:Hide()
+        else
+            frame:Show()
+        end
+        self:SetAlpha(frame:IsShown() and 1 or 0.5)
     end)
+
+-- × 按钮、/ape 或其它方式切换表情面板时，图标亮度也跟着变
+frame:HookScript("OnShow", function()
+    if emoteToggleIcon then emoteToggleIcon:SetAlpha(1) end
+end)
+frame:HookScript("OnHide", function()
+    if emoteToggleIcon then emoteToggleIcon:SetAlpha(0.5) end
+end)
 
 -- 5) 主界面：打开 / 关闭 /AP 面板；打开时固定切到「设定」页
 MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
@@ -1585,6 +1601,11 @@ local function RefreshMiniLocks()
         fateIcon:SetAlpha(fateOk and 1 or 0.35)
         fateIcon.tooltipText = fateOk and "灵魂武器：打开武器页"
             or "灵魂武器：打开武器页（第十年后）"
+    end
+
+    -- 表情动作图标跟着下面面板的显示状态淡入/淡出
+    if emoteToggleIcon then
+        emoteToggleIcon:SetAlpha(frame:IsShown() and 1 or 0.5)
     end
 end
 UI.RefreshMiniLocks = RefreshMiniLocks

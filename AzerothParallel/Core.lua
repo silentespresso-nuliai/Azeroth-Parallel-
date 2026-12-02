@@ -108,7 +108,7 @@ bookArt:SetAllPoints()
 bookArt:SetTexture(MEDIA .. "Book.tga")
 bookArt:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
 -- 原图偏亮，压暗并略偏暖，浅色字/纹理不会发白刺眼
-bookArt:SetVertexColor(0.84, 0.78, 0.70)
+bookArt:SetVertexColor(0.64, 0.57, 0.47)
 AP_MainFrame.bookArt = bookArt
 
 -- 书本主题花纹：四个 Deco 都是 1024 画布、图案在左上 900×650 区域，

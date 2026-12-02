@@ -4183,7 +4183,7 @@ if corePanel then
     lockBg:SetAllPoints()
     lockBg:SetTexture(AP_Theme.media .. "Book.tga")
     lockBg:SetTexCoord(0, 900 / 1024, 0, 650 / 1024)
-    lockBg:SetVertexColor(0.84, 0.78, 0.70)
+    lockBg:SetVertexColor(0.64, 0.57, 0.47)
 
     -- 核心页的 Deco_4 星芒也一起铺上，占位页和解锁后纹理一致
     local lockDeco = lockLayer:CreateTexture(nil, "BORDER")
