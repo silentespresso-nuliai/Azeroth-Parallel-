@@ -554,7 +554,8 @@ MakeDragHandle(title)
 local nameplate = CreateFrame("Frame", nil, card, "BackdropTemplate")
 nameplate:SetSize(FRAME_W, 88) -- 比原来高一点，给姓名下方的小图标留一行
 -- 向上抬高：先给下面的属性条留出位置（属性条高 50 + 间隔 6）
-nameplate:SetPoint("BOTTOM", card, "TOP", 0, 78)
+-- 向上多留 30px：给声望外框下方的挂坠/尖坠留空间，避免压到属性条
+nameplate:SetPoint("BOTTOM", card, "TOP", 0, 108)
 nameplate:SetClampedToScreen(true)
 nameplate:SetBackdrop({
     bgFile = "Interface\\Buttons\\WHITE8x8",
@@ -581,6 +582,77 @@ plateFaction:SetPoint("TOP", plateName, "BOTTOM", 0, -1)
 plateFaction:SetWidth(FRAME_W - 16)
 plateFaction:SetJustifyH("CENTER")
 plateFaction:SetFont(plateFaction:GetFont(), 15, "")
+
+-- ==========================================
+-- 流派声望外框：按当前流派等级（1~10）叠在姓名卡片上
+-- 素材：Media/class/level_XX.tga 与 level_XX_glow.tga
+-- 画布 340×146，卡片在画布内的左上角 (34, 28)
+-- 层级：卡片底 → 光晕(ADD) → 外框主体 → 文字/图标
+-- ==========================================
+local REP_FRAME_PATH = "Interface\\AddOns\\AzerothParallel\\Media\\class\\"
+local REP_FRAME_W, REP_FRAME_H = 340, 146
+local REP_TEX_W, REP_TEX_H = 512, 256 -- TGA 实际尺寸，图像只在左上 340×146
+
+local repFrameLevel -- 已应用的等级，避免每秒重复换贴图
+
+-- 光晕层：BORDER 在卡片背景之上、外框主体之下
+local repGlow = nameplate:CreateTexture(nil, "BORDER")
+repGlow:SetPoint("TOPLEFT", nameplate, "TOPLEFT", -34, 28)
+repGlow:SetSize(REP_FRAME_W, REP_FRAME_H)
+repGlow:SetTexCoord(0, REP_FRAME_W / REP_TEX_W, 0, REP_FRAME_H / REP_TEX_H)
+repGlow:SetBlendMode("ADD")
+repGlow:Hide()
+
+-- 外框主体：ARTWORK，位于文字（OVERLAY）之下
+local repArt = nameplate:CreateTexture(nil, "ARTWORK")
+repArt:SetPoint("TOPLEFT", nameplate, "TOPLEFT", -34, 28)
+repArt:SetSize(REP_FRAME_W, REP_FRAME_H)
+repArt:SetTexCoord(0, REP_FRAME_W / REP_TEX_W, 0, REP_FRAME_H / REP_TEX_H)
+
+-- 10 级光晕呼吸：0.4 ↔ 1.0，周期 2.4 秒
+local repGlowPulse = false
+local repGlowPulseFrame = CreateFrame("Frame", nil, nameplate)
+repGlowPulseFrame:Hide()
+repGlowPulseFrame:SetScript("OnUpdate", function(self)
+    if not repGlowPulse then self:Hide(); return end
+    local t = GetTime()
+    repGlow:SetAlpha(0.4 + 0.6 * (0.5 + 0.5 * math.sin(t * (2 * math.pi / 2.4))))
+end)
+
+local function UpdateReputationFrame()
+    local level = 1
+    if AP_FlavorManager and AP_FlavorManager.GetCurrentFactionData
+        and AP_FlavorManager.GetTierInfo then
+        local data = AP_FlavorManager.GetCurrentFactionData()
+        local tier = data and AP_FlavorManager.GetTierInfo(data)
+        if tier and tier.level then level = tier.level end
+    end
+    level = math.max(1, math.min(10, level))
+
+    if level == repFrameLevel then return end
+    repFrameLevel = level
+
+    repArt:SetTexture(REP_FRAME_PATH .. string.format("level_%02d.tga", level))
+    repArt:Show()
+
+    -- 1、3 级没有光晕；其余等级读取对应 glow 贴图
+    if level == 1 or level == 3 then
+        repGlow:Hide()
+        repGlowPulse = false
+        repGlow:SetAlpha(1)
+        repGlowPulseFrame:Hide()
+    else
+        repGlow:SetTexture(REP_FRAME_PATH .. string.format("level_%02d_glow.tga", level))
+        repGlow:Show()
+        repGlowPulse = (level == 10)
+        if repGlowPulse then
+            repGlowPulseFrame:Show()
+        else
+            repGlow:SetAlpha(1)
+            repGlowPulseFrame:Hide()
+        end
+    end
+end
 
 -- 第一个小图标（核心奥义）在下面才创建；这里先声明，供名牌刷新时同步流派图标
 local coreIcon
@@ -638,6 +710,9 @@ local function UpdateNameplate()
     plateName:SetText(rpName)
     plateFaction:SetText("<" .. factionName .. ">")
     plateFaction:SetTextColor(color.r, color.g, color.b)
+
+    -- 声望等级变了就换外框（每秒随名牌刷新检查一次，等级不变时直接返回）
+    UpdateReputationFrame()
 end
 
 -- 每次面板显示时都刷新一遍：在职业流派页改名或转投后，下次打开就是新的
@@ -1411,7 +1486,7 @@ end)
 local MINI_SIZE = 22
 local MINI_GAP = 6
 local miniRow = CreateFrame("Frame", nil, nameplate)
-miniRow:SetSize(MINI_SIZE * 4 + MINI_GAP * 3, MINI_SIZE)
+miniRow:SetSize(MINI_SIZE * 5 + MINI_GAP * 4, MINI_SIZE)
 miniRow:SetPoint("TOP", plateFaction, "BOTTOM", 0, -4)
 
 local function MakeMiniButton(index, icon, tooltipText, onClick)
@@ -1472,8 +1547,30 @@ MakeMiniButton(3, "Interface\\Icons\\Spell_Nature_Strength",
         self:SetAlpha(show and 1 or 0.5)
     end)
 
--- 4) 主界面：打开 / 关闭 /AP 面板；打开时固定切到「设定」页
-MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Book_09",
+-- 4) 表情动作卡：只切换下面的表情图标面板，
+--    上面的人物卡/名牌保持显示（和右上角 × 的行为一致）。
+--    面板关掉时图标淡出，和第三个属性图标一样。
+local emoteToggleIcon
+emoteToggleIcon = MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Note_01",
+    "表情动作：打开 / 关闭下面的表情动作卡", function(self)
+        if frame:IsShown() then
+            frame:Hide()
+        else
+            frame:Show()
+        end
+        self:SetAlpha(frame:IsShown() and 1 or 0.5)
+    end)
+
+-- × 按钮、/ape 或其它方式切换表情面板时，图标亮度也跟着变
+frame:HookScript("OnShow", function()
+    if emoteToggleIcon then emoteToggleIcon:SetAlpha(1) end
+end)
+frame:HookScript("OnHide", function()
+    if emoteToggleIcon then emoteToggleIcon:SetAlpha(0.5) end
+end)
+
+-- 5) 主界面：打开 / 关闭 /AP 面板；打开时固定切到「设定」页
+MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
     "主界面：打开 / 关闭 /AP 面板（默认设定页）", function()
         if AP_MainFrame then
             if AP_MainFrame:IsShown() then
@@ -1504,6 +1601,11 @@ local function RefreshMiniLocks()
         fateIcon:SetAlpha(fateOk and 1 or 0.35)
         fateIcon.tooltipText = fateOk and "灵魂武器：打开武器页"
             or "灵魂武器：打开武器页（第十年后）"
+    end
+
+    -- 表情动作图标跟着下面面板的显示状态淡入/淡出
+    if emoteToggleIcon then
+        emoteToggleIcon:SetAlpha(frame:IsShown() and 1 or 0.5)
     end
 end
 UI.RefreshMiniLocks = RefreshMiniLocks
@@ -2043,23 +2145,16 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         themeButtons[id] = btn
     end
 
-    -- ---------- 卡片显示开关 ----------
-    local cardToggle = CreateFrame("CheckButton", "AP_EmoteCardToggle", page, "ChatConfigCheckButtonTemplate")
-    cardToggle:SetPoint("TOPLEFT", themeRow, "BOTTOMLEFT", 0, -12)
-    local cardToggleText = _G[cardToggle:GetName() .. "Text"]
-    cardToggleText:SetText("显示表情动作卡片")
-    cardToggleText:SetFont(cardToggleText:GetFont(), 14, "")
-    cardToggleText:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    cardToggle:SetChecked(card:IsShown())
-    cardToggle:SetScript("OnClick", function(self)
-        if self:GetChecked() then UI.Show() else UI.Hide() end
-    end)
+    -- 卡片显示开关已经移到左页设定页，
+    -- 这里只负责同步存档状态和左页那个「开启人物微型卡片」的勾选。
     card:HookScript("OnShow", function()
-        cardToggle:SetChecked(true)
+        local aboutToggle = _G.AP_AboutEmoteCardToggle
+        if aboutToggle then aboutToggle:SetChecked(true) end
         EnsureEmoteDB().cardEnabled = true
     end)
     card:HookScript("OnHide", function()
-        cardToggle:SetChecked(false)
+        local aboutToggle = _G.AP_AboutEmoteCardToggle
+        if aboutToggle then aboutToggle:SetChecked(false) end
         EnsureEmoteDB().cardEnabled = false
     end)
 
@@ -2077,7 +2172,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
             block:SetPoint("TOP", anchor, "BOTTOM", 0, -6)
         else
             -- 第一块直接水平居中挂在右页顶部，避免跟着 checkbox 的窄锚点歪到左页
-            block:SetPoint("TOP", page, "TOP", 0, -84)
+            block:SetPoint("TOP", page, "TOP", 0, -50)
         end
         block:SetBackdrop({
             bgFile = "Interface\\Buttons\\WHITE8x8",
@@ -2178,7 +2273,8 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         RefreshCustomEditors()
         ApplyTheme(EnsureEmoteDB().theme)
         RefreshThemeButtons()
-        cardToggle:SetChecked(card:IsShown())
+        local aboutToggle = _G.AP_AboutEmoteCardToggle
+        if aboutToggle then aboutToggle:SetChecked(card:IsShown()) end
         modelToggle:SetChecked(EnsureEmoteDB().showModel and true or false)
     end
 
