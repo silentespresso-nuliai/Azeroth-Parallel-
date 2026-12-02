@@ -6,52 +6,43 @@ AP_DB = AP_DB or {}
 
 -- ------------------------------------------
 -- 角色隔离（小白版）：
---   同一账号下可能有多个角色，以前的命运抉择、灵魂武器、
---   职业流派声望/称谓/履历都直接挂在 AP_DB 上，会互相覆盖。
---   现在统一放进 AP_DB.charData[「服务器-角色名」]，
---   再把 AP_DB.fate / AP_DB.flavor 指向“当前角色”那一份，
---   这样所有旧代码继续读写 AP_DB.fate / AP_DB.flavor 即可，不用全改。
+--   同一账号下可能有多个角色，命运抉择、职业流派、核心培养都按角色分开存。
+--   现在用「GUID」作为 key：删除角色再建同名角色，GUID 不同，不会继承旧数据。
+--   AP_DB.fate / AP_DB.flavor / AP_DB.spotlight 只是“当前角色指针”。
 -- ------------------------------------------
-local function GetCharKey()
+local function GetCharNameKey()
     local realm = (GetRealmName and GetRealmName()) or "?"
     local name = UnitName("player") or "?"
     return realm .. "-" .. name
 end
 
--- 每个角色只认自己的数据，不做任何自动迁移。
--- 账号级 AP_DB.fate / flavor 可能是上一个角色退出时留下的副本，
--- 一旦收编给新角色就会串档；旧版本数据由管理员自己重置。
-AP_DB.charData = AP_DB.charData or {}
-local layoutKey = GetCharKey()
-local charData = AP_DB.charData[layoutKey]
-if not charData then
-    charData = {}
-    AP_DB.charData[layoutKey] = charData
+local function GetCharKey()
+    local guid = UnitGUID and UnitGUID("player")
+    if guid and guid ~= "" then
+        return "GUID-" .. guid
+    end
+    -- 极少数老客户端没有 UnitGUID，退回「服务器-角色名」
+    return GetCharNameKey()
 end
-charData.fate = charData.fate or {}
-charData.flavor = charData.flavor or {}
 
-AP_DB.fate = charData.fate
-AP_DB.flavor = charData.flavor
-
--- 核心培养（Spotlight）也按角色隔离：核心技能、熟练度、核心称谓
--- 都是角色进度，不能几个角色共用一份。
--- 账号级旧数据不做迁移：宁可让管理员重新设置，也不要把上一个角色的
--- 核心技能错误地归给当前角色。
-charData.spotlight = charData.spotlight or {}
-AP_DB.spotlight = charData.spotlight
-
--- 插件文件加载时，UnitName 偶尔可能还没切到新角色，导致 key 算错。
--- 登录事件里再核对一次：如果 key 变了，就重新绑定到正确的角色数据。
-local boundKey = layoutKey
-local rebindFrame = CreateFrame("Frame")
-rebindFrame:RegisterEvent("PLAYER_LOGIN")
-rebindFrame:SetScript("OnEvent", function()
-    -- 无条件重新绑定：插件文件加载时，客户端可能还没切到新角色，
-    -- UnitName 会返回上一个登录过的角色，按那次算出来的 key 去拿数据就会串号。
-    -- 登录事件触发时角色已经确定，以这里的 key 为准。
+-- 把当前角色的数据绑定到 AP_DB.fate / flavor / spotlight。
+-- 如果这是从旧版「服务器-角色名」key 升级上来的第一次登录，
+-- 会把旧 key 的整份数据搬到 GUID key，再删掉旧 key。
+local function BindCharData(allowMigrate)
+    AP_DB.charData = AP_DB.charData or {}
     local key = GetCharKey()
-    boundKey = key
+    local legacyKey = GetCharNameKey()
+
+    -- 只在登录事件里迁移：文件加载时 UnitName / UnitGUID
+    -- 可能分别属于不同的角色，拿它们拼 key 会搬错数据。
+    if allowMigrate
+        and key ~= legacyKey
+        and not AP_DB.charData[key]
+        and AP_DB.charData[legacyKey] then
+        AP_DB.charData[key] = AP_DB.charData[legacyKey]
+        AP_DB.charData[legacyKey] = nil
+    end
+
     local cd = AP_DB.charData[key]
     if not cd then
         cd = {}
@@ -60,10 +51,21 @@ rebindFrame:SetScript("OnEvent", function()
     cd.fate = cd.fate or {}
     cd.flavor = cd.flavor or {}
     cd.spotlight = cd.spotlight or {}
+
     AP_DB.fate = cd.fate
     AP_DB.flavor = cd.flavor
     AP_DB.spotlight = cd.spotlight
+    return key
+end
 
+BindCharData()
+
+-- 插件文件加载时 UnitName / UnitGUID 可能还没准备好；
+-- 登录事件里再绑定一次，以登录后的角色为准，并刷新各模块。
+local rebindFrame = CreateFrame("Frame")
+rebindFrame:RegisterEvent("PLAYER_LOGIN")
+rebindFrame:SetScript("OnEvent", function()
+    BindCharData(true)
     -- 重新绑定到新角色后，让各模块立刻按新数据刷新，
     -- 否则界面上会继续留着上一个角色的满级称谓、声望和核心技能。
     if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
@@ -200,6 +202,17 @@ local function SelectTab(index)
         if level < 5 then
             print("|cffffd700[AP]|r 第五年（5 级）才能选择职业流派。")
             return
+        end
+    end
+
+    -- 核心培养书签第十五年才解锁；未解锁时照常进入并显示占位，
+    -- 但聊天框也给一句提示，和职业流派书签保持一致
+    if index == 4 then
+        local level = (UnitLevel and UnitLevel("player")) or 1
+        local unlocked = level >= 15
+            and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
+        if not unlocked then
+            print("|cffffd700[AP]|r 第十五年（15 级）才能开启核心培养。")
         end
     end
 
@@ -358,14 +371,28 @@ aboutIntro:SetPoint("TOP", aboutSub, "BOTTOM", 0, -18)
 aboutIntro:SetWidth(330)
 aboutIntro:SetJustifyH("LEFT")
 aboutIntro:SetSpacing(5)
-aboutIntro:SetFont(aboutIntro:GetFont(), 14, "")
+aboutIntro:SetFont(aboutIntro:GetFont(), 15, "")
 aboutIntro:SetText("一套面向角色扮演的界面扩展：把职业、天赋与技能的官方称呼，换成符合角色种族与流派背景的说法；并提供聊天弹幕、称谓典籍、表情动作、同好名录与高光特写。\n\n所有改动只发生在本地界面，不修改服务器数据。RP 名称与流派简称只通过插件消息，在同队/同团/同会且双方都安装插件的人之间共享；可在设定页的「奇遇社交」分页关闭。")
 AP_Theme.Paint(aboutIntro, "ink")
+
+-- 表情动作卡总开关：从右页「表情动作」分页移到这里，居左
+local emoteCardToggle = CreateFrame("CheckButton", "AP_AboutEmoteCardToggle", aboutPage, "ChatConfigCheckButtonTemplate")
+emoteCardToggle:SetPoint("TOPLEFT", aboutIntro, "BOTTOMLEFT", 0, -8)
+local emoteCardToggleText = _G[emoteCardToggle:GetName() .. "Text"]
+emoteCardToggleText:SetText("开启人物微型卡片")
+emoteCardToggleText:SetFont(emoteCardToggleText:GetFont(), 13, "")
+emoteCardToggleText:SetTextColor(0.08, 0.42, 0.08)
+emoteCardToggle:SetChecked(false)
+emoteCardToggle:SetScript("OnClick", function(self)
+    if AP_EmoteUI then
+        if self:GetChecked() then AP_EmoteUI.Show() else AP_EmoteUI.Hide() end
+    end
+end)
 
 -- 分割线
 local aboutLine = aboutPage:CreateTexture(nil, "ARTWORK")
 aboutLine:SetSize(330, 1)
-aboutLine:SetPoint("TOP", aboutIntro, "BOTTOM", 0, -16)
+aboutLine:SetPoint("TOP", aboutIntro, "BOTTOM", 0, -38)
 aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 
@@ -380,7 +407,7 @@ elseif GetAddOnMetadata then
 end
 
 local aboutVersion = aboutPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-aboutVersion:SetPoint("TOP", aboutLine, "BOTTOM", 0, -12)
+aboutVersion:SetPoint("TOP", aboutLine, "BOTTOM", 0, -8)
 aboutVersion:SetText("版本：" .. addonVersion)
 aboutVersion:SetFont(aboutVersion:GetFont(), 13, "")
 AP_Theme.Paint(aboutVersion, "inkSoft")

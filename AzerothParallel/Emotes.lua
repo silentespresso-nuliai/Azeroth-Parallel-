@@ -2145,23 +2145,16 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         themeButtons[id] = btn
     end
 
-    -- ---------- 卡片显示开关 ----------
-    local cardToggle = CreateFrame("CheckButton", "AP_EmoteCardToggle", page, "ChatConfigCheckButtonTemplate")
-    cardToggle:SetPoint("TOPLEFT", themeRow, "BOTTOMLEFT", 0, -12)
-    local cardToggleText = _G[cardToggle:GetName() .. "Text"]
-    cardToggleText:SetText("显示表情动作卡片")
-    cardToggleText:SetFont(cardToggleText:GetFont(), 14, "")
-    cardToggleText:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    cardToggle:SetChecked(card:IsShown())
-    cardToggle:SetScript("OnClick", function(self)
-        if self:GetChecked() then UI.Show() else UI.Hide() end
-    end)
+    -- 卡片显示开关已经移到左页设定页，
+    -- 这里只负责同步存档状态和左页那个「开启人物微型卡片」的勾选。
     card:HookScript("OnShow", function()
-        cardToggle:SetChecked(true)
+        local aboutToggle = _G.AP_AboutEmoteCardToggle
+        if aboutToggle then aboutToggle:SetChecked(true) end
         EnsureEmoteDB().cardEnabled = true
     end)
     card:HookScript("OnHide", function()
-        cardToggle:SetChecked(false)
+        local aboutToggle = _G.AP_AboutEmoteCardToggle
+        if aboutToggle then aboutToggle:SetChecked(false) end
         EnsureEmoteDB().cardEnabled = false
     end)
 
@@ -2179,7 +2172,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
             block:SetPoint("TOP", anchor, "BOTTOM", 0, -6)
         else
             -- 第一块直接水平居中挂在右页顶部，避免跟着 checkbox 的窄锚点歪到左页
-            block:SetPoint("TOP", page, "TOP", 0, -84)
+            block:SetPoint("TOP", page, "TOP", 0, -50)
         end
         block:SetBackdrop({
             bgFile = "Interface\\Buttons\\WHITE8x8",
@@ -2280,7 +2273,8 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         RefreshCustomEditors()
         ApplyTheme(EnsureEmoteDB().theme)
         RefreshThemeButtons()
-        cardToggle:SetChecked(card:IsShown())
+        local aboutToggle = _G.AP_AboutEmoteCardToggle
+        if aboutToggle then aboutToggle:SetChecked(card:IsShown()) end
         modelToggle:SetChecked(EnsureEmoteDB().showModel and true or false)
     end
 
