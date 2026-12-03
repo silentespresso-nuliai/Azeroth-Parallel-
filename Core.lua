@@ -160,8 +160,8 @@ AP_Tabs = {}
 AP_Panels = {}
 -- 视觉顺序 → 实际面板号：核心培养（面板 4）排第三，灵魂武器（面板 3）排最后
 local tabPage = { 1, 2, 4, 3 }
-local tabNames = { "设定", "职业流派", "命运抉择", "核心奥义" }          -- 按面板号命名
-local tabLabels = { "设定", "职业\n流派", "核心\n培养", "命运\n抉择" } -- 按视觉顺序
+local tabNames = { "设定", "职业流派", "灵魂武器", "核心奥义" }          -- 按面板号命名
+local tabLabels = { "设定", "职业\n流派", "核心\n培养", "灵魂\n武器" } -- 按视觉顺序
 -- 颜色/花纹仍按面板号：设定 / 职业流派 / 预留 / 核心奥义
 local tabColors = {
     { 0.70, 0.17, 0.15 },   -- 红：设定（龙纹）
@@ -203,6 +203,8 @@ local function SelectTab(index)
     if index == 4 and AP_RefreshCoreLock then AP_RefreshCoreLock() end
     -- 进入灵魂武器页时重算待选，18/19 级要看流派称谓等级
     if index == 3 and AP_Fate and AP_Fate.RefreshPending then AP_Fate.RefreshPending() end
+    -- 每次进入设定页，右页子书签都回到第一个「命运抉择」
+    if index == 1 and AP_SelectSettingsTab then AP_SelectSettingsTab("fate") end
 
     -- 职业流派书签 5 级才解锁；没到等级时点了只提示，不切页
     if index == 2 then
@@ -247,6 +249,9 @@ local function SelectTab(index)
             AP_Panels[pageIndex]:Hide()
         end
     end
+
+    -- 顶部正中徽章里的角色头像只在「设定 → 命运抉择」时显示
+    if AP_UpdateFatePortrait then AP_UpdateFatePortrait() end
 end
 
 -- 给其他模块（例如称谓典籍里的“前往核心培养”按钮）切页用
@@ -377,8 +382,8 @@ local aboutIntro = aboutPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 aboutIntro:SetPoint("TOP", aboutSub, "BOTTOM", 0, -18)
 aboutIntro:SetWidth(330)
 aboutIntro:SetJustifyH("LEFT")
-aboutIntro:SetSpacing(5)
-aboutIntro:SetFont(aboutIntro:GetFont(), 15, "")
+aboutIntro:SetSpacing(3)
+aboutIntro:SetFont(aboutIntro:GetFont(), 14, "")
 aboutIntro:SetText("一套面向角色扮演的界面扩展：把职业、天赋与技能的官方称呼，换成符合角色种族与流派背景的说法；并提供聊天弹幕、称谓典籍、表情动作、同好名录与高光特写。\n\n所有改动只发生在本地界面，不修改服务器数据。RP 名称与流派简称只通过插件消息，在同队/同团/同会且双方都安装插件的人之间共享；可在设定页的「奇遇社交」分页关闭。")
 AP_Theme.Paint(aboutIntro, "ink")
 
@@ -396,10 +401,39 @@ emoteCardToggle:SetScript("OnClick", function(self)
     end
 end)
 
--- 分割线
+-- 正面形象总开关：原来的「正面形象」分页取消，勾选项搬到左页这里。
+-- 用绿色字和「开启人物微型卡片」保持一致，一眼看出都是表情卡相关开关。
+local aboutModelToggle = CreateFrame("CheckButton", "AP_ModelToggle", aboutPage, "ChatConfigCheckButtonTemplate")
+aboutModelToggle:SetPoint("TOPLEFT", emoteCardToggle, "BOTTOMLEFT", 0, -2)
+local aboutModelToggleText = _G[aboutModelToggle:GetName() .. "Text"]
+aboutModelToggleText:SetText("开启正面形象（施法时显示）")
+aboutModelToggleText:SetFont(aboutModelToggleText:GetFont(), 13, "")
+aboutModelToggleText:SetTextColor(0.08, 0.42, 0.08)
+aboutModelToggle:SetChecked(false)
+aboutModelToggle:SetScript("OnClick", function(self)
+    -- 存档还没注入时先兜底建表，避免点到空值报错
+    AP_DB = AP_DB or {}
+    AP_DB.emote = AP_DB.emote or {}
+    AP_DB.emote.showModel = self:GetChecked() and true or false
+    if AP_EmoteUI and AP_EmoteUI.RefreshModel then AP_EmoteUI.RefreshModel() end
+end)
+
+-- 聊天弹幕总开关：关掉后弹幕不再接收，右缘的聊天弹幕书签也会淡化、不可点击。
+local aboutDanmakuToggle = CreateFrame("CheckButton", "AP_AboutDanmakuToggle", aboutPage, "ChatConfigCheckButtonTemplate")
+aboutDanmakuToggle:SetPoint("TOPLEFT", aboutModelToggle, "BOTTOMLEFT", 0, -2)
+local aboutDanmakuToggleText = _G[aboutDanmakuToggle:GetName() .. "Text"]
+aboutDanmakuToggleText:SetText("开启聊天弹幕")
+aboutDanmakuToggleText:SetFont(aboutDanmakuToggleText:GetFont(), 13, "")
+aboutDanmakuToggleText:SetTextColor(0.08, 0.42, 0.08)
+aboutDanmakuToggle:SetChecked(false)
+aboutDanmakuToggle:SetScript("OnClick", function(self)
+    if AP_SetDanmakuEnabled then AP_SetDanmakuEnabled(self:GetChecked()) end
+end)
+
+-- 分割线：排在三个开关下面，后面的版本/作者信息自动跟着下移
 local aboutLine = aboutPage:CreateTexture(nil, "ARTWORK")
 aboutLine:SetSize(330, 1)
-aboutLine:SetPoint("TOP", aboutIntro, "BOTTOM", 0, -38)
+aboutLine:SetPoint("TOPLEFT", aboutDanmakuToggle, "BOTTOMLEFT", 0, -6)
 aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 
@@ -414,19 +448,19 @@ elseif GetAddOnMetadata then
 end
 
 local aboutVersion = aboutPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-aboutVersion:SetPoint("TOP", aboutLine, "BOTTOM", 0, -8)
+aboutVersion:SetPoint("TOP", aboutLine, "BOTTOM", 0, -6)
 aboutVersion:SetText("版本：" .. addonVersion)
 aboutVersion:SetFont(aboutVersion:GetFont(), 13, "")
 AP_Theme.Paint(aboutVersion, "inkSoft")
 
 local aboutAuthor = aboutPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-aboutAuthor:SetPoint("TOP", aboutVersion, "BOTTOM", 0, -6)
+aboutAuthor:SetPoint("TOP", aboutVersion, "BOTTOM", 0, -4)
 aboutAuthor:SetText("作者：" .. BRAND.author)
 aboutAuthor:SetFont(aboutAuthor:GetFont(), 13, "")
 AP_Theme.Paint(aboutAuthor, "inkSoft")
 
 local aboutStatement = aboutPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-aboutStatement:SetPoint("TOP", aboutAuthor, "BOTTOM", 0, -14)
+aboutStatement:SetPoint("TOP", aboutAuthor, "BOTTOM", 0, -10)
 aboutStatement:SetWidth(330)
 aboutStatement:SetJustifyH("LEFT")
 aboutStatement:SetSpacing(4)
@@ -535,8 +569,11 @@ local function CreateCopyLink(label, url, anchor, yOffset)
     return btn
 end
 
-local ngaLink = CreateCopyLink("NGA", BRAND.nga, aboutStatement, -18)
-local xhsLink = CreateCopyLink("XHS", BRAND.xhs, ngaLink, -4)
+local ngaLink = CreateCopyLink("NGA", BRAND.nga, aboutStatement, -12)
+local xhsLink = CreateCopyLink("XHS", BRAND.xhs, ngaLink, -2)
+
+-- 给 Fate.lua 用：抉择记录的滚动区底边要和这条 XHS 链接底边对齐
+AP_AboutXhsLink = xhsLink
 
 -- 软防伪：签名不匹配时只警告，不影响插件功能
 local function CheckBrand()
@@ -776,11 +813,12 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         AP_DB.flavor.currentClass = classFile
         AP_DB.flavor.previewClass = classFile
         if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+        if AP_RefreshBirthTraitBox then AP_RefreshBirthTraitBox() end
         if AP_Fate and AP_Fate.RefreshPending then AP_Fate.RefreshPending() end
         if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
         if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
         if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
-        print("|cffffd700[AP]|r 已清空当前角色的命运抉择、职业流派和核心培养数据。")
+        print("|cffffd700[AP]|r 已清空当前角色的命运抉择、出生资质、职业流派和核心培养数据。")
         return
     end
     -- /AP emote：开关“表情动作”图标面板（也可以直接输入 /ape）

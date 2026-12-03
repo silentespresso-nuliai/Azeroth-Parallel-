@@ -8,7 +8,7 @@
 --   4. 选完之后永久记录，不可以改；弹窗不会写进书页；
 --   5. 书页第四个书签（现在叫「灵魂武器」）：
 --        左页 → 灵魂武器；
---        右页 → 记录玩家做过的每一次抉择。
+--        右页 → 留空（抉择记录已搬到「设定 → 命运抉择」子书架）。
 --   6. 以后加新职业时，只要在 CLASS_CONFIGS 里补一份配置；
 --      加新等级时，往该职业的 levels 里补数据即可。
 --
@@ -55,6 +55,221 @@ local ATTRIBUTE_NAMES = {
     bravery = "勇猛",
     cunning = "狡诈",
 }
+
+-- ==========================================
+-- 命中注定：创建角色时随机抽取的资质
+-- ==========================================
+-- 每个角色只抽一次并存进 AP_DB.fate.birthTrait；通用 10 个 + 本职业 2 个，
+-- 默认等概率。属性加成只进设定页雷达图，不改变灵魂武器和危机判定。
+AP_BirthTraits = {
+    -- 通用
+    allrounder = { name = "全能者", effect = "幸运、魅力、勇猛、狡诈全部 +1。",
+        text = "你什么都会一点，什么都不精。但在艾泽拉斯，全能就是生存的资本。",
+        attr = { ["幸运"] = 1, ["魅力"] = 1, ["勇猛"] = 1, ["狡诈"] = 1 } },
+    favored = { name = "天命之子", effect = "幸运 +3。",
+        text = "你走路都能踢到宝箱，连暗影都对你青睐有加。世界仿佛围着你转。",
+        attr = { ["幸运"] = 3 } },
+    charmer = { name = "交际花", effect = "魅力 +3。",
+        text = "也许你不能打，但只要一个眼神，敌人都会心甘情愿放下武器听你忽悠。",
+        attr = { ["魅力"] = 3 } },
+    warmachine = { name = "战争机器", effect = "勇猛 +3。",
+        text = "遇到困难？把挡路的全劈了，困难就解决了。你的字典里没有“退后”。",
+        attr = { ["勇猛"] = 3 } },
+    oldfox = { name = "老油条", effect = "狡诈 +3。",
+        text = "你在这片大陆上混了很久，比起正面硬刚，你更擅长“兵不厌诈”。",
+        attr = { ["狡诈"] = 3 } },
+    grindking = { name = "卷王之王", effect = "技能熟练度获取速度 +5%。",
+        text = "别人在睡觉，你在练木桩。你发誓要把每一个技能练到满级。",
+        skill = 0.05 },
+    officehunter = { name = "官迷", effect = "流派声望获取速度 +5%。",
+        text = "你天生就懂得如何讨好长老。在组织里，你永远是最快晋升的那个。",
+        rep = 0.05 },
+    mastercraft = { name = "神匠", effect = "灵魂专武耐久度上限 +2（10 → 12）。",
+        text = "你花重金给武器做了最顶级的保养，它比别人的更抗造。",
+        durability = 2 },
+    latebloom = { name = "大器晚成", effect = "初始四维全为 0，但每升一级四维各 +1。",
+        text = "你起步比所有人都慢，但你的潜力深不见底。莫欺少年穷！",
+        latebloom = true },
+    crippled = { name = "天残", effect = "四维全为 0。限制：流派只能选择「中立」。",
+        text = "被所有正统组织拒之门外。你一无所有，唯有一条烂命。去泥沼里挣扎吧，这是你唯一的出路。",
+        crippled = true },
+
+    -- 德鲁伊
+    naturefriend = { name = "自然之友", effect = "勇猛 +1，魅力 +1。",
+        text = "你生来就能听懂林间的低语，野兽在你面前总是异常温顺。",
+        attr = { ["勇猛"] = 1, ["魅力"] = 1 }, class = "DRUID" },
+    wildblood = { name = "狂野之血", effect = "勇猛 +2。",
+        text = "你的血液里流淌着原始的狂怒，一旦变形，连你自己都害怕。",
+        attr = { ["勇猛"] = 2 }, class = "DRUID" },
+
+    -- 圣骑士
+    chosenlight = { name = "圣光选民", effect = "魅力 +2。",
+        text = "你的信仰无比虔诚，圣光的光芒在你身上总是比旁人更耀眼。",
+        attr = { ["魅力"] = 2 }, class = "PALADIN" },
+    ascetic = { name = "苦修者", effect = "勇猛 +1，狡诈 +1。",
+        text = "你深知对付邪恶不能只靠光明正大，你曾在暗处受过常人无法忍受的折磨。",
+        attr = { ["勇猛"] = 1, ["狡诈"] = 1 }, class = "PALADIN" },
+
+    -- 牧师
+    merciful = { name = "悲悯之心", effect = "魅力 +2。",
+        text = "你见不得世间疾苦，你的治疗如春风化雨，总能让绝望的人重拾希望。",
+        attr = { ["魅力"] = 2 }, class = "PRIEST" },
+    voidscholar = { name = "虚空学者", effect = "狡诈 +2。",
+        text = "你窥探过暗影的深渊，你知道如何用敌人的恐惧来滋养自己的信仰。",
+        attr = { ["狡诈"] = 2 }, class = "PRIEST" },
+
+    -- 术士
+    demonpact = { name = "恶魔契约者", effect = "幸运 +2。",
+        text = "你签下了一份危险但暴利的契约，恶魔的低语总能在关键时刻给你启发。",
+        attr = { ["幸运"] = 2 }, class = "WARLOCK" },
+    cursemaster = { name = "诅咒大师", effect = "狡诈 +2。",
+        text = "明刀易躲，暗咒难防。你最喜欢看敌人在无声无息中绝望死去。",
+        attr = { ["狡诈"] = 2 }, class = "WARLOCK" },
+
+    -- 法师
+    prodigy = { name = "魔法天才", effect = "技能熟练度获取速度 +3%。",
+        text = "别人苦读十年的法典，你翻一晚就懂了。知识是你最锋利的武器。",
+        skill = 0.03, class = "MAGE" },
+    arcaneflow = { name = "奥术洪流", effect = "幸运 +1，勇猛 +1。",
+        text = "你的魔力回路天生宽阔，施法时总伴随着华丽而致命的法术暴击。",
+        attr = { ["幸运"] = 1, ["勇猛"] = 1 }, class = "MAGE" },
+
+    -- 战士
+    ironwill = { name = "钢铁意志", effect = "勇猛 +1，魅力 +1。",
+        text = "你哪怕浑身是血也绝不倒下，你的存在本身就是战友的定海神针。",
+        attr = { ["勇猛"] = 1, ["魅力"] = 1 }, class = "WARRIOR" },
+    tactician = { name = "战术大师", effect = "狡诈 +2。",
+        text = "真正的战士靠脑子打仗。你总是能一眼看穿敌人的破绽。",
+        attr = { ["狡诈"] = 2 }, class = "WARRIOR" },
+
+    -- 潜行者
+    shadowpet = { name = "暗影宠儿", effect = "幸运 +2。",
+        text = "你藏在阴影里时，连命运都找不到你。你总能摸到别人摸不到的好东西。",
+        attr = { ["幸运"] = 2 }, class = "ROGUE" },
+    deadlypoison = { name = "致命毒药", effect = "狡诈 +2。",
+        text = "你不仅用刀杀人，还用毒。被你盯上的猎物，从来没有活过第二天的。",
+        attr = { ["狡诈"] = 2 }, class = "ROGUE" },
+
+    -- 猎人
+    sharpshooter = { name = "神射手", effect = "幸运 +2。",
+        text = "你的箭仿佛长了眼睛，闭着眼睛都能射中猎物的要害。",
+        attr = { ["幸运"] = 2 }, class = "HUNTER" },
+    beastguard = { name = "兽群守护", effect = "魅力 +2。",
+        text = "你和你的宠物有着超越语言的默契，任何人都无法离间你们。",
+        attr = { ["魅力"] = 2 }, class = "HUNTER" },
+
+    -- 萨满
+    elementalfriend = { name = "元素亲和", effect = "勇猛 +1，幸运 +1。",
+        text = "风暴为你欢呼，大地为你震颤，元素把你当成最宠爱的孩子。",
+        attr = { ["勇猛"] = 1, ["幸运"] = 1 }, class = "SHAMAN" },
+    ancestorblessing = { name = "先祖祝福", effect = "魅力 +2。",
+        text = "你的祖灵从未离开。在黑暗中，那些古老的声音会指引你。",
+        attr = { ["魅力"] = 2 }, class = "SHAMAN" },
+}
+
+AP_BirthTraitUniversal = {
+    "allrounder", "favored", "charmer", "warmachine", "oldfox",
+    "grindking", "officehunter", "mastercraft", "latebloom", "crippled",
+}
+AP_BirthTraitByClass = {
+    DRUID   = { "naturefriend", "wildblood" },
+    PALADIN = { "chosenlight", "ascetic" },
+    PRIEST  = { "merciful", "voidscholar" },
+    WARLOCK = { "demonpact", "cursemaster" },
+    MAGE    = { "prodigy", "arcaneflow" },
+    WARRIOR = { "ironwill", "tactician" },
+    ROGUE   = { "shadowpet", "deadlypoison" },
+    HUNTER  = { "sharpshooter", "beastguard" },
+    SHAMAN  = { "elementalfriend", "ancestorblessing" },
+}
+
+function AP_GetBirthTrait()
+    local id = AP_DB and AP_DB.fate and AP_DB.fate.birthTrait
+    return id and AP_BirthTraits[id] or nil
+end
+
+function AP_GetBirthTraitSkillBonus()
+    local t = AP_GetBirthTrait()
+    return t and t.skill or 0
+end
+
+function AP_GetBirthTraitRepBonus()
+    local t = AP_GetBirthTrait()
+    return t and t.rep or 0
+end
+
+function AP_GetBirthTraitDurabilityBonus()
+    local t = AP_GetBirthTrait()
+    return t and t.durability or 0
+end
+
+function AP_IsCrippledTrait()
+    local t = AP_GetBirthTrait()
+    return (t and t.crippled) and true or false
+end
+
+function AP_IsNeutralFactionID(factionID)
+    local classToken = AP_DB and AP_DB.flavor and AP_DB.flavor.currentClass
+    local data = classToken and AP_FlavorData and AP_FlavorData[classToken]
+    if not data or not factionID then return false end
+    for _, f in ipairs(data.factions or {}) do
+        if f.id == factionID then return f.reqFaction == "Neutral" end
+    end
+    return false
+end
+
+function AP_HasNeutralFaction()
+    local classToken = AP_DB and AP_DB.flavor and AP_DB.flavor.currentClass
+    local data = classToken and AP_FlavorData and AP_FlavorData[classToken]
+    if not data then return false end
+    for _, f in ipairs(data.factions or {}) do
+        if f.reqFaction == "Neutral" then return true end
+    end
+    return false
+end
+
+-- 抽一次并保存。老角色首次登录也会补抽；抽到天残时确保他有中立流派可走。
+function AP_EnsureBirthTrait()
+    EnsureFateDB()
+    local existing = AP_DB.fate.birthTrait
+    if existing and AP_BirthTraits[existing] then return existing end
+
+    local classToken = (AP_DB.flavor and AP_DB.flavor.currentClass)
+        or select(2, UnitClass("player"))
+    local pool = {}
+    for _, id in ipairs(AP_BirthTraitUniversal) do pool[#pool + 1] = id end
+    local extra = classToken and AP_BirthTraitByClass[classToken]
+    if extra then
+        for _, id in ipairs(extra) do pool[#pool + 1] = id end
+    end
+
+    -- 天残的前置条件：本职业有中立流派；已经选了非中立流派的老角色不抽天残
+    local hasIdentity = AP_DB.fate.factionChosen
+        or (AP_DB.fate.choices and AP_DB.fate.choices[5])
+    local current = AP_DB.flavor and AP_DB.flavor.currentFaction
+    local nonNeutralIdentity = hasIdentity and current
+        and not AP_IsNeutralFactionID(current)
+    if not AP_HasNeutralFaction() or nonNeutralIdentity then
+        local filtered = {}
+        for _, id in ipairs(pool) do
+            if id ~= "crippled" then filtered[#filtered + 1] = id end
+        end
+        if #filtered > 0 then pool = filtered end
+    end
+
+    local chosen = pool[math.random(#pool)]
+    AP_DB.fate.birthTrait = chosen
+    AP_DB.fate.birthTraitRevealed = true
+    local trait = AP_BirthTraits[chosen]
+    -- 神匠：给初始耐久直接抬到 12
+    if trait and trait.durability then
+        local dur = AP_DB.fate.durability
+        if not dur or dur <= 10 then
+            AP_DB.fate.durability = 10 + trait.durability
+        end
+    end
+    return chosen
+end
 
 -- 第十年的灵魂武器：按 5 级选定的流派生成名字与描述。
 local WEAPONS = {
@@ -198,25 +413,25 @@ local LEVEL_DATA = {
         mode = "hometown",
         factions = {
             Cenarius = {
-                title = "塞纳里奥",
+                title = "月光林地的低语",
                 icon = "Interface\\Icons\\INV_Staff_13",
                 textHome = "你生来便流淌着月光，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你随着难民来到了这里，玛法里奥的视线恰好落在了你身上。",
             },
             Runetotem = {
-                title = "符文图腾",
+                title = "大地母亲的青睐",
                 icon = "Interface\\Icons\\INV_Hammer_04",
                 textHome = "你生来便流淌着大地的血液，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你随着难民来到了这里，大地母亲的视线恰好落在了你身上。",
             },
             Loa = {
-                title = "洛阿德鲁伊",
+                title = "洛阿神谕的丛林",
                 icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
                 textHome = "你生来便流淌着神灵的契约，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你随着难民来到了这里，洛阿的视线恰好落在了你身上。",
             },
             Nightclaw = {
-                title = "夜爪德鲁伊",
+                title = "影风森林的夜色",
                 icon = "Interface\\Icons\\INV_Weapon_ShortBlade_15",
                 textHome = "你生来便流淌着荒野的低语，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你随着难民来到了这里，高等精灵长老的视线恰好落在了你身上。",
@@ -921,25 +1136,25 @@ local PALADIN_LEVELS = {
         mode = "hometown",
         factions = {
             SilverHand = {
-                title = "白银之手",
+                title = "圣光初照的故土",
                 icon = "Interface\\Icons\\INV_Hammer_01",
                 textHome = "你生来便在圣光的钟声里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你被一名白银之手骑士收养，他的视线恰好落在了你身上。",
             },
             Sunwalker = {
-                title = "烈日行者",
+                title = "烈日下的金黄沙丘",
                 icon = "Interface\\Icons\\Spell_Holy_HolyBolt",
                 textHome = "你生来便追逐着草原的晨曦，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你随商队走进了莫高雷，太阳神安舍的视线恰好落在了你身上。",
             },
             UndeadPaladin = {
-                title = "灰烬誓约",
+                title = "灰烬墓园的收留",
                 icon = "Interface\\Icons\\Spell_Shadow_DeathCoil",
                 textHome = "你生来便背负着未散的誓言，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但死亡没能带走你全部的东西，灰烬里那点光恰好落在了你身上。",
             },
             LoneOath = {
-                title = "独行誓者",
+                title = "孤灯照亮的荒原",
                 icon = "Interface\\Icons\\Spell_Holy_SealOfSalvation",
                 textHome = "你生来便不属于任何旗帜，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但你从不觉得自己属于哪里，孤灯恰好照在了你身上。",
@@ -1208,25 +1423,25 @@ local PRIEST_LEVELS = {
         mode = "hometown",
         factions = {
             HolyChurch = {
-                title = "圣光牧师",
+                title = "圣光教堂的钟声",
                 icon = "Interface\\Icons\\Spell_Holy_HolyBolt",
                 textHome = "你生来便在圣光的钟声里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你被教会收养，晨祷的钟声恰好为你响起。",
             },
             MoonPriestess = {
-                title = "月之女祭司",
+                title = "月光圣殿的静谧",
                 icon = "Interface\\Icons\\Spell_Nature_StarFall",
                 textHome = "你生来便沐浴在月光里，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场迁徙把你带到了泰达希尔，艾露恩的月光恰好落在了你身上。",
             },
             ShadowPriest = {
-                title = "遗忘之影",
+                title = "暗影低语的栖身",
                 icon = "Interface\\Icons\\Spell_Shadow_Shadowform",
                 textHome = "你生来便听得见暗影里的低语，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但死亡没有带走你全部的听觉，暗影里的低语恰好叫了你的名字。",
             },
             VoodooPriest = {
-                title = "巫毒祭司",
+                title = "巫毒鼓声的召唤",
                 icon = "Interface\\Icons\\Spell_Nature_Polymorph",
                 textHome = "你生来便听着洛阿的鼓声长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场风暴把你带到了回音群岛，洛阿的鼓声恰好为你响了一次。",
@@ -1442,31 +1657,31 @@ local WARLOCK_LEVELS = {
         mode = "hometown",
         factions = {
             StandardWarlock = {
-                title = "契约术士",
+                title = "旧书页上的契约",
                 icon = "Interface\\Icons\\Spell_Shadow_ShadowBolt",
                 textHome = "你生来便听得见契约在耳边翻页，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场交易把你带到了术士的圈子，某份契约恰好写上了你的名字。",
             },
             Necromancer = {
-                title = "死灵法师",
+                title = "墓园深处的低语",
                 icon = "Interface\\Icons\\Spell_Shadow_RaiseDead",
                 textHome = "你生来便对死亡之后的世界好奇，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一次瘟疫让你离死亡太近，骸骨的低语恰好被你听见。",
             },
             ShadowCouncil = {
-                title = "暗影议会",
+                title = "暗影集会的邀请",
                 icon = "Interface\\Icons\\Spell_Shadow_DemonicTactics",
                 textHome = "你生来便在邪能的阴影里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但暗影议会的密使看中了你的手艺，把你带进了那间没有窗的屋子。",
             },
             SuccubusFan = {
-                title = "魅魔常客",
+                title = "玫瑰色的诱惑",
                 icon = "Interface\\Icons\\Spell_Shadow_SummonSuccubus",
                 textHome = "你生来便对某位恶魔念念不忘，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一次失败的召唤让她注意到了你，那句「你又来了」恰好落在你耳边。",
             },
             LegionCultist = {
-                title = "军团信徒",
+                title = "邪能裂隙的呼唤",
                 icon = "Interface\\Icons\\INV_Misc_Orb_01",
                 textHome = "你生来便相信这世界终将燃烧，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一支军团信徒的布道恰好说中了你心里最暗的那句话。",
@@ -1672,19 +1887,19 @@ local MAGE_LEVELS = {
         mode = "hometown",
         factions = {
             StandardMage = {
-                title = "肯瑞托学者",
+                title = "紫罗兰书库的灯火",
                 icon = "Interface\\Icons\\INV_Misc_Book_09",
                 textHome = "你生来便在达拉然的走廊里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场战争把你带到了达拉然，肯瑞托的图书馆恰好向你开了门。",
             },
             WildMage = {
-                title = "流浪奥术士",
+                title = "荒野法阵的余辉",
                 icon = "Interface\\Icons\\Spell_Fire_FireBolt02",
                 textHome = "你生来便在规则的缝隙里摸索魔法，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一次意外让你看见了不该看的法术，从此再也放不下。",
             },
             MercenaryMage = {
-                title = "雇佣兵法师",
+                title = "佣兵营地的篝火",
                 icon = "Interface\\Icons\\INV_Misc_Coin_02",
                 textHome = "你生来便知道魔法可以卖钱，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一张悬赏单恰好需要一个会放火的人。",
@@ -1877,25 +2092,25 @@ local WARRIOR_LEVELS = {
         mode = "hometown",
         factions = {
             StandardWarrior = {
-                title = "狮盾近卫",
+                title = "狮旗飘扬的故乡",
                 icon = "Interface\\Icons\\INV_Sword_04",
                 textHome = "你生来便在联盟的号角声里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场战役让你站进了联盟的队列，军旗恰好在你面前升起。",
             },
             HordeWarrior = {
-                title = "血旗战士",
+                title = "战鼓与血旗的回响",
                 icon = "Interface\\Icons\\INV_Axe_04",
                 textHome = "你生来便在部落的血旗下长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场厮杀让你和部落的战士背靠背活了下来，血旗恰好没有倒。",
             },
             MercenaryWarrior = {
-                title = "自由佣兵",
+                title = "佣兵营地的号角",
                 icon = "Interface\\Icons\\INV_Misc_Coin_01",
                 textHome = "你生来便知道刀剑可以换钱，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一张合同恰好需要一个能打的人。",
             },
             TavernBrawler = {
-                title = "酒馆打手",
+                title = "酒馆后巷的喧闹",
                 icon = "Interface\\Icons\\INV_Mace_01",
                 textHome = "你生来便知道拳头能解决大多数问题，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一间酒馆的老板娘恰好缺一个能把人扔出去的家伙。",
@@ -2091,25 +2306,25 @@ local ROGUE_LEVELS = {
         mode = "hometown",
         factions = {
             SI7 = {
-                title = "军情七处",
+                title = "雨巷里的暗号",
                 icon = "Interface\\Icons\\INV_ThrowingKnife_04",
                 textHome = "你生来便在暴风城的阴影里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一次任务让你被军情七处看中，那扇没有门牌的门恰好为你开了。",
             },
             Uncrowned = {
-                title = "无冕者密探",
+                title = "无冕者的耳语",
                 icon = "Interface\\Icons\\Ability_Stealth",
                 textHome = "你生来便属于部落的阴影，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场交易让你和无冕者搭上了线，他们没有问你的名字。",
             },
             Pirate = {
-                title = "血帆海盗",
+                title = "血帆甲板的咸风",
                 icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
                 textHome = "你生来便闻得到海风里的自由，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一艘黑帆船恰好在你走投无路时靠了岸。",
             },
             Scoundrel = {
-                title = "无耻混蛋",
+                title = "下城区的小巷",
                 icon = "Interface\\Icons\\Ability_BackStab",
                 textHome = "你生来便不讲规矩，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一次顺手牵羊让你认识了城里最不要脸的那群人。",
@@ -2355,31 +2570,31 @@ local HUNTER_LEVELS = {
         mode = "hometown",
         factions = {
             Ranger = {
-                title = "游侠",
+                title = "林间游侠的足迹",
                 icon = "Interface\\Icons\\INV_Weapon_Bow_07",
                 textHome = "你生来便在林间的小路上长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一位老游侠恰好在你迷路时经过，把你带上了路。",
             },
             Rifleman = {
-                title = "火枪手",
+                title = "硝烟中的山谷",
                 icon = "Interface\\Icons\\INV_Weapon_Rifle_01",
                 textHome = "你生来便听着枪声长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但铁炉堡的靶场恰好缺一个不怕响的人。",
             },
             ShadowHunter = {
-                title = "暗影猎手",
+                title = "暗影丛林的猎场",
                 icon = "Interface\\Icons\\Ability_Hunter_MarkedForDeath",
                 textHome = "你生来便听得见洛阿的指引，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但丛林里的洛阿恰好叫了你的名字。",
             },
             WildHunter = {
-                title = "独行猎手",
+                title = "荒野猎手的篝火",
                 icon = "Interface\\Icons\\Ability_Hunter_BeastCall",
                 textHome = "你生来便属于荒野，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但荒野恰好接纳了一个无处可去的人。",
             },
             Sentinel = {
-                title = "哨兵",
+                title = "哨塔上的月光",
                 icon = "Interface\\Icons\\Ability_Hunter_EagleEye",
                 textHome = "你生来便习惯在夜里睁着眼，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但边境的哨塔恰好缺一个守夜的人。",
@@ -2643,43 +2858,43 @@ local SHAMAN_LEVELS = {
         mode = "hometown",
         factions = {
             StandardShaman = {
-                title = "先祖萨满",
+                title = "先祖之魂的低语",
                 icon = "Interface\\Icons\\Spell_Nature_AncestralGuardian",
                 textHome = "你生来便在先祖的低语里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一位老萨满恰好在你迷路时点燃了篝火，先祖的名字从火里传出来。",
             },
             EarthenRing = {
-                title = "大地之环",
+                title = "大地之环的召唤",
                 icon = "Interface\\Icons\\Spell_Nature_StrengthOfEarthTotem02",
                 textHome = "你生来便听得见大地的呼吸，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但大地之环的使者恰好路过，问了你一个问题。",
             },
             SpiritWalker = {
-                title = "灵魂行者",
+                title = "灵魂之雾的指引",
                 icon = "Interface\\Icons\\Spell_Nature_SpiritWolf",
                 textHome = "你生来便行走在两个世界之间，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一次濒死的经历让你听见了先祖的呼唤。",
             },
             ShamanPriest = {
-                title = "萨满祭司",
+                title = "黑风中的祷词",
                 icon = "Interface\\Icons\\Spell_Nature_ChainLightning",
                 textHome = "你生来便在部族的战鼓边长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但部族的萨满恰好需要一个能扛起图腾的人。",
             },
             WitchDoctor = {
-                title = "巫医",
+                title = "巫毒鼓点的召唤",
                 icon = "Interface\\Icons\\Spell_Nature_Polymorph",
                 textHome = "你生来便闻得到药罐和香灰的味道，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一位巫医恰好需要一个不怕面具的学徒。",
             },
             Wildhammer = {
-                title = "蛮锤氏族",
+                title = "风暴之锤的故乡",
                 icon = "Interface\\Icons\\INV_Hammer_04",
                 textHome = "你生来便在鹰巢山的风里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一只狮鹫恰好在你头顶落了下来。",
             },
             Windspeaker = {
-                title = "塑风者",
+                title = "风中传来的名字",
                 icon = "Interface\\Icons\\Spell_Nature_Cyclone",
                 textHome = "你生来便听得懂风的语气，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场风暴恰好在你面前停了下来。",
@@ -2902,6 +3117,8 @@ do
         AP_DB.fate.weapon = nil
         AP_DB.fate.factionChosen = nil
         AP_DB.fate.alienFaction = nil
+        AP_DB.fate.birthTrait = nil
+        AP_DB.fate.birthTraitRevealed = nil
         AP_DB.fate.debuffs = {}
         AP_DB.fate.durability = 10
         AP_DB.fate.repairQuestCount = 0
@@ -2914,13 +3131,26 @@ do
     PurgeForeignFate()
 end
 
--- 中文数字，用于「第一年 / 第二年」这种标题。
-local CN_NUM = { "零", "一", "二", "三", "四", "五", "六", "七", "八", "九" }
-local function LevelToYearText(level)
-    if level < 10 then
-        return "第" .. (CN_NUM[level + 1] or tostring(level)) .. "年"
+-- 中文数字，用于「第一年 / 第十年 / 第二十五年」这种标题。
+-- 所有等级都用汉字，不再出现「第 10 年」这种阿拉伯数字。
+local CN_DIGITS = { "零", "一", "二", "三", "四", "五", "六", "七", "八", "九" }
+local function ChineseNumber(n)
+    if n < 10 then
+        return CN_DIGITS[n + 1] or tostring(n)
+    elseif n < 20 then
+        local ones = n % 10
+        if ones == 0 then return "十" end
+        return "十" .. CN_DIGITS[ones + 1]
+    elseif n < 100 then
+        local tens, ones = math.floor(n / 10), n % 10
+        local text = CN_DIGITS[tens + 1] .. "十"
+        if ones > 0 then text = text .. CN_DIGITS[ones + 1] end
+        return text
     end
-    return "第 " .. tostring(level) .. " 年"
+    return tostring(n) -- 兜底：超过 99 级再显示数字
+end
+local function LevelToYearText(level)
+    return "第" .. ChineseNumber(level) .. "年"
 end
 
 -- 拿到玩家种族对应的「1 级出身组」和「5 级流派」；找不到时按配置兜底。
@@ -3063,7 +3293,8 @@ local function RunEncounter()
             text = "一个胖胖的熊猫人旅者请你喝茶。他摇了摇头，说时机还没到。"
         end
     elseif kind == "weapon" then
-        AP_DB.fate.durability = math.min(10, (AP_DB.fate.durability or 10) + 1)
+        local maxDur = 10 + ((AP_GetBirthTraitDurabilityBonus and AP_GetBirthTraitDurabilityBonus()) or 0)
+        AP_DB.fate.durability = math.min(maxDur, (AP_DB.fate.durability or maxDur) + 1)
         text = "过度战斗让武器出现了裂纹，它在悲鸣。你花了些时间修补，耐久稍微回来了一点。"
     elseif kind == "ambush" then
         repBoost = repBoost - 0.1
@@ -3096,9 +3327,15 @@ local DEBUFF_INFO = {
                lines = { "魅力 -1" } },
 }
 
+-- 神匠资质把耐久上限从 10 提到 12
+local function GetDurabilityMax()
+    local bonus = (AP_GetBirthTraitDurabilityBonus and AP_GetBirthTraitDurabilityBonus()) or 0
+    return 10 + bonus
+end
+
 local function GetDurability()
     EnsureFateDB()
-    if AP_DB.fate.durability == nil then AP_DB.fate.durability = 10 end
+    if AP_DB.fate.durability == nil then AP_DB.fate.durability = GetDurabilityMax() end
     return AP_DB.fate.durability
 end
 
@@ -3260,7 +3497,7 @@ local function ApplyEncounter(kind)
             text = "他摇了摇头，说时机还没到。"
         end
     elseif kind == "weapon" then
-        AP_DB.fate.durability = math.min(10, (AP_DB.fate.durability or 10) + 1)
+        AP_DB.fate.durability = math.min(GetDurabilityMax(), (AP_DB.fate.durability or GetDurabilityMax()) + 1)
         text = "你花了些时间修补，耐久稍微回来了一点。"
         changes[1] = { text = "耐久 +1", negative = false }
     elseif kind == "ambush" then
@@ -3451,7 +3688,44 @@ local function GetFateBoost()
     return rep, core
 end
 
-local function GetWeaponAttributeLines()
+-- 种族初始属性：只用于设定页「命运抉择」的四属性框，不参与灵魂武器和危机判定。
+-- 键用 UnitRace 的英文 token；找不到时再按本地化种族名兜底。
+function AP_GetRaceBaseAttributes()
+    local localized, token = UnitRace("player")
+    local byToken = {
+        human    = { ["幸运"] = 3, ["魅力"] = 3, ["勇猛"] = 2, ["狡诈"] = 2 },
+        dwarf    = { ["幸运"] = 2, ["魅力"] = 2, ["勇猛"] = 4, ["狡诈"] = 2 },
+        nightelf = { ["幸运"] = 3, ["魅力"] = 2, ["勇猛"] = 2, ["狡诈"] = 3 },
+        gnome    = { ["幸运"] = 3, ["魅力"] = 2, ["勇猛"] = 1, ["狡诈"] = 4 },
+        orc      = { ["幸运"] = 1, ["魅力"] = 2, ["勇猛"] = 5, ["狡诈"] = 2 },
+        scourge  = { ["幸运"] = 1, ["魅力"] = 3, ["勇猛"] = 2, ["狡诈"] = 4 },
+        undead   = { ["幸运"] = 1, ["魅力"] = 3, ["勇猛"] = 2, ["狡诈"] = 4 },
+        tauren   = { ["幸运"] = 2, ["魅力"] = 4, ["勇猛"] = 3, ["狡诈"] = 1 },
+        troll    = { ["幸运"] = 2, ["魅力"] = 2, ["勇猛"] = 2, ["狡诈"] = 4 },
+        tianyi   = { ["幸运"] = 4, ["魅力"] = 3, ["勇猛"] = 1, ["狡诈"] = 2 },
+        skyborn  = { ["幸运"] = 4, ["魅力"] = 3, ["勇猛"] = 1, ["狡诈"] = 2 },
+    }
+    local byName = {
+        ["人类"] = byToken.human,
+        ["矮人"] = byToken.dwarf,
+        ["暗夜精灵"] = byToken.nightelf,
+        ["侏儒"] = byToken.gnome,
+        ["兽人"] = byToken.orc,
+        ["亡灵"] = byToken.scourge,
+        ["被遗忘者"] = byToken.scourge,
+        ["牛头人"] = byToken.tauren,
+        ["巨魔"] = byToken.troll,
+        ["天裔"] = byToken.tianyi,
+    }
+    local key = type(token) == "string" and token:lower() or ""
+    return byToken[key] or (localized and byName[localized]) or
+        { ["幸运"] = 2, ["魅力"] = 3, ["勇猛"] = 3, ["狡诈"] = 2 }
+end
+
+-- 命运抉择属性总值的统一计算。
+-- includeBase=false 时保持灵魂武器原来的“只算抉择加成”行为；
+-- includeBase=true 时额外加上种族初始值，供设定页四属性框使用。
+function AP_GetFateAttributeTotals(includeBase)
     EnsureFateDB()
     local totals, order, isMain = {}, {}, {}
     local mainPicks = {}
@@ -3526,6 +3800,41 @@ local function GetWeaponAttributeLines()
         end
     end
 
+    local base
+    if includeBase then
+        local trait = AP_GetBirthTrait and AP_GetBirthTrait()
+        local zeroBase = trait and (trait.latebloom or trait.crippled)
+        if zeroBase then
+            base = { ["幸运"] = 0, ["魅力"] = 0, ["勇猛"] = 0, ["狡诈"] = 0 }
+        else
+            base = AP_GetRaceBaseAttributes()
+        end
+
+        -- 资质自带的四维加成（只进雷达图）
+        if trait and trait.attr then
+            for name, value in pairs(trait.attr) do
+                totals[name] = (totals[name] or 0) + value
+            end
+        end
+
+        -- 大器晚成：初始为 0，每升一级四维各 +1（1 级时为 0）
+        if trait and trait.latebloom then
+            local growth = math.max(0, (UnitLevel("player") or 1) - 1)
+            for _, name in ipairs({ "幸运", "魅力", "勇猛", "狡诈" }) do
+                totals[name] = (totals[name] or 0) + growth
+            end
+        end
+
+        for name, value in pairs(base) do
+            totals[name] = (totals[name] or 0) + value
+        end
+    end
+    return totals, order, base
+end
+
+local function GetWeaponAttributeLines()
+    local totals, order = AP_GetFateAttributeTotals(false)
+
     -- 第 1、2 条属性跟随品质；第 3 条浮动属性绿色；第 4 条起白色
     local qualityColor
     if AP_DB.fate.choices[35] then
@@ -3550,15 +3859,21 @@ local function GetWeaponAttributeLines()
     end
 
     -- 20 级奇遇：核心技能 +1，橙色，和属性之间空一行。
-    -- 重命名过就用玩家取的新名字。
+    -- 名字和「核心奥义 / 称谓典籍」用同一套规则：
+    --   15 级改过名 → 玩家取的新名字；否则 → 当前流派在称谓典籍里的称呼。
     if AP_DB.fate.choices[20] then
         local coreName = "技能"
         local spot = AP_DB.spotlight
-        if spot then
+        local official = spot and spot.coreSpell or ""
+        if AP_Spotlight and AP_Spotlight.GetCoreDisplayLabel then
+            local label = AP_Spotlight.GetCoreDisplayLabel(official, official)
+            if label and label ~= "" then coreName = label end
+        elseif spot then
+            -- 兼容旧加载顺序：拿不到 Spotlight 时退回存档里的名字
             if spot.coreAlias and spot.coreAlias ~= "" then
                 coreName = spot.coreAlias
-            elseif spot.coreSpell and spot.coreSpell ~= "" then
-                coreName = spot.coreSpell
+            elseif official ~= "" then
+                coreName = official
             end
         end
         table.insert(lines, "")
@@ -3664,7 +3979,8 @@ local function BuildHometownOptions(data)
     local options = {}
     for _, id in ipairs(C.order) do
         local info = data.factions[id]
-        if info then
+        -- 天残：只能看到中立流派
+        if info and (not (AP_IsCrippledTrait and AP_IsCrippledTrait()) or AP_IsNeutralFactionID(id)) then
             local isHome = (id == playerDefault)
             table.insert(options, {
                 title = info.title,
@@ -3688,7 +4004,8 @@ local function BuildFactionOptions(data)
     local options = {}
     for _, id in ipairs(C.order) do
         local info = data.factions[id]
-        if info then
+        -- 天残：只能看到中立流派
+        if info and (not (AP_IsCrippledTrait and AP_IsCrippledTrait()) or AP_IsNeutralFactionID(id)) then
             local alien = (id ~= playerDefault and id ~= hometown)
             local text = info.text or ""
             if alien and info.alienText then
@@ -3708,9 +4025,11 @@ end
 
 -- ==========================================
 -- 2. 书页：左页灵魂武器占位，右页抉择历史
+-- 抉择记录已经从主书第四页搬到「设定 → 命运抉择」子页；
+-- 主书第四页改名「灵魂武器」，右页留空，只保留左页的武器内容。
 -- ==========================================
 local leftPage = panel.LeftPage
-local rightPage = panel.RightPage
+local rightPage = AP_FateSettingsPage or panel.RightPage
 
 local function NewPageTitle(page, text)
     local fs = page:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -3980,7 +4299,7 @@ local function RefreshWeaponPage()
     -- 耐久度：和武器类别同一行右侧；7 以上正常，6 以下淡黄，3 以下红色
     if IsDurabilityEnabled() then
         local dur = GetDurability()
-        tipDurabilityText:SetText("耐久度 " .. dur .. "/10")
+        tipDurabilityText:SetText("耐久度 " .. dur .. "/" .. GetDurabilityMax())
         if dur <= 3 then
             tipDurabilityText:SetTextColor(1, 0.25, 0.20)
         elseif dur <= 6 then
@@ -4008,39 +4327,720 @@ local function RefreshWeaponPage()
     weaponSignRight:Show()
 end
 
-NewPageTitle(rightPage, "抉择记录")
+-- ==========================================
+-- 顶部：角色名（从职业流派左页整体搬来）+ 三个抉择框
+-- ==========================================
+-- Lua 5.1 每个函数最多 200 个 local。这块控件太多，
+-- 单独包成一个立即执行的构建函数，避免 Fate.lua 主函数超限。
+local fateHeader = (function()
+-- 名牌区域：和原来一样只留墨水字 + 一条细分割线。点名字或羽毛笔都能改名。
+local NAME_W = 340
+local namePlate = CreateFrame("Frame", nil, rightPage, "BackdropTemplate")
+namePlate:SetSize(NAME_W, 44)
+namePlate:SetPoint("TOP", rightPage, "TOP", 0, -14)
 
--- 待选提示：打开书就能看到，不强行弹窗打断玩家。
-local pendingText = rightPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-pendingText:SetPoint("TOP", rightPage, "TOP", 0, -56)
-pendingText:SetWidth(350)
-pendingText:SetJustifyH("CENTER")
-pendingText:SetFont(pendingText:GetFont(), 14, "")
-AP_Theme.Paint(pendingText, "accent")
-pendingText:SetText("你有一个抉择点，可以开启。")
-pendingText:Hide()
+local nameLine = namePlate:CreateTexture(nil, "ARTWORK")
+nameLine:SetTexture("Interface\\Buttons\\WHITE8x8")
+nameLine:SetHeight(1)
+nameLine:SetPoint("BOTTOMLEFT", namePlate, "BOTTOMLEFT", 0, 2)
+nameLine:SetPoint("BOTTOMRIGHT", namePlate, "BOTTOMRIGHT", 0, 2)
+nameLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.45)
 
-local openPendingBtn = CreateFrame("Button", nil, rightPage, "UIPanelButtonTemplate")
-openPendingBtn:SetSize(180, 30)
-openPendingBtn:SetPoint("TOP", rightPage, "TOP", 0, -84)
-openPendingBtn:SetText("开启抉择")
-openPendingBtn:Hide()
+-- 名字宽度留出右侧羽毛笔的位置
+local nameLabel = namePlate:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+nameLabel:SetPoint("LEFT", 2, 2)
+nameLabel:SetJustifyH("LEFT")
+nameLabel:SetWidth(300)
+nameLabel:SetWordWrap(false)
+nameLabel:SetFont(nameLabel:GetFont(), 26, "")
+nameLabel:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+nameLabel:SetText(AP_DB.flavor.customName)
 
--- 历史记录用滚动框：内容多了可以下拉，不会把右页撑破。
+local nameInput = CreateFrame("EditBox", nil, namePlate)
+nameInput:SetSize(300, 30)
+nameInput:SetPoint("LEFT", 2, 2)
+nameInput:SetFontObject("GameFontNormalLarge")
+nameInput:SetFont(nameInput:GetFont(), 26, "")
+nameInput:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+nameInput:SetAutoFocus(false)
+nameInput:SetMaxLetters(12)
+nameInput:Hide()
+
+-- 名字改完/取消后的统一收尾
+local function FinishNameEdit(save)
+    if save and nameInput:GetText() ~= "" then
+        AP_DB.flavor.customName = nameInput:GetText()
+    end
+    nameLabel:SetText(AP_DB.flavor.customName or UnitName("player") or "")
+    nameInput:Hide(); nameLabel:Show(); nameInput:ClearFocus()
+    -- 名字改了就立刻广播给装了插件的人
+    if save and AP_Network and AP_Network.Broadcast then AP_Network.Broadcast() end
+end
+
+nameInput:SetScript("OnEnterPressed", function(self) FinishNameEdit(true) end)
+nameInput:SetScript("OnEscapePressed", function(self) FinishNameEdit(false) end)
+
+-- 存档可能在文件加载后才注入，登录/切页/重开书时都重新读一次
+local function RefreshNameDisplay()
+    if nameInput:IsShown() then return end
+    nameLabel:SetText(AP_DB.flavor.customName or UnitName("player") or "")
+end
+
+local function StartEditName()
+    nameLabel:Hide()
+    nameInput:Show()
+    nameInput:SetText(AP_DB.flavor.customName or "")
+    nameInput:SetCursorPosition(0)
+    nameInput:SetFocus()
+    nameInput:HighlightText()
+end
+
+namePlate:EnableMouse(true)
+namePlate:SetScript("OnMouseUp", function(self, button)
+    if button == "LeftButton" then StartEditName() end
+end)
+
+-- 羽毛笔按钮
+local pencilBtn = CreateFrame("Button", nil, namePlate)
+pencilBtn:SetSize(24, 24)
+pencilBtn:SetPoint("RIGHT", -2, 2)
+local pencilIcon = pencilBtn:CreateTexture(nil, "ARTWORK")
+pencilIcon:SetAllPoints()
+pencilIcon:SetTexture("Interface\\Icons\\INV_Misc_Quill_01")
+pencilBtn:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+pencilBtn:SetScript("OnClick", StartEditName)
+pencilBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("修改名字", 1, 0.82, 0)
+    GameTooltip:AddLine("点击后输入你的 RP 名字。", 1, 1, 1)
+    GameTooltip:Show()
+end)
+pencilBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+-- 先按当前存档刷一次，避免加载时显示默认角色名
+RefreshNameDisplay()
+
+-- ==========================================
+-- 设定页顶部正中的金边红底徽章：命运抉择时显示玩家 2D 头像
+-- 只在「设定 → 命运抉择」子页显示；其他子页恢复 Deco_2 原来的红底交叉剑图案。
+-- ==========================================
+local portrait = AP_MainFrame:CreateTexture(nil, "ARTWORK")
+portrait:SetSize(56, 56)
+portrait:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+portrait:Hide()
+-- 圆形遮罩，和 Spotlight 的头像同一套做法，避免方形头像盖住金边
+pcall(portrait.SetMaskTexture, portrait, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+
+local portraitReady = false
+local portraitHasPending = false
+local function RefreshPortrait()
+    if type(SetPortraitTexture) == "function" then
+        local ok = pcall(SetPortraitTexture, portrait, "player")
+        portraitReady = ok and true or false
+    else
+        portraitReady = false
+    end
+    if AP_UpdateFatePortrait then AP_UpdateFatePortrait() end
+end
+
+-- 有待选抉择时，头像周围脉动金色光圈，并向外扩散一圈光晕
+local glow = AP_MainFrame:CreateTexture(nil, "BORDER")
+glow:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+glow:SetSize(84, 84)
+glow:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+glow:SetBlendMode("ADD")
+glow:SetVertexColor(1, 0.88, 0.35, 1)
+glow:Hide()
+
+-- 向外扩散的光晕：不断变大、变淡
+local glowHalo = AP_MainFrame:CreateTexture(nil, "BORDER")
+glowHalo:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+glowHalo:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+glowHalo:SetBlendMode("ADD")
+glowHalo:SetVertexColor(1, 0.86, 0.40, 1)
+glowHalo:Hide()
+
+local glowPulse = CreateFrame("Frame", nil, AP_MainFrame)
+glowPulse:Hide()
+glowPulse:SetScript("OnUpdate", function()
+    local t = GetTime()
+    local period = 1.6
+    local wave = 0.5 + 0.5 * math.sin(t * (2 * math.pi / period))
+    -- 内圈：变亮并轻微呼吸
+    glow:SetAlpha(0.6 + 0.4 * wave)
+    local inner = 82 + 6 * wave
+    glow:SetSize(inner, inner)
+    -- 外圈：从内向外扩散，越往外越淡
+    local phase = (t % period) / period
+    local outer = 90 + phase * 48
+    glowHalo:SetSize(outer, outer)
+    glowHalo:SetAlpha((1 - phase) * 0.7)
+end)
+
+-- 金色闪耀点：围绕头像缓慢旋转、明灭的小星星，比单纯的光圈更明显
+local sparkHost = CreateFrame("Frame", nil, AP_MainFrame)
+sparkHost:SetSize(1, 1)
+sparkHost:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+sparkHost:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 18)
+sparkHost:Hide()
+local portraitSparks = {}
+for i = 1, 8 do
+    local s = sparkHost:CreateTexture(nil, "OVERLAY")
+    s:SetTexture("Interface\\Cooldown\\star4")
+    s:SetBlendMode("ADD")
+    local size = 10 + (i % 3) * 3
+    s:SetSize(size, size)
+    s:SetVertexColor(1, 0.85, 0.35, 1)
+    s.phase = (i - 1) * (2 * math.pi / 8)
+    s.radius = 31 + (i % 2) * 4
+    s:SetPoint("CENTER", 0, 0)
+    portraitSparks[i] = s
+end
+sparkHost:SetScript("OnUpdate", function()
+    local t = GetTime()
+    for i, s in ipairs(portraitSparks) do
+        local a = t * 0.8 + s.phase
+        s:ClearAllPoints()
+        s:SetPoint("CENTER", sparkHost, "CENTER", math.cos(a) * s.radius, math.sin(a) * s.radius)
+        s:SetAlpha(0.25 + 0.75 * (0.5 + 0.5 * math.sin(t * (2 * math.pi / 1.2) + s.phase)))
+    end
+end)
+
+-- 头像点击：有待选时直接打开抉择（替代原来名字旁边的「开启抉择」按钮）
+local portraitBtn = CreateFrame("Button", nil, AP_MainFrame)
+portraitBtn:SetSize(64, 64)
+portraitBtn:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+portraitBtn:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 20)
+portraitBtn:Hide()
+portraitBtn:SetScript("OnClick", function()
+    if AP_Fate and AP_Fate.OpenPending then AP_Fate.OpenPending() end
+end)
+portraitBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("命运抉择", 1, 0.82, 0.25)
+    if portraitHasPending then
+        GameTooltip:AddLine("有未点的命运抉择，点击头像直接开启。", 1, 1, 1, true)
+    else
+        GameTooltip:AddLine("当前没有待选的抉择。", 0.7, 0.7, 0.7, true)
+    end
+    GameTooltip:Show()
+end)
+portraitBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+-- 只在「设定 → 命运抉择」时露出头像；切到其他页签/子页都恢复红色徽章
+function AP_UpdateFatePortrait()
+    local active = AP_MainFrame and AP_MainFrame:IsShown()
+        and AP_Panels and AP_Panels[1] and AP_Panels[1]:IsShown()
+        and AP_GetSettingsTab and AP_GetSettingsTab() == "fate"
+    if active and portraitReady then portrait:Show() else portrait:Hide() end
+    if active then portraitBtn:Show() else portraitBtn:Hide() end
+    if active and portraitHasPending then
+        glow:Show()
+        glowHalo:Show()
+        glowPulse:Show()
+        sparkHost:Show()
+    else
+        glow:Hide()
+        glowHalo:Hide()
+        glowPulse:Hide()
+        sparkHost:Hide()
+    end
+end
+
+-- 给 RefreshPendingEntry 用：有待选才让头像周围闪光
+function AP_SetFatePortraitPending(hasPending)
+    portraitHasPending = hasPending and true or false
+    AP_UpdateFatePortrait()
+end
+
+RefreshPortrait()
+
+-- 登录/进世界/重新打开书时刷新头像（换装备、换外观后也能更新）
+local portraitEvents = CreateFrame("Frame")
+portraitEvents:RegisterEvent("PLAYER_LOGIN")
+portraitEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
+portraitEvents:SetScript("OnEvent", function() RefreshPortrait() end)
+AP_MainFrame:HookScript("OnShow", function()
+    RefreshPortrait()
+    AP_UpdateFatePortrait()
+end)
+AP_MainFrame:HookScript("OnHide", function() AP_UpdateFatePortrait() end)
+
+-- ---------- 雷达图 + 右侧五个条目：第一年 / 第二年 / 第五年 / 主属性称号 / 预留 ----------
+local ATTR_ORDER = { "幸运", "魅力", "勇猛", "狡诈" }
+local ATTR_COLORS = {
+    ["幸运"] = { 0.18, 0.52, 0.22 },
+    ["魅力"] = { 0.66, 0.47, 0.14 },
+    ["勇猛"] = { 0.62, 0.15, 0.12 },
+    ["狡诈"] = { 0.48, 0.28, 0.66 },
+}
+local ATTR_TITLES = {
+    ["幸运"] = "欧皇",
+    ["魅力"] = "倾城",
+    ["勇猛"] = "霸王",
+    ["狡诈"] = "奇谋",
+}
+local ATTR_FLAVOR = {
+    ["幸运"] = "你运气特别好，连倒霉事都绕着你走。",
+    ["魅力"] = "你开口有人应，酒馆老板都愿意给你免单。",
+    ["勇猛"] = "你敢迎难而上，山挡在面前也得让路。",
+    ["狡诈"] = "你总能留后手，别人还在数数你已经赢了。",
+}
+
+local ROW_W, ROW_H, ROW_GAP = 126, 26, 6
+local ROW_X, ROW_Y = 244, -68
+local RADAR_SIZE = 232
+local RADAR_X, RADAR_Y = 4, -68
+
+local function ChoiceBoxValue(record)
+    if not record then return "尚未选择" end
+    return record.title or record.factionName or "已选择"
+end
+
+-- 右侧条目：原来的彩色描边样式，但内部透明（不要背景）
+local fateRows = {}
+local function NewFateRow(index, color)
+    local row = CreateFrame("Frame", nil, rightPage, "BackdropTemplate")
+    row:SetSize(ROW_W, ROW_H)
+    row:SetPoint("TOPLEFT", rightPage, "TOPLEFT", ROW_X, ROW_Y - (index - 1) * (ROW_H + ROW_GAP))
+    row:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8x8",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 8,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 },
+    })
+    row:SetBackdropColor(0, 0, 0, 0) -- 不要背景
+    row:SetBackdropBorderColor(color[1], color[2], color[3], 1)
+    row.color = color
+    return row
+end
+
+local rowLevels = { 1, 2, 5 }
+local rowColors = {
+    { 0.24, 0.46, 0.78 }, -- 第一年：蓝色（避开通用资质的绿色）
+    { 0.66, 0.47, 0.14 }, -- 第二年
+    { 0.62, 0.15, 0.12 }, -- 第五年
+}
+
+-- 第一行：命中注定（点击后才翻开资质）
+local TRAIT_GOLD = { 1, 0.90, 0.30 }
+local traitRow = NewFateRow(1, TRAIT_GOLD)
+local traitText = traitRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+traitText:SetPoint("LEFT", 4, 0)
+traitText:SetFont(traitText:GetFont(), 13, "")
+traitText:SetTextColor(TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3])
+traitText:SetText("命中注定")
+traitRow.title = traitText
+
+-- 和框体同形状的金色闪光：内部金色填充 + 外圈亮金边，随框宽自动贴合
+local traitGlow = traitRow:CreateTexture(nil, "BACKGROUND")
+traitGlow:SetTexture("Interface\\Buttons\\WHITE8x8")
+traitGlow:SetAllPoints()
+traitGlow:SetBlendMode("ADD")
+traitGlow:SetVertexColor(1, 0.90, 0.32, 1)
+
+local traitHalo = CreateFrame("Frame", nil, traitRow, "BackdropTemplate")
+traitHalo:SetPoint("TOPLEFT", traitRow, "TOPLEFT", -2, 2)
+traitHalo:SetPoint("BOTTOMRIGHT", traitRow, "BOTTOMRIGHT", 2, -2)
+traitHalo:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 2 })
+traitHalo:SetBackdropColor(0, 0, 0, 0)
+traitHalo:SetBackdropBorderColor(1, 0.86, 0.22, 1)
+traitHalo:SetFrameLevel(traitRow:GetFrameLevel() + 1)
+
+local traitPulse = CreateFrame("Frame", nil, traitRow)
+traitPulse:SetScript("OnUpdate", function()
+    local t = GetTime()
+    local wave = 0.5 + 0.5 * math.sin(t * (2 * math.pi / 1.1))
+    traitGlow:SetAlpha(0.25 + 0.35 * wave)
+    traitHalo:SetBackdropBorderColor(1, 0.86, 0.22, 0.65 + 0.35 * wave)
+end)
+
+-- 资质颜色：通用绿、职业橙、全能/天残金；未翻开时用亮金闪光诱导点击
+local function GetBirthTraitColor(trait)
+    if not trait then return TRAIT_GOLD end
+    local id = AP_DB and AP_DB.fate and AP_DB.fate.birthTrait
+    if id == "allrounder" or id == "crippled" then
+        return { 0.78, 0.58, 0.14 }
+    elseif trait.class then
+        return { 0.88, 0.48, 0.15 }
+    end
+    return { 0.18, 0.52, 0.22 }
+end
+
+-- 翻开后框内文字换成资质名，框宽跟着文字走；金闪闪只保留在未翻开时
+function AP_RefreshBirthTraitBox()
+    -- 旧版自动分配的资质没有“已翻开”标记：清掉，等玩家自己点开
+    if AP_DB and AP_DB.fate and AP_DB.fate.birthTrait
+        and AP_DB.fate.birthTraitRevealed ~= true then
+        AP_DB.fate.birthTrait = nil
+        if AP_DB.fate.durability and AP_DB.fate.durability > 10 then
+            AP_DB.fate.durability = 10
+        end
+    end
+    local trait = AP_GetBirthTrait and AP_GetBirthTrait()
+    if trait then
+        local c = GetBirthTraitColor(trait)
+        traitText:SetText(trait.name)
+        traitText:SetTextColor(c[1], c[2], c[3])
+        traitRow:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+        traitRow.color = c
+        traitGlow:Hide()
+        traitHalo:Hide()
+        traitPulse:Hide()
+    else
+        traitText:SetText("命中注定")
+        traitText:SetTextColor(TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3])
+        traitRow:SetBackdropBorderColor(TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3], 1)
+        traitRow.color = TRAIT_GOLD
+        traitGlow:Show()
+        traitHalo:Show()
+        traitPulse:Show()
+    end
+    local w = math.min(ROW_W, math.max(70, traitText:GetStringWidth() + 8))
+    traitRow:SetWidth(w)
+end
+AP_RefreshBirthTraitBox()
+
+traitRow:EnableMouse(true)
+traitRow:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("命中注定", TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3])
+    GameTooltip:AddLine("你降生在艾泽拉斯，有些东西自你出生起便已注定。", 1, 1, 1, true)
+    GameTooltip:AddLine("命运的骰子已经掷下，不可撤销，无法重来。", 1, 1, 1, true)
+    local trait = AP_GetBirthTrait and AP_GetBirthTrait()
+    if trait then
+        GameTooltip:AddLine(" ", 1, 1, 1)
+        local tc = GetBirthTraitColor(trait)
+        GameTooltip:AddLine("【" .. trait.name .. "】", tc[1], tc[2], tc[3])
+        GameTooltip:AddLine("效果：" .. trait.effect, 1, 1, 1, true)
+        GameTooltip:AddLine(trait.text, 0.88, 0.84, 0.75, true)
+    else
+        GameTooltip:AddLine("点击后按「算命」掀开命运。", 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+end)
+traitRow:SetScript("OnLeave", function() GameTooltip:Hide() end)
+traitRow:SetScript("OnMouseUp", function(self, button)
+    if button == "LeftButton" and AP_ShowBirthTraitCard then
+        GameTooltip:Hide()
+        AP_ShowBirthTraitCard()
+    end
+end)
+fateRows[1] = traitRow
+
+-- 第二到第四行：第一年 / 第二年 / 第五年
+for i = 1, 3 do
+    local row = NewFateRow(i + 1, rowColors[i])
+    local value = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    value:SetPoint("LEFT", 4, 0)
+    value:SetJustifyH("LEFT")
+    value:SetWordWrap(false)
+    value:SetFont(value:GetFont(), 13, "")
+    value:SetTextColor(rowColors[i][1], rowColors[i][2], rowColors[i][3])
+
+    row.value = value
+    row.choiceLevel = rowLevels[i]
+    row:EnableMouse(true)
+    row:SetScript("OnEnter", function(self)
+        local rec = AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[self.choiceLevel]
+        local color = self.color
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if rec then
+            local title = rec.title or rec.factionName or "已选择"
+            GameTooltip:AddLine(LevelToYearText(self.choiceLevel) .. " · " .. title, color[1], color[2], color[3])
+            if rec.text then GameTooltip:AddLine(rec.text, 1, 1, 1, true) end
+        else
+            GameTooltip:AddLine(LevelToYearText(self.choiceLevel), color[1], color[2], color[3])
+            GameTooltip:AddLine("尚未做出抉择。", 1, 1, 1, true)
+        end
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    fateRows[i + 1] = row
+end
+
+-- 第五行：主属性称号（只显示称号）
+local mainRow = NewFateRow(5, AP_Theme.accent)
+local mainTitle = mainRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+mainTitle:SetPoint("LEFT", 4, 0)
+mainTitle:SetFont(mainTitle:GetFont(), 13, "")
+mainTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+mainRow.title = mainTitle
+mainRow:EnableMouse(true)
+mainRow:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    local attr = self.attrName
+    if attr then
+        local c = self.color
+        -- 描述用属性名（幸运/魅力/勇猛/狡诈），框里仍然显示称号（欧皇/倾城…）
+        GameTooltip:AddLine("主属性 · " .. attr, c[1], c[2], c[3])
+        GameTooltip:AddLine(ATTR_FLAVOR[attr] or "", 1, 1, 1, true)
+    else
+        GameTooltip:AddLine("主属性", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine("第八年还没有做出属性抉择。", 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+end)
+mainRow:SetScript("OnLeave", function() GameTooltip:Hide() end)
+fateRows[5] = mainRow
+
+-- ---------- 圆形雷达图 ----------
+local radar = CreateFrame("Frame", nil, rightPage)
+radar:SetSize(RADAR_SIZE, RADAR_SIZE)
+radar:SetPoint("TOPLEFT", rightPage, "TOPLEFT", RADAR_X, RADAR_Y)
+radar:EnableMouse(true)
+local RC = RADAR_SIZE / 2
+local RR = RC - 32
+local radarValues = {}
+local radarDots = {}
+
+-- 底图使用 Media/fate/Radar.tga；数值用顶点星星 + 亮色连线覆盖在上面
+local radarArt = radar:CreateTexture(nil, "BACKGROUND")
+radarArt:SetTexture("Interface\\AddOns\\AzerothParallel\\Media\\fate\\Radar.tga")
+-- 裁掉原图四周的透明边，让雷达最左点和角色名左端对齐
+radarArt:SetTexCoord(0.03, 0.97, 0.03, 0.97)
+radarArt:SetPoint("CENTER")
+radarArt:SetSize(RADAR_SIZE, RADAR_SIZE)
+
+-- 半透明红色填充：四个直角三角拼成属性多边形
+local fillColor = { 0.75, 0.20, 0.16, 0.40 }
+local fills = {}
+for i = 1, 4 do
+    local tex = radar:CreateTexture(nil, "ARTWORK")
+    tex:SetTexture("Interface\\AddOns\\AzerothParallel\\Media\\fate\\RadarFill.tga")
+    tex:SetVertexColor(fillColor[1], fillColor[2], fillColor[3], fillColor[4])
+    fills[i] = tex
+end
+
+local lineColor = { 0.42, 0.08, 0.06 }
+local function RadarAngle(dy, dx)
+    if dx > 0 then return math.atan(dy / dx) end
+    if dx < 0 then
+        if dy >= 0 then return math.atan(dy / dx) + math.pi end
+        return math.atan(dy / dx) - math.pi
+    end
+    if dy >= 0 then return math.pi / 2 end
+    return -math.pi / 2
+end
+
+local function SetRadarLine(tex, x1, y1, x2, y2)
+    local dx, dy = x2 - x1, y2 - y1
+    local len = math.sqrt(dx * dx + dy * dy)
+    tex:ClearAllPoints()
+    tex:SetPoint("CENTER", radar, "TOPLEFT", (x1 + x2) / 2, -(y1 + y2) / 2)
+    tex:SetSize(math.max(0.1, len), 3)
+    if tex.SetRotation then pcall(tex.SetRotation, tex, RadarAngle(dy, dx)) end
+end
+
+local radarLines = {}
+for i = 1, 4 do
+    local tex = radar:CreateTexture(nil, "OVERLAY")
+    tex:SetTexture("Interface\\Buttons\\WHITE8x8")
+    tex:SetVertexColor(lineColor[1], lineColor[2], lineColor[3], 1)
+    radarLines[i] = tex
+end
+
+-- 四轴标签
+local function AddRadarLabel(name, x, y, anchor)
+    local c = ATTR_COLORS[name]
+    local fs = radar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetFont(fs:GetFont(), 16, "OUTLINE")
+    fs:SetText(name)
+    fs:SetTextColor(c[1], c[2], c[3])
+    fs:SetPoint(anchor, radar, "TOPLEFT", x, -y)
+    return fs
+end
+-- 标签放到雷达图里面，贴着四个方向的内缘
+AddRadarLabel("幸运", RC, 8, "TOP")
+AddRadarLabel("魅力", RADAR_SIZE - 8, RC - 24, "RIGHT")
+AddRadarLabel("勇猛", RC, RADAR_SIZE - 8, "BOTTOM")
+AddRadarLabel("狡诈", 8, RC - 24, "LEFT")
+
+-- 顶点小星星
+for i, name in ipairs(ATTR_ORDER) do
+    local c = ATTR_COLORS[name]
+    local dot = radar:CreateTexture(nil, "OVERLAY")
+    dot:SetTexture("Interface\\Cooldown\\star4")
+    dot:SetBlendMode("ADD")
+    dot:SetSize(18, 18)
+    dot:SetVertexColor(c[1], c[2], c[3], 1)
+    dot:SetPoint("CENTER", radar, "TOPLEFT", RC, -RC)
+    radarDots[i] = dot
+end
+
+-- 雷达提示：四个属性的当前总值
+radar:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("属性雷达", 0.55, 0.40, 0.18)
+    for _, name in ipairs(ATTR_ORDER) do
+        local c = ATTR_COLORS[name]
+        GameTooltip:AddLine(name .. "：" .. tostring(radarValues[name] or 0), c[1], c[2], c[3], true)
+    end
+    GameTooltip:Show()
+end)
+radar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+-- 刷新雷达与右侧条目
+local function RefreshChoiceBoxes()
+    EnsureFateDB()
+    local totals = AP_GetFateAttributeTotals(true)
+
+    -- 第二到第四行：只显示选择名，不再写“第一年/第二年/第五年”。框宽跟着文字长度走。
+    for i = 1, 3 do
+        local row = fateRows[i + 1]
+        row.value:SetText(ChoiceBoxValue(AP_DB.fate.choices[rowLevels[i]]))
+        row:SetWidth(math.min(ROW_W, math.max(48, row.value:GetStringWidth() + 8)))
+    end
+
+    -- 第五行：第一主属性（第八年选择）的称号
+    local mainAttr = AP_DB.fate.choices[8] and AP_DB.fate.choices[8].attributeName
+    local titleRow = fateRows[5]
+    local titleColor = mainAttr and ATTR_COLORS[mainAttr] or { 0.45, 0.42, 0.38 }
+    titleRow.attrName = mainAttr
+    titleRow.color = titleColor
+    titleRow:SetBackdropBorderColor(titleColor[1], titleColor[2], titleColor[3], 1)
+    titleRow.title:SetText(mainAttr and (ATTR_TITLES[mainAttr] or mainAttr) or "尚未选择")
+    titleRow.title:SetTextColor(titleColor[1], titleColor[2], titleColor[3])
+    titleRow:SetWidth(math.min(ROW_W, math.max(48, titleRow.title:GetStringWidth() + 8)))
+
+    -- 雷达数值
+    local scaleMax = 10
+    for _, name in ipairs(ATTR_ORDER) do
+        local v = math.max(0, totals[name] or 0)
+        radarValues[name] = totals[name] or 0
+        if v > scaleMax then scaleMax = v end
+    end
+
+    local d = {}
+    for _, name in ipairs(ATTR_ORDER) do
+        d[name] = math.max(1, RR * math.max(0, radarValues[name]) / scaleMax)
+    end
+    local right, left, top, bottom = d["魅力"], d["狡诈"], d["幸运"], d["勇猛"]
+
+    -- 四个属性点：上=幸运，右=魅力，下=勇猛，左=狡诈
+    local points = {
+        { RC, RC - top },
+        { RC + right, RC },
+        { RC, RC + bottom },
+        { RC - left, RC },
+    }
+
+    -- 填充四个直角三角形：顶点 = 中心 ± 半径 × 属性占比
+    local f1 = fills[1]
+    f1:ClearAllPoints()
+    f1:SetPoint("TOPLEFT", radar, "TOPLEFT", RC, -RC)
+    f1:SetSize(math.max(1, right), math.max(1, bottom))
+    f1:SetTexCoord(0, 1, 0, 1)
+
+    local f2 = fills[2]
+    f2:ClearAllPoints()
+    f2:SetPoint("TOPRIGHT", radar, "TOPLEFT", RC, -RC)
+    f2:SetSize(math.max(1, left), math.max(1, bottom))
+    f2:SetTexCoord(1, 0, 0, 1)
+
+    local f3 = fills[3]
+    f3:ClearAllPoints()
+    f3:SetPoint("BOTTOMLEFT", radar, "TOPLEFT", RC, -RC)
+    f3:SetSize(math.max(1, right), math.max(1, top))
+    f3:SetTexCoord(0, 1, 1, 0)
+
+    local f4 = fills[4]
+    f4:ClearAllPoints()
+    f4:SetPoint("BOTTOMRIGHT", radar, "TOPLEFT", RC, -RC)
+    f4:SetSize(math.max(1, left), math.max(1, top))
+    f4:SetTexCoord(1, 0, 1, 0)
+
+    -- 依次连线，形成深红描边
+    for i = 1, 4 do
+        local a = points[i]
+        local b = points[i % 4 + 1]
+        SetRadarLine(radarLines[i], a[1], a[2], b[1], b[2])
+    end
+
+    -- 四个顶点星星
+    for i = 1, 4 do
+        radarDots[i]:ClearAllPoints()
+        radarDots[i]:SetPoint("CENTER", radar, "TOPLEFT", points[i][1], -points[i][2])
+    end
+end
+
+RefreshChoiceBoxes()
+
+-- 历史记录滚动框：顶部压在雷达/五个条目下方，底边仍和左页 XHS 链接底边对齐
+local HISTORY_TOP = ROW_Y - RADAR_SIZE - 12
 local historyScroll = CreateFrame("ScrollFrame", "AP_FateHistoryScroll", rightPage, "UIPanelScrollFrameTemplate")
-historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, -64)
-historyScroll:SetSize(360, 446)
+local function AlignHistoryScroll()
+    local xhs = AP_AboutXhsLink
+    local xhsBottom = xhs and xhs:GetBottom()
+    local pageBottom = rightPage:GetBottom()
+    historyScroll:ClearAllPoints()
+    -- 左边缘对齐角色名（名字牌从页左 30 开始，名字本身再 +2）
+    historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 32, HISTORY_TOP)
+    if xhsBottom and pageBottom then
+        historyScroll:SetPoint("BOTTOMRIGHT", rightPage, "BOTTOMRIGHT", -35, xhsBottom - pageBottom)
+    else
+        historyScroll:SetPoint("BOTTOMRIGHT", rightPage, "BOTTOMRIGHT", -35, 40)
+    end
+end
+AlignHistoryScroll()
 
-local historyChild = CreateFrame("Frame", nil, historyScroll)
-historyChild:SetWidth(330)
-historyScroll:SetScrollChild(historyChild)
+-- 每次切回这一页：名字、三个框、滚动区都重新对齐/刷新一次
+rightPage:HookScript("OnShow", function()
+    RefreshNameDisplay()
+    AP_RefreshBirthTraitBox()
+    RefreshChoiceBoxes()
+    AlignHistoryScroll()
+end)
+if AP_MainFrame then
+    AP_MainFrame:HookScript("OnShow", function()
+        RefreshNameDisplay()
+        AP_RefreshBirthTraitBox()
+        RefreshChoiceBoxes()
+        AlignHistoryScroll()
+    end)
+end
 
-local historyText = historyChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-historyText:SetPoint("TOPLEFT", historyChild, "TOPLEFT", 0, 0)
-historyText:SetWidth(326)
-historyText:SetJustifyH("LEFT")
-historyText:SetSpacing(5)
-historyText:SetFont(historyText:GetFont(), 13, "")
+-- 登录后再刷新一次，避免字体/存档/角色数据在登录后才最终确定
+local alignLogin = CreateFrame("Frame")
+alignLogin:RegisterEvent("PLAYER_LOGIN")
+alignLogin:SetScript("OnEvent", function(self)
+    self:UnregisterEvent("PLAYER_LOGIN")
+    RefreshNameDisplay()
+    AP_RefreshBirthTraitBox()
+    RefreshChoiceBoxes()
+    AlignHistoryScroll()
+end)
+
+-- 把外面还要用的控件/函数交出去，其余全部留在构建函数内部
+return {
+    historyScroll = historyScroll,
+    RefreshChoiceBoxes = RefreshChoiceBoxes,
+}
+end)()
+
+local historyChild = CreateFrame("Frame", nil, fateHeader.historyScroll)
+historyChild:SetWidth(305) -- 右缘给滚动条留位置
+fateHeader.historyScroll:SetScrollChild(historyChild)
+
+-- 历史记录控件池：每条抉择 = 一个小标题（比正文大一号）+ 一段正文。
+-- 以前整页只有一个 FontString，年份行和正文一样大；拆开后年份行才能放大。
+local historyWidgets = {}
+local historyFontPath
+do
+    local first = historyChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    historyFontPath = first:GetFont()
+    first:Hide()
+    historyWidgets[1] = first
+end
+
+local function GetHistoryWidget(index)
+    local fs = historyWidgets[index]
+    if not fs then
+        fs = historyChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        historyWidgets[index] = fs
+    end
+    return fs
+end
 
 -- 找当前等级里最早的一个“已解锁但还没选”的抉择。
 -- 数据来自当前职业配置的 levels；补新等级后这里会自动跟着变。
@@ -4066,42 +5066,20 @@ local function GetPendingLevel()
 end
 
 local function RefreshPendingEntry()
-    local level = GetPendingLevel()
-    if level then
-        pendingText:SetText("你有一个抉择点，可以开启。")
-        pendingText:Show()
-        if level == 10 then
-            openPendingBtn:SetText("看看那把旧武器")
-        elseif level == 15 then
-            openPendingBtn:SetText("感应核心技能")
-        else
-            openPendingBtn:SetText("开启" .. LevelToYearText(level) .. "抉择")
-        end
-        openPendingBtn:Show()
-        historyScroll:ClearAllPoints()
-        historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, -132)
-        historyScroll:SetSize(360, 378)
-    else
-        pendingText:Hide()
-        openPendingBtn:Hide()
-        historyScroll:ClearAllPoints()
-        historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, -64)
-        historyScroll:SetSize(360, 446)
+    -- 待选状态影响顶部头像的光圈，以及人物卡最后一个「主界面」图标的金光
+    if AP_SetFatePortraitPending then
+        AP_SetFatePortraitPending(GetPendingLevel() ~= nil)
+    end
+    if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then
+        AP_EmoteUI.RefreshMiniLocks()
     end
 end
-
-openPendingBtn:SetScript("OnClick", function()
-    local level = GetPendingLevel()
-    if level and AP_Fate and AP_Fate.OpenChoice then
-        AP_Fate.OpenChoice(level)
-    end
-end)
 
 local function RefreshHistory()
     EnsureFateDB()
     local choices = AP_DB.fate.choices
     local conversions = AP_DB.fate.conversions or {}
-    local lines = {}
+    local entries = {}
     -- 倒序：最新的一年永远在最上面
     for level = 60, 1, -1 do
         local c = choices[level]
@@ -4109,56 +5087,93 @@ local function RefreshHistory()
             local tag = c.factionName or c.title
             local headline = "【" .. LevelToYearText(level)
             if tag then headline = headline .. " · " .. tag end
-            table.insert(lines, headline .. "】")
+            local body = {}
             if c.title and c.title ~= c.factionName and c.title ~= tag then
-                table.insert(lines, "「" .. c.title .. "」")
+                table.insert(body, "「" .. c.title .. "」")
             end
-            table.insert(lines, c.text or "")
+            table.insert(body, c.text or "")
             if c.attributeName and (c.bonus or 0) > 0 then
-                table.insert(lines, "|cffd4af5a" .. c.attributeName .. " +" .. c.bonus .. "|r")
+                table.insert(body, "|cffd4af5a" .. c.attributeName .. " +" .. c.bonus .. "|r")
             end
             if c.weaponStats and c.weaponStats ~= "" then
-                table.insert(lines, "|cffd4af5a" .. c.weaponStats .. "|r")
+                table.insert(body, "|cffd4af5a" .. c.weaponStats .. "|r")
             end
             if c.tribeStory then
-                table.insert(lines, "|cff6b5a45" .. c.tribeStory .. "|r")
+                table.insert(body, "|cff6b5a45" .. c.tribeStory .. "|r")
             end
             if c.trainStory then
-                table.insert(lines, "|cff6b5a45" .. c.trainStory .. "|r")
+                table.insert(body, "|cff6b5a45" .. c.trainStory .. "|r")
             end
             if c.effect == "rep" then
-                table.insert(lines, "|cffffd700流派声望 +5%|r")
+                table.insert(body, "|cffffd700流派声望 +5%|r")
             elseif c.effect == "core" then
-                table.insert(lines, "|cffffd700核心修炼 +5%|r")
+                table.insert(body, "|cffffd700核心修炼 +5%|r")
             elseif c.effect == "crisis" and c.result then
-                table.insert(lines, "|cffff8000" .. c.result .. "|r")
+                table.insert(body, "|cffff8000" .. c.result .. "|r")
             end
-            table.insert(lines, "")
+            table.insert(entries, { headline = headline .. "】", body = table.concat(body, "\n") })
         end
 
         -- 同一年里的转投放在该年抉择之后；多次转投则后发生的先显示
         for i = #conversions, 1, -1 do
             local conv = conversions[i]
             if (conv.level or 5) == level then
-                table.insert(lines, "【" .. LevelToYearText(level) .. " · 转投】")
-                table.insert(lines, conv.text or
-                    ("你从「" .. (conv.fromName or "?") .. "」转投「" .. (conv.toName or "?") .. "」。"))
-                table.insert(lines, "")
+                table.insert(entries, {
+                    headline = "【" .. LevelToYearText(level) .. " · 转投】",
+                    body = conv.text or
+                        ("你从「" .. (conv.fromName or "?") .. "」转投「" .. (conv.toName or "?") .. "」。"),
+                })
             end
         end
     end
 
-    if #lines == 0 then
-        historyText:SetText("命运尚未留下痕迹。\n\n当你在旅途中做出第一次抉择，它会被记在这里。")
-        AP_Theme.Paint(historyText, "inkSoft")
+    local widgetIndex = 1
+    local y = 0
+
+    local function PlaceWidget(text, fontSize, spacing)
+        local fs = GetHistoryWidget(widgetIndex)
+        widgetIndex = widgetIndex + 1
+        fs:ClearAllPoints()
+        fs:SetPoint("TOPLEFT", historyChild, "TOPLEFT", 0, -y)
+        fs:SetWidth(301)
+        fs:SetJustifyH("LEFT")
+        fs:SetSpacing(spacing or 4)
+        fs:SetFont(historyFontPath, fontSize, "")
+        fs:SetText(text)
+        fs:Show()
+        y = y + fs:GetStringHeight()
+        return fs
+    end
+
+    if #entries == 0 then
+        local fs = PlaceWidget("命运尚未留下痕迹。\n\n当你在旅途中做出第一次抉择，它会被记在这里。", 13, 4)
+        AP_Theme.Paint(fs, "inkSoft")
     else
-        historyText:SetText(table.concat(lines, "\n"))
-        AP_Theme.Paint(historyText, "ink")
+        for _, entry in ipairs(entries) do
+            -- 年份小标题：比正文大一号（15 / 13）
+            local head = PlaceWidget(entry.headline, 15, 0)
+            AP_Theme.Paint(head, "ink")
+            y = y + 2
+            if entry.body and entry.body ~= "" then
+                local b = PlaceWidget(entry.body, 13, 4)
+                AP_Theme.Paint(b, "ink")
+                y = y + 10
+            else
+                y = y + 4
+            end
+        end
+    end
+
+    -- 隐藏本次没用到的旧控件
+    for i = widgetIndex, #historyWidgets do
+        historyWidgets[i]:Hide()
     end
 
     -- 根据文字高度撑开滚动子层，并回到顶部
-    historyChild:SetHeight(math.max(1, historyText:GetStringHeight()))
-    historyScroll:SetVerticalScroll(0)
+    historyChild:SetHeight(math.max(1, y))
+    fateHeader.historyScroll:SetVerticalScroll(0)
+    -- 抉择可能刚变化：同步刷新顶部三个框
+    fateHeader.RefreshChoiceBoxes()
 end
 
 RefreshPendingEntry()
@@ -5014,7 +6029,7 @@ local function FinishCrisis(win)
             extra = "当前流派熟练度速度 +10%。"
         elseif highest == "勇猛" then
             if durabilityOn then
-                AP_DB.fate.durability = math.min(10, GetDurability() + 1)
+                AP_DB.fate.durability = math.min(GetDurabilityMax(), GetDurability() + 1)
             end
             extra = "耐久补回 1 点。"
         elseif highest == "狡诈" then
@@ -5477,6 +6492,8 @@ eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_LEVEL_UP")
 eventFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
+        -- 命中注定改成点击后手动翻开；这里只把已经翻开的角色书名同步一下
+        if AP_RefreshBirthTraitBox then AP_RefreshBirthTraitBox() end
         -- 先把书页入口刷新好
         RefreshFateEntries()
         -- 登录后自动弹出待选抉择：很多玩家装完插件不知道该从哪里开始。
@@ -5503,9 +6520,9 @@ repairFrame:SetScript("OnEvent", function()
     AP_DB.fate.repairQuestCount = (AP_DB.fate.repairQuestCount or 0) + 1
     if AP_DB.fate.repairQuestCount >= 10 then
         AP_DB.fate.repairQuestCount = 0
-        AP_DB.fate.durability = 10
+        AP_DB.fate.durability = 10 + ((AP_GetBirthTraitDurabilityBonus and AP_GetBirthTraitDurabilityBonus()) or 0)
         RefreshWeaponPage()
-        print("|cffffd700[AP]|r 神器修复完成，耐久恢复 10 点。")
+        print("|cffffd700[AP]|r 神器修复完成，耐久恢复 " .. GetDurabilityMax() .. " 点。")
     else
         print("|cffffd700[AP]|r 修复进度 " .. AP_DB.fate.repairQuestCount .. "/10。")
     end
@@ -5707,6 +6724,9 @@ clearBtn:SetPoint("BOTTOMLEFT", adminPanel, "BOTTOMLEFT", 34, 22)
 clearBtn:SetText("清空全部抉择")
 clearBtn:SetScript("OnClick", function()
     EnsureFateDB()
+    -- 调试清空连出生资质一起重置，回到「命中注定」重新算命
+    AP_DB.fate.birthTrait = nil
+    AP_DB.fate.birthTraitRevealed = nil
     AP_DB.fate.choices = {}
     AP_DB.fate.conversions = {}
     AP_DB.fate.eventRolls = {}
@@ -5717,7 +6737,7 @@ clearBtn:SetScript("OnClick", function()
 
     -- 调试产生的 Debuff、耐久、速度修正也一起重置
     AP_DB.fate.debuffs = {}
-    AP_DB.fate.durability = 10
+    AP_DB.fate.durability = 10 + ((AP_GetBirthTraitDurabilityBonus and AP_GetBirthTraitDurabilityBonus()) or 0)
     AP_DB.fate.repairQuestCount = 0
     AP_DB.fate.opportunityAttrs = {}
     AP_DB.fate.opportunityRepBoost = 0
@@ -5734,13 +6754,14 @@ clearBtn:SetScript("OnClick", function()
     RefreshWeaponPage()
     RefreshPendingEntry()
     RefreshHistory()
+    if AP_RefreshBirthTraitBox then AP_RefreshBirthTraitBox() end
     -- 清空后立刻刷新书签、核心页锁层和人物卡小图标，不用重载界面
     if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
     if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
     if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
     if AP_RefreshCoreLock then AP_RefreshCoreLock() end
     if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
-    print("|cffffd700[AP]|r 已清空全部抉择记录。")
+    print("|cffffd700[AP]|r 已清空全部抉择记录和出生资质。")
 end)
 
 -- 自动识别不准时，把当前预览流派保存为“我的种族”，正式流程也会用它
@@ -5769,6 +6790,174 @@ closeAdminBtn:SetText("关闭")
 closeAdminBtn:SetScript("OnClick", function() adminPanel:Hide() end)
 
 -- 给 Core.lua 的 /AP admin、/AP fate 命令调用
+-- ==========================================
+-- 命中注定翻牌窗口：点击第一行后弹出，模仿危机战斗卡的深色样式
+-- 整块包进立即执行函数，避免 Fate.lua 主函数超过 Lua 5.1 的 200 个 local
+-- ==========================================
+;(function()
+local birthOverlay = CreateFrame("Frame", "AP_BirthOverlay", UIParent)
+birthOverlay:SetAllPoints(UIParent)
+birthOverlay:SetFrameStrata("DIALOG")
+birthOverlay:SetFrameLevel(220)
+birthOverlay:EnableMouse(false)
+birthOverlay:Hide()
+tinsert(UISpecialFrames, "AP_BirthOverlay")
+
+local birthCard = CreateFrame("Frame", nil, birthOverlay, "BackdropTemplate")
+birthCard:SetSize(340, 440)
+birthCard:SetPoint("CENTER")
+birthCard:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 2,
+})
+birthCard:SetBackdropColor(0.10, 0.05, 0.05, 0.98)
+birthCard:SetBackdropBorderColor(0.55, 0.12, 0.10, 1)
+
+local birthDice = birthCard:CreateTexture(nil, "ARTWORK")
+birthDice:SetTexture("Interface\\Icons\\INV_Misc_Dice_02")
+birthDice:SetSize(52, 52)
+birthDice:SetPoint("TOP", birthCard, "TOP", 0, -14)
+birthDice:Hide()
+
+local birthTitle = birthCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+birthTitle:SetPoint("TOP", birthCard, "TOP", 0, -18)
+birthTitle:SetFont(birthTitle:GetFont(), 22, "OUTLINE")
+birthTitle:SetTextColor(0.95, 0.78, 0.30)
+birthTitle:SetText("命中注定")
+
+local birthIntro = birthCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+birthIntro:SetPoint("TOP", birthTitle, "BOTTOM", 0, -10)
+birthIntro:SetWidth(300)
+birthIntro:SetJustifyH("CENTER")
+birthIntro:SetSpacing(4)
+birthIntro:SetFont(birthIntro:GetFont(), 13, "")
+birthIntro:SetTextColor(0.88, 0.82, 0.72)
+birthIntro:SetText("你降生在艾泽拉斯，有些东西自你出生起便已注定。\n命运的骰子已经掷下，不可撤销，无法重来。")
+
+local birthResult = birthCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+birthResult:SetPoint("TOP", birthIntro, "BOTTOM", 0, -14)
+birthResult:SetWidth(300)
+birthResult:SetJustifyH("CENTER")
+birthResult:SetFont(birthResult:GetFont(), 19, "OUTLINE")
+birthResult:SetTextColor(1, 0.86, 0.35)
+birthResult:Hide()
+
+local birthEffect = birthCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+birthEffect:SetPoint("TOP", birthResult, "BOTTOM", 0, -12)
+birthEffect:SetWidth(290)
+birthEffect:SetJustifyH("CENTER")
+birthEffect:SetSpacing(4)
+birthEffect:SetFont(birthEffect:GetFont(), 14, "")
+birthEffect:SetTextColor(0.92, 0.88, 0.80)
+birthEffect:Hide()
+
+local birthFlavor = birthCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+birthFlavor:SetPoint("TOP", birthEffect, "BOTTOM", 0, -10)
+birthFlavor:SetWidth(290)
+birthFlavor:SetJustifyH("CENTER")
+birthFlavor:SetSpacing(4)
+birthFlavor:SetFont(birthFlavor:GetFont(), 13, "")
+birthFlavor:SetTextColor(0.72, 0.68, 0.62)
+birthFlavor:Hide()
+
+local birthConfirm = CreateFrame("Button", nil, birthCard, "UIPanelButtonTemplate")
+birthConfirm:SetSize(190, 34)
+birthConfirm:SetPoint("BOTTOM", birthCard, "BOTTOM", 0, 18)
+
+local birthBookWasShown = false
+local birthPhase = "ask"
+
+local function SetBirthTitle(rolling)
+    birthTitle:ClearAllPoints()
+    birthTitle:SetPoint("TOP", birthCard, "TOP", 0, rolling and -76 or -18)
+end
+
+local function RenderBirthTrait(trait)
+    SetBirthTitle(true)
+    birthDice:Show()
+    birthResult:SetText("你获得了【" .. trait.name .. "】")
+    birthResult:Show()
+    birthEffect:SetText("效果：" .. trait.effect)
+    birthEffect:Show()
+    birthFlavor:SetText(trait.text)
+    birthFlavor:Show()
+    birthConfirm:SetText(trait.crippled and "我命由我不由天！" or "好的开始")
+    birthConfirm:Show()
+    birthPhase = "done"
+end
+
+local function RenderBirthAsk()
+    SetBirthTitle(false)
+    birthDice:Hide()
+    birthResult:Hide()
+    birthEffect:Hide()
+    birthFlavor:Hide()
+    birthConfirm:SetText("算命")
+    birthConfirm:Show()
+    birthPhase = "ask"
+end
+
+local function CloseBirthCard()
+    birthOverlay:Hide()
+end
+
+birthConfirm:SetScript("OnClick", function()
+    if birthPhase == "done" then
+        CloseBirthCard()
+        return
+    end
+    if birthPhase ~= "ask" then return end
+
+    local trait = AP_GetBirthTrait and AP_GetBirthTrait()
+    if not trait then
+        AP_EnsureBirthTrait()
+        trait = AP_GetBirthTrait()
+    end
+    if not trait then return end
+
+    -- 先出现骰子，延迟一下再揭晓结果
+    birthPhase = "rolling"
+    birthConfirm:Hide()
+    SetBirthTitle(true)
+    birthDice:Show()
+    birthResult:SetText("命运正在掷下……")
+    birthResult:Show()
+    birthEffect:Hide()
+    birthFlavor:Hide()
+
+    local function Reveal()
+        if not trait then return end
+        RenderBirthTrait(trait)
+        if AP_RefreshBirthTraitBox then AP_RefreshBirthTraitBox() end
+        if fateHeader and fateHeader.RefreshChoiceBoxes then fateHeader.RefreshChoiceBoxes() end
+        RefreshWeaponPage()
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.8, Reveal)
+    else
+        Reveal()
+    end
+end)
+
+birthOverlay:SetScript("OnHide", function()
+    if birthBookWasShown and AP_MainFrame then AP_MainFrame:Show() end
+    birthBookWasShown = false
+end)
+
+function AP_ShowBirthTraitCard()
+    local trait = AP_GetBirthTrait and AP_GetBirthTrait()
+    if trait then
+        RenderBirthTrait(trait)
+    else
+        RenderBirthAsk()
+    end
+    birthBookWasShown = (AP_MainFrame and AP_MainFrame:IsShown()) and true or false
+    if birthBookWasShown and AP_MainFrame then AP_MainFrame:Hide() end
+    birthOverlay:Show()
+end
+end)()
+
 AP_Fate = {
     ToggleAdmin = function()
         EnsureFateDB()
@@ -5792,9 +6981,18 @@ AP_Fate = {
         RefreshDebugInfo()
         adminPanel:Show()
     end,
-    -- 书页右页的「开启抉择」按钮会调用这个入口
+    -- 指定等级开启抉择（调试 / 未来入口用）
     OpenChoice = function(level, faction)
         ShowChoice(level, faction)
+    end,
+    -- 点击顶部头像时调用：有最早的一个待选抉择就直接打开
+    OpenPending = function()
+        local level = GetPendingLevel()
+        if level then ShowChoice(level) end
+    end,
+    -- 调试用：/run print(AP_Fate.HasPending()) 看当前是否有未点的抉择
+    HasPending = function()
+        return GetPendingLevel() ~= nil
     end,
     -- 给 Core / Flavor 用：流派等级或存档变化后重新算待选
     RefreshPending = function()

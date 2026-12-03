@@ -2446,6 +2446,8 @@ AP_Spotlight = {
     Show = ShowHighlight,
     GetCoreLevel = GetCoreLevel,
     IsCoreSpell = IsCoreSpell,
+    -- 核心技能显示名：15 级改名的优先，其次用称谓典籍里当前流派的称呼
+    GetCoreDisplayLabel = GetCoreDisplayLabel,
     -- 调试用：/run AP_Spotlight.ShowRemote("名字", "技能", "DRUID")
     -- 连续执行 5 次可以检查 1~5 号槽位是否互不重叠
     ShowRemote = ShowRemoteHighlight,

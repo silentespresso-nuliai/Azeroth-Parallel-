@@ -10,7 +10,15 @@ AP_DB.emote = AP_DB.emote or {}
 local function EnsureEmoteDB()
     AP_DB = AP_DB or {}
     AP_DB.emote = AP_DB.emote or {}
-    return AP_DB.emote
+    local db = AP_DB.emote
+    -- 一次性迁移：旧版在退出/重载时会把「关闭卡片」误存进存档，
+    -- 导致玩家重登后人物微型卡片一直是关闭的。新版本先强制打开一次，
+    -- 之后玩家自己关掉就会正常记住。
+    if db.cardDefaultOn ~= true then
+        db.cardEnabled = true
+        db.cardDefaultOn = true
+    end
+    return db
 end
 
 -- 去掉首尾空格。不依赖全局 strtrim，避免个别客户端没有这个函数。
@@ -1572,7 +1580,7 @@ frame:HookScript("OnHide", function()
 end)
 
 -- 5) 主界面：打开 / 关闭 /AP 面板；打开时固定切到「设定」页
-MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
+UI.MainMiniIcon = MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
     "主界面：打开 / 关闭 /AP 面板（默认设定页）", function()
         if AP_MainFrame then
             if AP_MainFrame:IsShown() then
@@ -1586,6 +1594,22 @@ MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
             end
         end
     end)
+
+-- 有未点的命运抉择时，最后一个「主界面」图标也泛金光，提示玩家进去处理
+UI.MainMiniIcon.glow = UI.MainMiniIcon:CreateTexture(nil, "BORDER") -- 在图标下面、底框上面，向四周泛光
+UI.MainMiniIcon.glow:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+UI.MainMiniIcon.glow:SetSize(42, 42)
+UI.MainMiniIcon.glow:SetPoint("CENTER")
+UI.MainMiniIcon.glow:SetBlendMode("ADD")
+UI.MainMiniIcon.glow:SetVertexColor(1, 0.82, 0.25, 1)
+UI.MainMiniIcon.glow:Hide()
+
+UI.MainMiniIcon.glowPulse = CreateFrame("Frame", nil, UI.MainMiniIcon)
+UI.MainMiniIcon.glowPulse:Hide()
+UI.MainMiniIcon.glowPulse:SetScript("OnUpdate", function()
+    local t = GetTime()
+    UI.MainMiniIcon.glow:SetAlpha(0.4 + 0.6 * (0.5 + 0.5 * math.sin(t * (2 * math.pi / 1.4))))
+end)
 
 -- 小图标的解锁状态：核心等第十五年，灵魂武器等第十年拿到旧武器
 local function RefreshMiniLocks()
@@ -1608,6 +1632,19 @@ local function RefreshMiniLocks()
     -- 表情动作图标跟着下面面板的显示状态淡入/淡出
     if emoteToggleIcon then
         emoteToggleIcon:SetAlpha(frame:IsShown() and 1 or 0.5)
+    end
+
+    -- 有未点抉择时，最后一个「主界面」图标泛金光；关掉选择卡片也一直亮着
+    local pending = false
+    if AP_Fate and AP_Fate.HasPending then
+        local ok, has = pcall(AP_Fate.HasPending)
+        pending = ok and has and true or false
+    end
+    if UI.MainMiniIcon and UI.MainMiniIcon.glow then
+        if pending then UI.MainMiniIcon.glow:Show() else UI.MainMiniIcon.glow:Hide() end
+    end
+    if UI.MainMiniIcon and UI.MainMiniIcon.glowPulse then
+        if pending then UI.MainMiniIcon.glowPulse:Show() else UI.MainMiniIcon.glowPulse:Hide() end
     end
 end
 UI.RefreshMiniLocks = RefreshMiniLocks
@@ -2031,19 +2068,20 @@ function UI.Show()
     UpdateNameplate()
     UpdateStats()
     if UI.RefreshMiniLocks then UI.RefreshMiniLocks() end
+    -- 只有玩家主动打开时才写入“开启”，退出游戏时框架被系统收起不会改存档
+    EnsureEmoteDB().cardEnabled = true
     frame:Show()
     card:Show()
     UI.RefreshModel()
 end
 
--- 从卡片图标直接打开「设定 → 正面形象」页
+-- 兼容旧调用：正面形象分页已取消，开关搬到设定页左页。
+-- 这个入口仍然保留，但只负责打开「设定」页，不再切换右页分页。
 function UI.OpenModelSettings()
-    if AP_CloseDanmakuSettings then AP_CloseDanmakuSettings() end
     if AP_MainFrame then AP_MainFrame:Show() end
     if AP_Tabs and AP_Tabs[1] and AP_Tabs[1].Click then
         AP_Tabs[1]:Click() -- 切到「设定」
     end
-    if AP_SelectSettingsTab then AP_SelectSettingsTab("model") end
 end
 
 -- 从卡片第一个图标打开「核心奥义」页；只打开页面，不播放高光
@@ -2067,6 +2105,9 @@ end
 
 function UI.Hide()
     if picker then picker:Hide() end
+    -- 只有玩家主动关闭（开关或 /ape）才记成关闭；
+    -- 退出游戏/重载时界面被收起不会走到这里，存档保持“开启”。
+    EnsureEmoteDB().cardEnabled = false
     card:Hide()
 end
 
@@ -2101,27 +2142,19 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     -- 打开弹幕设置子页时，这个入口按钮也要一起藏起来
     if AP_RegisterSettingsEntry then AP_RegisterSettingsEntry(entryBtn) end
 
-    -- 正面形象：同样只切换右页分页，真正的开关在右页 checkbox 里
-    local modelBtn = CreateFrame("Button", nil, settingPanel.LeftPage, "UIPanelButtonTemplate")
-    modelBtn:SetSize(200, 36)
-    modelBtn:SetPoint("CENTER", settingPanel.LeftPage, "CENTER", 0, -60)
-    modelBtn:SetText("正面形象")
-    modelBtn:SetScript("OnClick", function()
-        if AP_SelectSettingsTab then AP_SelectSettingsTab("model") end
-    end)
-    if AP_RegisterSettingsEntry then AP_RegisterSettingsEntry(modelBtn) end
+    -- 正面形象分页已取消：开关搬到左页「开启人物微型卡片」下面，这里不再创建入口。
 
     -- ---------- 右侧：风格 → 显示开关 → 5 个自定义槽 ----------
     -- 右页已由 Danmaku.lua 做成分页，这里挂到「表情动作」那一页里
     local page = AP_EmoteSettingsPage or settingPanel.RightPage
 
-    -- 最上面是卡片风格
+    -- 最上面是卡片风格：标题占一行，配色按钮在下面另起一行
     local themeRow = CreateFrame("Frame", nil, page)
-    themeRow:SetSize(340, 26)
+    themeRow:SetSize(340, 56)
     themeRow:SetPoint("TOP", page, "TOP", 0, -10)
 
     local themeLabel = themeRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    themeLabel:SetPoint("LEFT", themeRow, "LEFT", 0, 0)
+    themeLabel:SetPoint("TOPLEFT", themeRow, "TOPLEFT", 0, 0)
     themeLabel:SetText("卡片风格")
     themeLabel:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 
@@ -2137,7 +2170,8 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     for i, id in ipairs(THEME_ORDER) do
         local btn = CreateFrame("Button", nil, themeRow, "UIPanelButtonTemplate")
         btn:SetSize(44, 22)
-        btn:SetPoint("LEFT", themeRow, "LEFT", 60 + (i - 1) * 46, 0)
+        -- 第二行：从标题下方左对齐，往右依次排开
+        btn:SetPoint("TOPLEFT", themeRow, "TOPLEFT", (i - 1) * 48, -28)
         btn:SetText(THEMES[id].name)
         btn:SetScript("OnClick", function()
             EnsureEmoteDB().theme = id
@@ -2148,16 +2182,16 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     end
 
     -- 卡片显示开关已经移到左页设定页，
-    -- 这里只负责同步存档状态和左页那个「开启人物微型卡片」的勾选。
+    -- 这里只负责同步左页那个「开启人物微型卡片」的勾选外观。
+    -- 存档里的开关状态由 UI.Show / UI.Hide 写入，
+    -- 避免退出游戏时框架被系统收起，把“开启”误存成“关闭”。
     card:HookScript("OnShow", function()
         local aboutToggle = _G.AP_AboutEmoteCardToggle
         if aboutToggle then aboutToggle:SetChecked(true) end
-        EnsureEmoteDB().cardEnabled = true
     end)
     card:HookScript("OnHide", function()
         local aboutToggle = _G.AP_AboutEmoteCardToggle
         if aboutToggle then aboutToggle:SetChecked(false) end
-        EnsureEmoteDB().cardEnabled = false
     end)
 
     -- 5 个编辑器的「从存档读入输入框」函数。等存档真正加载完再统一调用。
@@ -2174,7 +2208,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
             block:SetPoint("TOP", anchor, "BOTTOM", 0, -6)
         else
             -- 第一块直接水平居中挂在右页顶部，避免跟着 checkbox 的窄锚点歪到左页
-            block:SetPoint("TOP", page, "TOP", 0, -50)
+            block:SetPoint("TOP", page, "TOP", 0, -78)
         end
         block:SetBackdrop({
             bgFile = "Interface\\Buttons\\WHITE8x8",
@@ -2236,34 +2270,8 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         lastBlock = BuildCustomEditor(slot, lastBlock)
     end
 
-    -- ---------- 正面形象分页 ----------
-    local modelPage = AP_ModelSettingsPage or page
-    local modelHeader = modelPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    modelHeader:SetPoint("TOP", modelPage, "TOP", 0, -18)
-    modelHeader:SetText("正面形象")
-    modelHeader:SetFont(modelHeader:GetFont(), 20, "")
-    modelHeader:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-
-    local modelToggle = CreateFrame("CheckButton", "AP_ModelToggle", modelPage, "ChatConfigCheckButtonTemplate")
-    modelToggle:SetPoint("TOPLEFT", modelPage, "TOPLEFT", 34, -66)
-    local modelToggleText = _G[modelToggle:GetName() .. "Text"]
-    modelToggleText:SetText("开启正面形象（施法时显示）")
-    modelToggleText:SetFont(modelToggleText:GetFont(), 14, "")
-    modelToggleText:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    modelToggle:SetChecked(EnsureEmoteDB().showModel and true or false)
-    modelToggle:SetScript("OnClick", function(self)
-        EnsureEmoteDB().showModel = self:GetChecked() and true or false
-        if UI.RefreshModel then UI.RefreshModel() end
-    end)
-
-    local modelDesc = modelPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    modelDesc:SetPoint("TOPLEFT", modelPage, "TOPLEFT", 34, -100)
-    modelDesc:SetWidth(332)
-    modelDesc:SetJustifyH("LEFT")
-    modelDesc:SetSpacing(6)
-    modelDesc:SetFont(modelDesc:GetFont(), 13, "")
-    modelDesc:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    modelDesc:SetText("勾选后，进入战斗后的第一次施法时，\n会在姓名卡片上方显示角色正面的 3D 模型。\n\n只在人形态显示；德鲁伊变形、幽魂之狼等非人形态不会出现。\n\n每次战斗只出现一次，结束约 1 秒后自动收起，\n不会常驻占用屏幕。\n\n需要先显示表情动作卡片，模型才会出现。")
+    -- 正面形象分页已取消：checkbox 由 Core.lua 创建在左页，
+    -- 这里只在登录后把存档里的开关状态同步回那个 checkbox。
 
     -- SavedVariables 在 Lua 文件执行完之后才注入，所以加载时不要立刻读。
     -- 登录完成后再把存档内容填进两个输入框、套用上次选中的风格。
@@ -2277,7 +2285,8 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         RefreshThemeButtons()
         local aboutToggle = _G.AP_AboutEmoteCardToggle
         if aboutToggle then aboutToggle:SetChecked(card:IsShown()) end
-        modelToggle:SetChecked(EnsureEmoteDB().showModel and true or false)
+        local modelToggle = _G.AP_ModelToggle
+        if modelToggle then modelToggle:SetChecked(EnsureEmoteDB().showModel and true or false) end
     end
 
     local loginFrame = CreateFrame("Frame")

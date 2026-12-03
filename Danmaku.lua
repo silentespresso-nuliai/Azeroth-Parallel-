@@ -3,6 +3,17 @@
 -- ==========================================
 
 local dmDB = AP_DB.danmaku
+-- 聊天弹幕总开关（设定页左页的「开启聊天弹幕」）。
+-- 默认开启；关掉后不再接收新弹幕，设定页右缘的聊天弹幕书签会淡化且不可点击。
+-- 存档可能在文件加载后才注入，所以每次用之前都重新确认一次。
+local function EnsureDanmakuSetting()
+    AP_DB = AP_DB or {}
+    AP_DB.danmaku = AP_DB.danmaku or {}
+    local db = AP_DB.danmaku
+    if db.enabled == nil then db.enabled = true end
+    return db
+end
+if dmDB.enabled == nil then dmDB.enabled = true end
 -- 强制把初始时间设为 17，并将字体大小居中设为 25
 if type(dmDB.time) ~= "number" or dmDB.time == 12 then
     dmDB.time = 17
@@ -110,58 +121,99 @@ local function IsSecret(value)
 end
 
 eventFrame:SetScript("OnEvent", function(self, event, text, author, languageName)
+    -- 总开关关掉后，新消息直接丢弃，不再生成弹幕
+    if not EnsureDanmakuSetting().enabled then return end
     if IsSecret(text) or IsSecret(author) or IsSecret(languageName) then return end
     if not text or text == "" then return end
     if dmDB.channels[events[event]] then CreateDanmaku(text, author, events[event], languageName) end
 end)
 
 -- ==========================================
--- UI：设定页入口 + 右页分页
+-- UI：设定页入口 + 右页子书签
 -- ==========================================
--- 所有设定入口统一成：点左页按钮，只切换右页分页，左侧保持不变。
+-- 所有设定入口统一成：点书签只切换右页分页，左侧保持不变。
 local settingPanel = AP_Panels[1]
 local rightRoot = settingPanel.RightPage
 
-local tabBar = CreateFrame("Frame", nil, rightRoot)
-tabBar:SetSize(340, 28)
-tabBar:SetPoint("TOP", rightRoot, "TOP", 0, -12)
+-- 设定页右缘的四个子书签：模仿职业流派的燕尾丝带，但尺寸更小、颜色压暗。
+-- 四个书签文字统一 14 号无描边：激活的白色，未激活的深褐色。
+local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\Ribbon.tga"
+local SUB_W, SUB_H, SUB_STEP = 116, 36, 40
+local SUB_BASE_X = 15            -- 压进书页的长度（和职业书签一致）
+local SUB_POP_SELECTED, SUB_POP_HOVER = 10, 5
 
-local RIGHT_CONTENT_TOP = -48 -- 分页按钮占掉的高度，内容从这条线往下排
+local RIGHT_CONTENT_TOP = -10 -- 顶部不再有横向分页按钮，内容贴着书页顶往下排
 local rightPages = {}
 local rightTabButtons = {}
-local rightTabOrder = {}
 local activeRightTab
 
+-- 和职业流派右缘书签一致的压暗公式，让子分类看起来是“退后一层”的
+local function ShadeColor(c, k)
+    return c[1] * k + 0.03, c[2] * k + 0.02, c[3] * k + 0.02
+end
+
+local function ApplyTabLayout(btn)
+    local pop = 0
+    if btn.disabled then
+        pop = 0
+    elseif btn.isSelected then
+        pop = SUB_POP_SELECTED
+    elseif btn.isHover then
+        pop = SUB_POP_HOVER
+    end
+    btn:ClearAllPoints()
+    btn:SetPoint("TOPLEFT", rightRoot, "TOPRIGHT", -(SUB_BASE_X - pop), btn.baseY)
+
+    local c = btn.color
+    if btn.disabled then
+        -- 聊天弹幕总开关关闭：压到很暗，并禁止点击
+        btn.body:SetVertexColor(ShadeColor(c, 0.35))
+        btn.body:SetAlpha(0.55)
+        btn.label:SetTextColor(0.55, 0.52, 0.46)
+    elseif btn.isSelected then
+        -- 激活：丝带用本色，文字纯白
+        btn.body:SetVertexColor(c[1], c[2], c[3])
+        btn.body:SetAlpha(1)
+        btn.label:SetTextColor(1, 1, 1)
+    else
+        -- 未激活：丝带压暗，文字用深褐色（原来聊天弹幕的字色）
+        local r, g, b = ShadeColor(c, 0.68)
+        btn.body:SetVertexColor(r, g, b)
+        btn.body:SetAlpha(btn.isHover and 1 or 0.9)
+        btn.label:SetTextColor(0.16, 0.09, 0.03)
+    end
+end
+
+local function RefreshTabButtons()
+    local dmEnabled = EnsureDanmakuSetting().enabled
+    for key, btn in pairs(rightTabButtons) do
+        btn.isSelected = (key == activeRightTab)
+        btn.disabled = (key == "danmaku" and not dmEnabled)
+        ApplyTabLayout(btn)
+    end
+end
+
 local function SelectRightTab(key)
+    -- 聊天弹幕总开关关着时，这个子书签不可激活，统一退回第一个「命运抉择」
+    if key == "danmaku" and not EnsureDanmakuSetting().enabled then
+        key = "fate"
+    end
     activeRightTab = key
     for k, page in pairs(rightPages) do
         if k == key then page:Show() else page:Hide() end
     end
-    for k, btn in pairs(rightTabButtons) do
-        if k == key then
-            btn:SetButtonState("PUSHED", true)
-        else
-            btn:SetButtonState("NORMAL", false)
-        end
-    end
+    RefreshTabButtons()
+    -- 命运抉择头像只在命运抉择子页显示，切到别的子页就露出原来的红色徽章
+    if AP_UpdateFatePortrait then AP_UpdateFatePortrait() end
 end
 
-local function AddRightTab(key, label)
-    local btn = CreateFrame("Button", nil, tabBar, "UIPanelButtonTemplate")
-    btn:SetSize(78, 26) -- 四个分页各 78 宽，加间距正好铺满 340
-    local fs = btn:GetFontString()
-    if fs then fs:SetFont(fs:GetFont(), 12, "") end
-    if #rightTabOrder == 0 then
-        btn:SetPoint("LEFT", tabBar, "LEFT", 0, 0)
-    else
-        btn:SetPoint("LEFT", rightTabOrder[#rightTabOrder], "RIGHT", 8, 0)
-    end
-    btn:SetText(label)
-    btn:SetScript("OnClick", function() SelectRightTab(key) end)
-    rightTabOrder[#rightTabOrder + 1] = btn
-    rightTabButtons[key] = btn
+-- 给 Fate.lua 用：判断当前设定页停在哪个子书签
+function AP_GetSettingsTab()
+    return activeRightTab
+end
 
-    -- 每个分页都是一块透明容器，大小铺满分页按钮下方
+-- 每个分页都是一块透明容器：从右页顶部铺到底
+local function AddRightTab(key)
     local page = CreateFrame("Frame", nil, rightRoot)
     page:SetPoint("TOPLEFT", rightRoot, "TOPLEFT", 0, RIGHT_CONTENT_TOP)
     page:SetPoint("BOTTOMRIGHT", rightRoot, "BOTTOMRIGHT", 0, 0)
@@ -170,18 +222,96 @@ local function AddRightTab(key, label)
     return page
 end
 
-local danmakuRightPage = AddRightTab("danmaku", "聊天弹幕")
-local emoteRightPage = AddRightTab("emote", "表情动作")
-local modelRightPage = AddRightTab("model", "正面形象")
-local peersRightPage = AddRightTab("peers", "奇遇社交")
+local fateRightPage = AddRightTab("fate")
+local danmakuRightPage = AddRightTab("danmaku")
+local emoteRightPage = AddRightTab("emote")
+local peersRightPage = AddRightTab("peers")
 
--- 给 Emotes.lua / Peers.lua 用：它们把内容挂到对应分页里。
+-- 造一枚右缘燕尾书签。所有位置都相对 rightRoot 右上角计算，选中时向右拉出。
+local function NewSubRibbon(key, label, color, baseY)
+    local btn = CreateFrame("Button", nil, settingPanel)
+    btn:SetSize(SUB_W, SUB_H)
+    btn.color = color
+    btn.baseY = baseY
+    btn:SetFrameLevel(rightRoot:GetFrameLevel() + 6)
+
+    -- 投在书页上的阴影（左侧，和右侧职业书签一样）
+    local shadow = btn:CreateTexture(nil, "BACKGROUND")
+    shadow:SetTexture(RIBBON_TEXTURE)
+    shadow:SetVertexColor(0, 0, 0, 0.4)
+    shadow:SetPoint("TOPLEFT", btn, "TOPLEFT", -3, -3)
+    shadow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -3, -3)
+    shadow:SetTexCoord(1, 0, 0, 1)
+
+    -- 丝带本体：水平翻转，燕尾朝右，从右页右缘伸出
+    local body = btn:CreateTexture(nil, "ARTWORK")
+    body:SetTexture(RIBBON_TEXTURE)
+    body:SetAllPoints()
+    body:SetTexCoord(1, 0, 0, 1)
+    btn.body = body
+
+    -- 悬停时微微提亮
+    local hl = btn:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture(RIBBON_TEXTURE)
+    hl:SetAllPoints()
+    hl:SetTexCoord(1, 0, 0, 1)
+    hl:SetVertexColor(1, 1, 1, 0.25)
+    hl:SetBlendMode("ADD")
+
+    local text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    text:SetPoint("CENTER", -2, 0)
+    text:SetText(label)
+    -- 统一成命运抉择的字号，并且不加描边（描边会显得字很粗）
+    text:SetFont(text:GetFont(), 14, "")
+    btn.label = text
+
+    btn:SetScript("OnClick", function()
+        if btn.disabled then return end
+        SelectRightTab(key)
+    end)
+    rightTabButtons[key] = btn
+
+    btn:SetScript("OnEnter", function(self) self.isHover = true; ApplyTabLayout(self) end)
+    btn:SetScript("OnLeave", function(self) self.isHover = false; ApplyTabLayout(self) end)
+
+    btn:ClearAllPoints()
+    btn:SetPoint("TOPLEFT", rightRoot, "TOPRIGHT", -SUB_BASE_X, btn.baseY)
+    ApplyTabLayout(btn)
+    return btn
+end
+
+-- 四个子书签，从上到下：命运抉择、聊天弹幕、表情动作、奇遇社交
+local subTabDefs = {
+    { key = "fate",    label = "命运抉择", color = { 0.48, 0.28, 0.66 } }, -- 紫
+    { key = "danmaku", label = "聊天弹幕", color = { 0.92, 0.50, 0.18 } }, -- 橙
+    { key = "emote",   label = "表情动作", color = { 0.88, 0.72, 0.30 } }, -- 金
+    { key = "peers",   label = "奇遇社交", color = { 0.34, 0.52, 0.78 } }, -- 蓝
+}
+for i, def in ipairs(subTabDefs) do
+    NewSubRibbon(def.key, def.label, def.color, -12 - (i - 1) * SUB_STEP)
+end
+
+-- 给 Emotes.lua / Peers.lua / Fate.lua 用：把内容挂到对应分页里。
 AP_EmoteSettingsPage = emoteRightPage
-AP_ModelSettingsPage = modelRightPage
 AP_PeersSettingsPage = peersRightPage
+AP_FateSettingsPage = fateRightPage
 AP_SelectSettingsTab = SelectRightTab
 
--- 左页入口已取消：导航只保留右页顶部的分页按钮，
+-- 聊天弹幕总开关：设定页左页的 checkbox 和右缘书签共用这个入口。
+-- 关闭时立刻退回命运抉择，并让书签淡化、不可点击。
+function AP_SetDanmakuEnabled(enabled)
+    local db = EnsureDanmakuSetting()
+    db.enabled = enabled and true or false
+    local cb = _G.AP_AboutDanmakuToggle
+    if cb then cb:SetChecked(db.enabled) end
+    if not db.enabled and activeRightTab == "danmaku" then
+        SelectRightTab("fate")
+    else
+        RefreshTabButtons()
+    end
+end
+
+-- 左页入口已取消：导航只保留右页右缘的子书签，
 -- 所有登记进来的左页按钮统一隐藏（保留这个接口，避免其他模块报错）。
 AP_SettingsEntryFrames = AP_SettingsEntryFrames or {}
 function AP_RegisterSettingsEntry(frame)
@@ -277,5 +407,17 @@ tip:SetFont(tip:GetFont(), 13, "")
 tip:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
 tip:SetText("|cff6b5a45提示：调节滑块立即生效。|r")
 
--- 默认停在「表情与动作」分页
-SelectRightTab("emote")
+-- 默认永远是第一个子书签「命运抉择」。
+-- 登录后再把「开启聊天弹幕」的总开关状态和书签禁用状态同步一次，
+-- 因为存档要等文件加载完才注入。
+local dmLoginFrame = CreateFrame("Frame")
+dmLoginFrame:RegisterEvent("PLAYER_LOGIN")
+dmLoginFrame:SetScript("OnEvent", function(self)
+    self:UnregisterEvent("PLAYER_LOGIN")
+    local db = EnsureDanmakuSetting()
+    local cb = _G.AP_AboutDanmakuToggle
+    if cb then cb:SetChecked(db.enabled) end
+    RefreshTabButtons()
+end)
+
+SelectRightTab("fate")
