@@ -4587,10 +4587,10 @@ local ATTR_FLAVOR = {
     ["狡诈"] = "你总能留后手，别人还在数数你已经赢了。",
 }
 
-local ROW_W, ROW_H, ROW_GAP = 166, 26, 6
-local ROW_X, ROW_Y = 196, -68
-local RADAR_SIZE = ROW_H * 5 + ROW_GAP * 4
-local RADAR_X, RADAR_Y = 32, -68
+local ROW_W, ROW_H, ROW_GAP = 126, 26, 6
+local ROW_X, ROW_Y = 244, -68
+local RADAR_SIZE = 232
+local RADAR_X, RADAR_Y = 4, -68
 
 local function ChoiceBoxValue(record)
     if not record then return "尚未选择" end
@@ -4626,8 +4626,8 @@ local rowColors = {
 local TRAIT_GOLD = { 1, 0.90, 0.30 }
 local traitRow = NewFateRow(1, TRAIT_GOLD)
 local traitText = traitRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-traitText:SetPoint("LEFT", 10, 0)
-traitText:SetFont(traitText:GetFont(), 13, "OUTLINE")
+traitText:SetPoint("LEFT", 4, 0)
+traitText:SetFont(traitText:GetFont(), 13, "")
 traitText:SetTextColor(TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3])
 traitText:SetText("命中注定")
 traitRow.title = traitText
@@ -4696,7 +4696,7 @@ function AP_RefreshBirthTraitBox()
         traitHalo:Show()
         traitPulse:Show()
     end
-    local w = math.max(70, traitText:GetStringWidth() + 18)
+    local w = math.min(ROW_W, math.max(70, traitText:GetStringWidth() + 8))
     traitRow:SetWidth(w)
 end
 AP_RefreshBirthTraitBox()
@@ -4732,7 +4732,7 @@ fateRows[1] = traitRow
 for i = 1, 3 do
     local row = NewFateRow(i + 1, rowColors[i])
     local value = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    value:SetPoint("LEFT", 10, 0)
+    value:SetPoint("LEFT", 4, 0)
     value:SetJustifyH("LEFT")
     value:SetWordWrap(false)
     value:SetFont(value:GetFont(), 13, "")
@@ -4762,7 +4762,7 @@ end
 -- 第五行：主属性称号（只显示称号）
 local mainRow = NewFateRow(5, AP_Theme.accent)
 local mainTitle = mainRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-mainTitle:SetPoint("LEFT", 10, 0)
+mainTitle:SetPoint("LEFT", 4, 0)
 mainTitle:SetFont(mainTitle:GetFont(), 13, "")
 mainTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 mainRow.title = mainTitle
@@ -4790,29 +4790,29 @@ radar:SetSize(RADAR_SIZE, RADAR_SIZE)
 radar:SetPoint("TOPLEFT", rightPage, "TOPLEFT", RADAR_X, RADAR_Y)
 radar:EnableMouse(true)
 local RC = RADAR_SIZE / 2
-local RR = RC - 15
+local RR = RC - 32
 local radarValues = {}
 local radarDots = {}
 
--- 圆形背景：沿用属性框原来的淡白底色（白色 0.35），用圆形遮罩裁成圆
-local radarBg = radar:CreateTexture(nil, "BACKGROUND")
-radarBg:SetTexture("Interface\\Buttons\\WHITE8x8")
-radarBg:SetPoint("CENTER")
-radarBg:SetSize(RR * 2, RR * 2)
-radarBg:SetVertexColor(1, 1, 1, 0.35)
-pcall(radarBg.SetMaskTexture, radarBg, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+-- 底图使用 Media/fate/Radar.tga；数值用顶点星星 + 亮色连线覆盖在上面
+local radarArt = radar:CreateTexture(nil, "BACKGROUND")
+radarArt:SetTexture("Interface\\AddOns\\AzerothParallel\\Media\\fate\\Radar.tga")
+-- 裁掉原图四周的透明边，让雷达最左点和角色名左端对齐
+radarArt:SetTexCoord(0.03, 0.97, 0.03, 0.97)
+radarArt:SetPoint("CENTER")
+radarArt:SetSize(RADAR_SIZE, RADAR_SIZE)
 
--- 实心半透明多边形：四个直角三角贴图
-local fillColor = { 0.65, 0.35, 0.12, 0.28 }
+-- 半透明红色填充：四个直角三角拼成属性多边形
+local fillColor = { 0.75, 0.20, 0.16, 0.40 }
 local fills = {}
 for i = 1, 4 do
     local tex = radar:CreateTexture(nil, "ARTWORK")
-    tex:SetTexture("Interface\\AddOns\\AzerothParallel\\Media\\RadarTriangle.tga")
+    tex:SetTexture("Interface\\AddOns\\AzerothParallel\\Media\\fate\\RadarFill.tga")
     tex:SetVertexColor(fillColor[1], fillColor[2], fillColor[3], fillColor[4])
     fills[i] = tex
 end
 
-local lineColor = { 0.30, 0.20, 0.12 }
+local lineColor = { 0.42, 0.08, 0.06 }
 local function RadarAngle(dy, dx)
     if dx > 0 then return math.atan(dy / dx) end
     if dx < 0 then
@@ -4823,57 +4823,38 @@ local function RadarAngle(dy, dx)
     return -math.pi / 2
 end
 
-local function NewRadarLine(x1, y1, x2, y2, alpha, thickness)
+local function SetRadarLine(tex, x1, y1, x2, y2)
     local dx, dy = x2 - x1, y2 - y1
     local len = math.sqrt(dx * dx + dy * dy)
-    local tex = radar:CreateTexture(nil, "ARTWORK")
-    tex:SetTexture("Interface\\Buttons\\WHITE8x8")
-    tex:SetVertexColor(lineColor[1], lineColor[2], lineColor[3], alpha)
-    tex:SetSize(len, thickness or 1)
+    tex:ClearAllPoints()
     tex:SetPoint("CENTER", radar, "TOPLEFT", (x1 + x2) / 2, -(y1 + y2) / 2)
+    tex:SetSize(math.max(0.1, len), 3)
     if tex.SetRotation then pcall(tex.SetRotation, tex, RadarAngle(dy, dx)) end
-    return tex
 end
 
--- 四轴
-NewRadarLine(RC, RC, RC, RC - RR, 0.35, 1)
-NewRadarLine(RC, RC, RC + RR, RC, 0.35, 1)
-NewRadarLine(RC, RC, RC, RC + RR, 0.35, 1)
-NewRadarLine(RC, RC, RC - RR, RC, 0.35, 1)
-
--- 内圈网格
-for _, f in ipairs({ 0.33, 0.66 }) do
-    local t, r, b, l = RC - RR * f, RC + RR * f, RC + RR * f, RC - RR * f
-    NewRadarLine(RC, t, r, RC, 0.18, 1)
-    NewRadarLine(r, RC, RC, b, 0.18, 1)
-    NewRadarLine(RC, b, l, RC, 0.18, 1)
-    NewRadarLine(l, RC, RC, t, 0.18, 1)
-end
-
--- 外圈圆：用短线段拼出圆形
-local SEGMENTS = 36
-for i = 1, SEGMENTS do
-    local a1 = (i - 1) * 2 * math.pi / SEGMENTS
-    local a2 = i * 2 * math.pi / SEGMENTS
-    local x1, y1 = RC + math.cos(a1) * RR, RC + math.sin(a1) * RR
-    local x2, y2 = RC + math.cos(a2) * RR, RC + math.sin(a2) * RR
-    NewRadarLine(x1, y1, x2, y2, 0.28, 1)
+local radarLines = {}
+for i = 1, 4 do
+    local tex = radar:CreateTexture(nil, "OVERLAY")
+    tex:SetTexture("Interface\\Buttons\\WHITE8x8")
+    tex:SetVertexColor(lineColor[1], lineColor[2], lineColor[3], 1)
+    radarLines[i] = tex
 end
 
 -- 四轴标签
 local function AddRadarLabel(name, x, y, anchor)
     local c = ATTR_COLORS[name]
     local fs = radar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    fs:SetFont(fs:GetFont(), 11, "OUTLINE")
+    fs:SetFont(fs:GetFont(), 16, "OUTLINE")
     fs:SetText(name)
     fs:SetTextColor(c[1], c[2], c[3])
     fs:SetPoint(anchor, radar, "TOPLEFT", x, -y)
     return fs
 end
-AddRadarLabel("幸运", RC, 2, "TOP")
-AddRadarLabel("魅力", RADAR_SIZE - 2, RC, "RIGHT")
-AddRadarLabel("勇猛", RC, RADAR_SIZE - 2, "BOTTOM")
-AddRadarLabel("狡诈", 2, RC, "LEFT")
+-- 标签放到雷达图里面，贴着四个方向的内缘
+AddRadarLabel("幸运", RC, 8, "TOP")
+AddRadarLabel("魅力", RADAR_SIZE - 8, RC - 24, "RIGHT")
+AddRadarLabel("勇猛", RC, RADAR_SIZE - 8, "BOTTOM")
+AddRadarLabel("狡诈", 8, RC - 24, "LEFT")
 
 -- 顶点小星星
 for i, name in ipairs(ATTR_ORDER) do
@@ -4881,7 +4862,7 @@ for i, name in ipairs(ATTR_ORDER) do
     local dot = radar:CreateTexture(nil, "OVERLAY")
     dot:SetTexture("Interface\\Cooldown\\star4")
     dot:SetBlendMode("ADD")
-    dot:SetSize(14, 14)
+    dot:SetSize(18, 18)
     dot:SetVertexColor(c[1], c[2], c[3], 1)
     dot:SetPoint("CENTER", radar, "TOPLEFT", RC, -RC)
     radarDots[i] = dot
@@ -4908,7 +4889,7 @@ local function RefreshChoiceBoxes()
     for i = 1, 3 do
         local row = fateRows[i + 1]
         row.value:SetText(ChoiceBoxValue(AP_DB.fate.choices[rowLevels[i]]))
-        row:SetWidth(math.min(ROW_W, math.max(48, row.value:GetStringWidth() + 18)))
+        row:SetWidth(math.min(ROW_W, math.max(48, row.value:GetStringWidth() + 8)))
     end
 
     -- 第五行：第一主属性（第八年选择）的称号
@@ -4920,7 +4901,7 @@ local function RefreshChoiceBoxes()
     titleRow:SetBackdropBorderColor(titleColor[1], titleColor[2], titleColor[3], 1)
     titleRow.title:SetText(mainAttr and (ATTR_TITLES[mainAttr] or mainAttr) or "尚未选择")
     titleRow.title:SetTextColor(titleColor[1], titleColor[2], titleColor[3])
-    titleRow:SetWidth(math.min(ROW_W, math.max(48, titleRow.title:GetStringWidth() + 18)))
+    titleRow:SetWidth(math.min(ROW_W, math.max(48, titleRow.title:GetStringWidth() + 8)))
 
     -- 雷达数值
     local scaleMax = 10
@@ -4936,41 +4917,50 @@ local function RefreshChoiceBoxes()
     end
     local right, left, top, bottom = d["魅力"], d["狡诈"], d["幸运"], d["勇猛"]
 
-    -- 右下：圆心为直角
+    -- 四个属性点：上=幸运，右=魅力，下=勇猛，左=狡诈
+    local points = {
+        { RC, RC - top },
+        { RC + right, RC },
+        { RC, RC + bottom },
+        { RC - left, RC },
+    }
+
+    -- 填充四个直角三角形：顶点 = 中心 ± 半径 × 属性占比
     local f1 = fills[1]
     f1:ClearAllPoints()
     f1:SetPoint("TOPLEFT", radar, "TOPLEFT", RC, -RC)
     f1:SetSize(math.max(1, right), math.max(1, bottom))
     f1:SetTexCoord(0, 1, 0, 1)
-    -- 左下：水平镜像
+
     local f2 = fills[2]
     f2:ClearAllPoints()
     f2:SetPoint("TOPRIGHT", radar, "TOPLEFT", RC, -RC)
     f2:SetSize(math.max(1, left), math.max(1, bottom))
     f2:SetTexCoord(1, 0, 0, 1)
-    -- 右上：垂直镜像
+
     local f3 = fills[3]
     f3:ClearAllPoints()
     f3:SetPoint("BOTTOMLEFT", radar, "TOPLEFT", RC, -RC)
     f3:SetSize(math.max(1, right), math.max(1, top))
     f3:SetTexCoord(0, 1, 1, 0)
-    -- 左上：水平 + 垂直镜像
+
     local f4 = fills[4]
     f4:ClearAllPoints()
     f4:SetPoint("BOTTOMRIGHT", radar, "TOPLEFT", RC, -RC)
     f4:SetSize(math.max(1, left), math.max(1, top))
     f4:SetTexCoord(1, 0, 1, 0)
 
+    -- 依次连线，形成深红描边
+    for i = 1, 4 do
+        local a = points[i]
+        local b = points[i % 4 + 1]
+        SetRadarLine(radarLines[i], a[1], a[2], b[1], b[2])
+    end
+
     -- 四个顶点星星
-    local pointPos = {
-        { RC, RC - top },
-        { RC + right, RC },
-        { RC, RC + bottom },
-        { RC - left, RC },
-    }
     for i = 1, 4 do
         radarDots[i]:ClearAllPoints()
-        radarDots[i]:SetPoint("CENTER", radar, "TOPLEFT", pointPos[i][1], -pointPos[i][2])
+        radarDots[i]:SetPoint("CENTER", radar, "TOPLEFT", points[i][1], -points[i][2])
     end
 end
 
