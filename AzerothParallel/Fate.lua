@@ -4048,21 +4048,21 @@ nameLine:SetPoint("BOTTOMLEFT", namePlate, "BOTTOMLEFT", 0, 2)
 nameLine:SetPoint("BOTTOMRIGHT", namePlate, "BOTTOMRIGHT", 0, 2)
 nameLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.45)
 
--- 名字宽度留出右侧「开启抉择」按钮和羽毛笔的位置
+-- 名字宽度留出右侧羽毛笔的位置
 local nameLabel = namePlate:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
 nameLabel:SetPoint("LEFT", 2, 2)
 nameLabel:SetJustifyH("LEFT")
-nameLabel:SetWidth(195)
+nameLabel:SetWidth(300)
 nameLabel:SetWordWrap(false)
-nameLabel:SetFont(nameLabel:GetFont(), 13, "")
+nameLabel:SetFont(nameLabel:GetFont(), 26, "")
 nameLabel:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 nameLabel:SetText(AP_DB.flavor.customName)
 
 local nameInput = CreateFrame("EditBox", nil, namePlate)
-nameInput:SetSize(195, 30)
+nameInput:SetSize(300, 30)
 nameInput:SetPoint("LEFT", 2, 2)
 nameInput:SetFontObject("GameFontNormalLarge")
-nameInput:SetFont(nameInput:GetFont(), 13, "")
+nameInput:SetFont(nameInput:GetFont(), 26, "")
 nameInput:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 nameInput:SetAutoFocus(false)
 nameInput:SetMaxLetters(12)
@@ -4122,14 +4122,151 @@ pencilBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 -- 先按当前存档刷一次，避免加载时显示默认角色名
 RefreshNameDisplay()
 
--- 有新的待选抉择时，在名字右侧显示「开启抉择」按钮
-local openPendingBtn = CreateFrame("Button", nil, namePlate, "UIPanelButtonTemplate")
-openPendingBtn:SetSize(96, 24)
-openPendingBtn:SetPoint("RIGHT", -30, 2)
-openPendingBtn:SetText("开启抉择")
-local pendingBtnFont = openPendingBtn:GetFontString()
-if pendingBtnFont then pendingBtnFont:SetFont(pendingBtnFont:GetFont(), 12, "") end
-openPendingBtn:Hide()
+-- ==========================================
+-- 设定页顶部正中的金边红底徽章：命运抉择时显示玩家 2D 头像
+-- 只在「设定 → 命运抉择」子页显示；其他子页恢复 Deco_2 原来的红底交叉剑图案。
+-- ==========================================
+local portrait = AP_MainFrame:CreateTexture(nil, "ARTWORK")
+portrait:SetSize(56, 56)
+portrait:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+portrait:Hide()
+-- 圆形遮罩，和 Spotlight 的头像同一套做法，避免方形头像盖住金边
+pcall(portrait.SetMaskTexture, portrait, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+
+local portraitReady = false
+local portraitHasPending = false
+local function RefreshPortrait()
+    if type(SetPortraitTexture) == "function" then
+        local ok = pcall(SetPortraitTexture, portrait, "player")
+        portraitReady = ok and true or false
+    else
+        portraitReady = false
+    end
+    if AP_UpdateFatePortrait then AP_UpdateFatePortrait() end
+end
+
+-- 有待选抉择时，头像周围脉动金色光圈，并向外扩散一圈光晕
+local glow = AP_MainFrame:CreateTexture(nil, "BORDER")
+glow:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+glow:SetSize(84, 84)
+glow:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+glow:SetBlendMode("ADD")
+glow:SetVertexColor(1, 0.88, 0.35, 1)
+glow:Hide()
+
+-- 向外扩散的光晕：不断变大、变淡
+local glowHalo = AP_MainFrame:CreateTexture(nil, "BORDER")
+glowHalo:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+glowHalo:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+glowHalo:SetBlendMode("ADD")
+glowHalo:SetVertexColor(1, 0.86, 0.40, 1)
+glowHalo:Hide()
+
+local glowPulse = CreateFrame("Frame", nil, AP_MainFrame)
+glowPulse:Hide()
+glowPulse:SetScript("OnUpdate", function()
+    local t = GetTime()
+    local period = 1.6
+    local wave = 0.5 + 0.5 * math.sin(t * (2 * math.pi / period))
+    -- 内圈：变亮并轻微呼吸
+    glow:SetAlpha(0.6 + 0.4 * wave)
+    local inner = 82 + 6 * wave
+    glow:SetSize(inner, inner)
+    -- 外圈：从内向外扩散，越往外越淡
+    local phase = (t % period) / period
+    local outer = 90 + phase * 48
+    glowHalo:SetSize(outer, outer)
+    glowHalo:SetAlpha((1 - phase) * 0.7)
+end)
+
+-- 金色闪耀点：围绕头像缓慢旋转、明灭的小星星，比单纯的光圈更明显
+local sparkHost = CreateFrame("Frame", nil, AP_MainFrame)
+sparkHost:SetSize(1, 1)
+sparkHost:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+sparkHost:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 18)
+sparkHost:Hide()
+local portraitSparks = {}
+for i = 1, 8 do
+    local s = sparkHost:CreateTexture(nil, "OVERLAY")
+    s:SetTexture("Interface\\Cooldown\\star4")
+    s:SetBlendMode("ADD")
+    local size = 10 + (i % 3) * 3
+    s:SetSize(size, size)
+    s:SetVertexColor(1, 0.85, 0.35, 1)
+    s.phase = (i - 1) * (2 * math.pi / 8)
+    s.radius = 31 + (i % 2) * 4
+    s:SetPoint("CENTER", 0, 0)
+    portraitSparks[i] = s
+end
+sparkHost:SetScript("OnUpdate", function()
+    local t = GetTime()
+    for i, s in ipairs(portraitSparks) do
+        local a = t * 0.8 + s.phase
+        s:ClearAllPoints()
+        s:SetPoint("CENTER", sparkHost, "CENTER", math.cos(a) * s.radius, math.sin(a) * s.radius)
+        s:SetAlpha(0.25 + 0.75 * (0.5 + 0.5 * math.sin(t * (2 * math.pi / 1.2) + s.phase)))
+    end
+end)
+
+-- 头像点击：有待选时直接打开抉择（替代原来名字旁边的「开启抉择」按钮）
+local portraitBtn = CreateFrame("Button", nil, AP_MainFrame)
+portraitBtn:SetSize(64, 64)
+portraitBtn:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+portraitBtn:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 20)
+portraitBtn:Hide()
+portraitBtn:SetScript("OnClick", function()
+    if AP_Fate and AP_Fate.OpenPending then AP_Fate.OpenPending() end
+end)
+portraitBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("命运抉择", 1, 0.82, 0.25)
+    if portraitHasPending then
+        GameTooltip:AddLine("有未点的命运抉择，点击头像直接开启。", 1, 1, 1, true)
+    else
+        GameTooltip:AddLine("当前没有待选的抉择。", 0.7, 0.7, 0.7, true)
+    end
+    GameTooltip:Show()
+end)
+portraitBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+-- 只在「设定 → 命运抉择」时露出头像；切到其他页签/子页都恢复红色徽章
+function AP_UpdateFatePortrait()
+    local active = AP_MainFrame and AP_MainFrame:IsShown()
+        and AP_Panels and AP_Panels[1] and AP_Panels[1]:IsShown()
+        and AP_GetSettingsTab and AP_GetSettingsTab() == "fate"
+    if active and portraitReady then portrait:Show() else portrait:Hide() end
+    if active then portraitBtn:Show() else portraitBtn:Hide() end
+    if active and portraitHasPending then
+        glow:Show()
+        glowHalo:Show()
+        glowPulse:Show()
+        sparkHost:Show()
+    else
+        glow:Hide()
+        glowHalo:Hide()
+        glowPulse:Hide()
+        sparkHost:Hide()
+    end
+end
+
+-- 给 RefreshPendingEntry 用：有待选才让头像周围闪光
+function AP_SetFatePortraitPending(hasPending)
+    portraitHasPending = hasPending and true or false
+    AP_UpdateFatePortrait()
+end
+
+RefreshPortrait()
+
+-- 登录/进世界/重新打开书时刷新头像（换装备、换外观后也能更新）
+local portraitEvents = CreateFrame("Frame")
+portraitEvents:RegisterEvent("PLAYER_LOGIN")
+portraitEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
+portraitEvents:SetScript("OnEvent", function() RefreshPortrait() end)
+AP_MainFrame:HookScript("OnShow", function()
+    RefreshPortrait()
+    AP_UpdateFatePortrait()
+end)
+AP_MainFrame:HookScript("OnHide", function() AP_UpdateFatePortrait() end)
 
 -- ---------- 三个抉择框：第一年 / 第二年 / 当前主流派 ----------
 local CHOICE_BOX_W, CHOICE_BOX_H, CHOICE_BOX_GAP = 108, 46, 8
@@ -4270,7 +4407,6 @@ end)
 
 -- 把外面还要用的控件/函数交出去，其余全部留在构建函数内部
 return {
-    openPendingBtn = openPendingBtn,
     historyScroll = historyScroll,
     RefreshChoiceBoxes = RefreshChoiceBoxes,
 }
@@ -4324,28 +4460,14 @@ local function GetPendingLevel()
 end
 
 local function RefreshPendingEntry()
-    local level = GetPendingLevel()
-    local btn = fateHeader.openPendingBtn
-    if level then
-        if level == 10 then
-            btn:SetText("看看那把旧武器")
-        elseif level == 15 then
-            btn:SetText("感应核心技能")
-        else
-            btn:SetText("开启" .. LevelToYearText(level) .. "抉择")
-        end
-        btn:Show()
-    else
-        btn:Hide()
+    -- 待选状态影响顶部头像的光圈，以及人物卡最后一个「主界面」图标的金光
+    if AP_SetFatePortraitPending then
+        AP_SetFatePortraitPending(GetPendingLevel() ~= nil)
+    end
+    if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then
+        AP_EmoteUI.RefreshMiniLocks()
     end
 end
-
-fateHeader.openPendingBtn:SetScript("OnClick", function()
-    local level = GetPendingLevel()
-    if level and AP_Fate and AP_Fate.OpenChoice then
-        AP_Fate.OpenChoice(level)
-    end
-end)
 
 local function RefreshHistory()
     EnsureFateDB()
@@ -6079,9 +6201,18 @@ AP_Fate = {
         RefreshDebugInfo()
         adminPanel:Show()
     end,
-    -- 书页右页的「开启抉择」按钮会调用这个入口
+    -- 指定等级开启抉择（调试 / 未来入口用）
     OpenChoice = function(level, faction)
         ShowChoice(level, faction)
+    end,
+    -- 点击顶部头像时调用：有最早的一个待选抉择就直接打开
+    OpenPending = function()
+        local level = GetPendingLevel()
+        if level then ShowChoice(level) end
+    end,
+    -- 调试用：/run print(AP_Fate.HasPending()) 看当前是否有未点的抉择
+    HasPending = function()
+        return GetPendingLevel() ~= nil
     end,
     -- 给 Core / Flavor 用：流派等级或存档变化后重新算待选
     RefreshPending = function()

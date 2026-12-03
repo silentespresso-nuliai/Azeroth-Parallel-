@@ -249,6 +249,9 @@ local function SelectTab(index)
             AP_Panels[pageIndex]:Hide()
         end
     end
+
+    -- 顶部正中徽章里的角色头像只在「设定 → 命运抉择」时显示
+    if AP_UpdateFatePortrait then AP_UpdateFatePortrait() end
 end
 
 -- 给其他模块（例如称谓典籍里的“前往核心培养”按钮）切页用

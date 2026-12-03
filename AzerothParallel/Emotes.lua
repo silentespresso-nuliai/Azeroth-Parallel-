@@ -1580,7 +1580,7 @@ frame:HookScript("OnHide", function()
 end)
 
 -- 5) 主界面：打开 / 关闭 /AP 面板；打开时固定切到「设定」页
-MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
+UI.MainMiniIcon = MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
     "主界面：打开 / 关闭 /AP 面板（默认设定页）", function()
         if AP_MainFrame then
             if AP_MainFrame:IsShown() then
@@ -1594,6 +1594,22 @@ MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
             end
         end
     end)
+
+-- 有未点的命运抉择时，最后一个「主界面」图标也泛金光，提示玩家进去处理
+UI.MainMiniIcon.glow = UI.MainMiniIcon:CreateTexture(nil, "BORDER") -- 在图标下面、底框上面，向四周泛光
+UI.MainMiniIcon.glow:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+UI.MainMiniIcon.glow:SetSize(42, 42)
+UI.MainMiniIcon.glow:SetPoint("CENTER")
+UI.MainMiniIcon.glow:SetBlendMode("ADD")
+UI.MainMiniIcon.glow:SetVertexColor(1, 0.82, 0.25, 1)
+UI.MainMiniIcon.glow:Hide()
+
+UI.MainMiniIcon.glowPulse = CreateFrame("Frame", nil, UI.MainMiniIcon)
+UI.MainMiniIcon.glowPulse:Hide()
+UI.MainMiniIcon.glowPulse:SetScript("OnUpdate", function()
+    local t = GetTime()
+    UI.MainMiniIcon.glow:SetAlpha(0.4 + 0.6 * (0.5 + 0.5 * math.sin(t * (2 * math.pi / 1.4))))
+end)
 
 -- 小图标的解锁状态：核心等第十五年，灵魂武器等第十年拿到旧武器
 local function RefreshMiniLocks()
@@ -1616,6 +1632,19 @@ local function RefreshMiniLocks()
     -- 表情动作图标跟着下面面板的显示状态淡入/淡出
     if emoteToggleIcon then
         emoteToggleIcon:SetAlpha(frame:IsShown() and 1 or 0.5)
+    end
+
+    -- 有未点抉择时，最后一个「主界面」图标泛金光；关掉选择卡片也一直亮着
+    local pending = false
+    if AP_Fate and AP_Fate.HasPending then
+        local ok, has = pcall(AP_Fate.HasPending)
+        pending = ok and has and true or false
+    end
+    if UI.MainMiniIcon and UI.MainMiniIcon.glow then
+        if pending then UI.MainMiniIcon.glow:Show() else UI.MainMiniIcon.glow:Hide() end
+    end
+    if UI.MainMiniIcon and UI.MainMiniIcon.glowPulse then
+        if pending then UI.MainMiniIcon.glowPulse:Show() else UI.MainMiniIcon.glowPulse:Hide() end
     end
 end
 UI.RefreshMiniLocks = RefreshMiniLocks

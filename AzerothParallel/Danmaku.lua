@@ -203,6 +203,13 @@ local function SelectRightTab(key)
         if k == key then page:Show() else page:Hide() end
     end
     RefreshTabButtons()
+    -- 命运抉择头像只在命运抉择子页显示，切到别的子页就露出原来的红色徽章
+    if AP_UpdateFatePortrait then AP_UpdateFatePortrait() end
+end
+
+-- 给 Fate.lua 用：判断当前设定页停在哪个子书签
+function AP_GetSettingsTab()
+    return activeRightTab
 end
 
 -- 每个分页都是一块透明容器：从右页顶部铺到底
