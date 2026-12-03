@@ -4029,58 +4029,256 @@ local function RefreshWeaponPage()
     weaponSignRight:Show()
 end
 
--- 右页不再放大标题「抉择记录」：正文第一行直接和左页简介「一套面向角色扮演……」对齐。
--- 待选提示和开启按钮放在正文上方（也就是原来大标题的位置）。
-local pendingText = rightPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-pendingText:SetPoint("TOP", rightPage, "TOP", 0, -22)
-pendingText:SetWidth(350)
-pendingText:SetJustifyH("CENTER")
-pendingText:SetFont(pendingText:GetFont(), 14, "")
-AP_Theme.Paint(pendingText, "accent")
-pendingText:SetText("你有一个抉择点，可以开启。")
-pendingText:Hide()
+-- ==========================================
+-- 顶部：角色名（从职业流派左页整体搬来）+ 三个抉择框
+-- ==========================================
+-- Lua 5.1 每个函数最多 200 个 local。这块控件太多，
+-- 单独包成一个立即执行的构建函数，避免 Fate.lua 主函数超限。
+local fateHeader = (function()
+-- 名牌区域：和原来一样只留墨水字 + 一条细分割线。点名字或羽毛笔都能改名。
+local NAME_W = 340
+local namePlate = CreateFrame("Frame", nil, rightPage, "BackdropTemplate")
+namePlate:SetSize(NAME_W, 44)
+namePlate:SetPoint("TOP", rightPage, "TOP", 0, -14)
 
-local openPendingBtn = CreateFrame("Button", nil, rightPage, "UIPanelButtonTemplate")
-openPendingBtn:SetSize(180, 30)
-openPendingBtn:SetPoint("TOP", rightPage, "TOP", 0, -46)
+local nameLine = namePlate:CreateTexture(nil, "ARTWORK")
+nameLine:SetTexture("Interface\\Buttons\\WHITE8x8")
+nameLine:SetHeight(1)
+nameLine:SetPoint("BOTTOMLEFT", namePlate, "BOTTOMLEFT", 0, 2)
+nameLine:SetPoint("BOTTOMRIGHT", namePlate, "BOTTOMRIGHT", 0, 2)
+nameLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.45)
+
+-- 名字宽度留出右侧「开启抉择」按钮和羽毛笔的位置
+local nameLabel = namePlate:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+nameLabel:SetPoint("LEFT", 2, 2)
+nameLabel:SetJustifyH("LEFT")
+nameLabel:SetWidth(195)
+nameLabel:SetWordWrap(false)
+nameLabel:SetFont(nameLabel:GetFont(), 13, "")
+nameLabel:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+nameLabel:SetText(AP_DB.flavor.customName)
+
+local nameInput = CreateFrame("EditBox", nil, namePlate)
+nameInput:SetSize(195, 30)
+nameInput:SetPoint("LEFT", 2, 2)
+nameInput:SetFontObject("GameFontNormalLarge")
+nameInput:SetFont(nameInput:GetFont(), 13, "")
+nameInput:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+nameInput:SetAutoFocus(false)
+nameInput:SetMaxLetters(12)
+nameInput:Hide()
+
+-- 名字改完/取消后的统一收尾
+local function FinishNameEdit(save)
+    if save and nameInput:GetText() ~= "" then
+        AP_DB.flavor.customName = nameInput:GetText()
+    end
+    nameLabel:SetText(AP_DB.flavor.customName or UnitName("player") or "")
+    nameInput:Hide(); nameLabel:Show(); nameInput:ClearFocus()
+    -- 名字改了就立刻广播给装了插件的人
+    if save and AP_Network and AP_Network.Broadcast then AP_Network.Broadcast() end
+end
+
+nameInput:SetScript("OnEnterPressed", function(self) FinishNameEdit(true) end)
+nameInput:SetScript("OnEscapePressed", function(self) FinishNameEdit(false) end)
+
+-- 存档可能在文件加载后才注入，登录/切页/重开书时都重新读一次
+local function RefreshNameDisplay()
+    if nameInput:IsShown() then return end
+    nameLabel:SetText(AP_DB.flavor.customName or UnitName("player") or "")
+end
+
+local function StartEditName()
+    nameLabel:Hide()
+    nameInput:Show()
+    nameInput:SetText(AP_DB.flavor.customName or "")
+    nameInput:SetCursorPosition(0)
+    nameInput:SetFocus()
+    nameInput:HighlightText()
+end
+
+namePlate:EnableMouse(true)
+namePlate:SetScript("OnMouseUp", function(self, button)
+    if button == "LeftButton" then StartEditName() end
+end)
+
+-- 羽毛笔按钮
+local pencilBtn = CreateFrame("Button", nil, namePlate)
+pencilBtn:SetSize(24, 24)
+pencilBtn:SetPoint("RIGHT", -2, 2)
+local pencilIcon = pencilBtn:CreateTexture(nil, "ARTWORK")
+pencilIcon:SetAllPoints()
+pencilIcon:SetTexture("Interface\\Icons\\INV_Misc_Quill_01")
+pencilBtn:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+pencilBtn:SetScript("OnClick", StartEditName)
+pencilBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("修改名字", 1, 0.82, 0)
+    GameTooltip:AddLine("点击后输入你的 RP 名字。", 1, 1, 1)
+    GameTooltip:Show()
+end)
+pencilBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+-- 先按当前存档刷一次，避免加载时显示默认角色名
+RefreshNameDisplay()
+
+-- 有新的待选抉择时，在名字右侧显示「开启抉择」按钮
+local openPendingBtn = CreateFrame("Button", nil, namePlate, "UIPanelButtonTemplate")
+openPendingBtn:SetSize(96, 24)
+openPendingBtn:SetPoint("RIGHT", -30, 2)
 openPendingBtn:SetText("开启抉择")
+local pendingBtnFont = openPendingBtn:GetFontString()
+if pendingBtnFont then pendingBtnFont:SetFont(pendingBtnFont:GetFont(), 12, "") end
 openPendingBtn:Hide()
 
--- 历史记录用滚动框：内容多了可以下拉，不会把右页撑破。
--- 上边对齐左页简介文字顶部，下边对齐左页 XHS 链接底部（读取实际坐标，改左页排版也会自动跟随）。
+-- ---------- 三个抉择框：第一年 / 第二年 / 当前主流派 ----------
+local CHOICE_BOX_W, CHOICE_BOX_H, CHOICE_BOX_GAP = 108, 46, 8
+local CHOICE_BOX_TOP = -66
+local choiceBoxes = {}
+local choiceBoxColors = {
+    { 0.18, 0.52, 0.22 }, -- 绿：第一年
+    { 0.66, 0.47, 0.14 }, -- 金：第二年
+    { 0.62, 0.15, 0.12 }, -- 红：当前主流派
+}
+local choiceBoxDefs = {
+    { level = 1 },
+    { level = 2 },
+    { level = 5 },
+}
+
+-- 当前主流派名字：转投后会变，兼修不会变
+local function GetCurrentFactionText()
+    local factionID = AP_DB.flavor and AP_DB.flavor.currentFaction
+    if not factionID then return nil end
+    local C = GetClassConfig()
+    local name = C and C.factionNames and C.factionNames[factionID]
+    if name then return name end
+    local classToken = AP_DB.flavor and AP_DB.flavor.currentClass
+    local classData = AP_FlavorData and AP_FlavorData[classToken]
+    if classData and classData.factions then
+        for _, f in ipairs(classData.factions) do
+            if f.id == factionID then return f.name end
+        end
+    end
+    return factionID
+end
+
+local function ChoiceBoxValue(record)
+    if not record then return "尚未选择" end
+    return record.title or record.factionName or "已选择"
+end
+
+-- 刷新三个框的内容（选项变化、转投、打开页面时调用）
+local function RefreshChoiceBoxes()
+    EnsureFateDB()
+    choiceBoxes[1].value:SetText(ChoiceBoxValue(AP_DB.fate.choices[1]))
+    choiceBoxes[2].value:SetText(ChoiceBoxValue(AP_DB.fate.choices[2]))
+    choiceBoxes[3].value:SetText(GetCurrentFactionText() or "尚未选择")
+end
+
+for i, def in ipairs(choiceBoxDefs) do
+    local c = choiceBoxColors[i]
+    local box = CreateFrame("Frame", nil, rightPage, "BackdropTemplate")
+    box:SetSize(CHOICE_BOX_W, CHOICE_BOX_H)
+    box:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 30 + (i - 1) * (CHOICE_BOX_W + CHOICE_BOX_GAP), CHOICE_BOX_TOP)
+    box:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8x8",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 8,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 },
+    })
+    box:SetBackdropColor(1, 1, 1, 0.5) -- 淡白色填充
+    box:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+    box:EnableMouse(true)
+
+    -- 不再放「第一年 / 第二年 / 当前主流派」小标签，只显示名字，靠颜色和悬停区分
+    local value = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    value:SetPoint("CENTER")
+    value:SetWidth(CHOICE_BOX_W - 10)
+    value:SetJustifyH("CENTER")
+    value:SetFont(value:GetFont(), 13, "")
+    value:SetTextColor(c[1], c[2], c[3])
+
+    box.value = value
+    box.choiceLevel = def.level
+    box.boxColor = c
+
+    -- 鼠标放上去显示对应年份的抉择描述
+    box:SetScript("OnEnter", function(self)
+        local rec = AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[self.choiceLevel]
+        local level = self.choiceLevel
+        local color = self.boxColor
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if rec then
+            local title = rec.title or rec.factionName or "已选择"
+            GameTooltip:AddLine(LevelToYearText(level) .. " · " .. title, color[1], color[2], color[3])
+            if rec.text then GameTooltip:AddLine(rec.text, 1, 1, 1, true) end
+        else
+            GameTooltip:AddLine(LevelToYearText(level), color[1], color[2], color[3])
+            GameTooltip:AddLine("尚未做出抉择。", 1, 1, 1, true)
+        end
+        GameTooltip:Show()
+    end)
+    box:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    choiceBoxes[i] = box
+end
+RefreshChoiceBoxes()
+
+-- ---------- 历史记录滚动框 ----------
+-- 顶部压在三个框下方（再留两行文字的高度）；底边仍和左页 XHS 链接底边对齐。
+local HISTORY_TOP = CHOICE_BOX_TOP - CHOICE_BOX_H - 38
 local historyScroll = CreateFrame("ScrollFrame", "AP_FateHistoryScroll", rightPage, "UIPanelScrollFrameTemplate")
 local function AlignHistoryScroll()
-    local intro = AP_AboutIntroText
     local xhs = AP_AboutXhsLink
-    local introTop = intro and intro:GetTop()
-    local pageTop = rightPage:GetTop()
     local xhsBottom = xhs and xhs:GetBottom()
     local pageBottom = rightPage:GetBottom()
     historyScroll:ClearAllPoints()
-    if introTop and pageTop and xhsBottom and pageBottom then
-        historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, introTop - pageTop)
+    -- 左边缘对齐角色名（名字牌从页左 30 开始，名字本身再 +2）
+    historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 32, HISTORY_TOP)
+    if xhsBottom and pageBottom then
         historyScroll:SetPoint("BOTTOMRIGHT", rightPage, "BOTTOMRIGHT", -35, xhsBottom - pageBottom)
     else
-        -- 万一坐标还没算出来，退回原来的固定尺寸
-        historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, -64)
-        historyScroll:SetSize(360, 446)
+        historyScroll:SetPoint("BOTTOMRIGHT", rightPage, "BOTTOMRIGHT", -35, 40)
     end
 end
 AlignHistoryScroll()
--- 每次切回这一页都重新对齐一次，避免左页排版在途中变化
-rightPage:HookScript("OnShow", function() AlignHistoryScroll() end)
 
--- 登录后再对齐一次，避免字体/排版在登录后才最终确定
+-- 每次切回这一页：名字、三个框、滚动区都重新对齐/刷新一次
+rightPage:HookScript("OnShow", function()
+    RefreshNameDisplay()
+    RefreshChoiceBoxes()
+    AlignHistoryScroll()
+end)
+if AP_MainFrame then
+    AP_MainFrame:HookScript("OnShow", function()
+        RefreshNameDisplay()
+        RefreshChoiceBoxes()
+        AlignHistoryScroll()
+    end)
+end
+
+-- 登录后再刷新一次，避免字体/存档/角色数据在登录后才最终确定
 local alignLogin = CreateFrame("Frame")
 alignLogin:RegisterEvent("PLAYER_LOGIN")
 alignLogin:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_LOGIN")
+    RefreshNameDisplay()
+    RefreshChoiceBoxes()
     AlignHistoryScroll()
 end)
 
-local historyChild = CreateFrame("Frame", nil, historyScroll)
-historyChild:SetWidth(330)
-historyScroll:SetScrollChild(historyChild)
+-- 把外面还要用的控件/函数交出去，其余全部留在构建函数内部
+return {
+    openPendingBtn = openPendingBtn,
+    historyScroll = historyScroll,
+    RefreshChoiceBoxes = RefreshChoiceBoxes,
+}
+end)()
+
+local historyChild = CreateFrame("Frame", nil, fateHeader.historyScroll)
+historyChild:SetWidth(305) -- 右缘给滚动条留位置
+fateHeader.historyScroll:SetScrollChild(historyChild)
 
 -- 历史记录控件池：每条抉择 = 一个小标题（比正文大一号）+ 一段正文。
 -- 以前整页只有一个 FontString，年份行和正文一样大；拆开后年份行才能放大。
@@ -4127,24 +4325,22 @@ end
 
 local function RefreshPendingEntry()
     local level = GetPendingLevel()
+    local btn = fateHeader.openPendingBtn
     if level then
-        pendingText:SetText("你有一个抉择点，可以开启。")
-        pendingText:Show()
         if level == 10 then
-            openPendingBtn:SetText("看看那把旧武器")
+            btn:SetText("看看那把旧武器")
         elseif level == 15 then
-            openPendingBtn:SetText("感应核心技能")
+            btn:SetText("感应核心技能")
         else
-            openPendingBtn:SetText("开启" .. LevelToYearText(level) .. "抉择")
+            btn:SetText("开启" .. LevelToYearText(level) .. "抉择")
         end
-        openPendingBtn:Show()
+        btn:Show()
     else
-        pendingText:Hide()
-        openPendingBtn:Hide()
+        btn:Hide()
     end
 end
 
-openPendingBtn:SetScript("OnClick", function()
+fateHeader.openPendingBtn:SetScript("OnClick", function()
     local level = GetPendingLevel()
     if level and AP_Fate and AP_Fate.OpenChoice then
         AP_Fate.OpenChoice(level)
@@ -4211,7 +4407,7 @@ local function RefreshHistory()
         widgetIndex = widgetIndex + 1
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", historyChild, "TOPLEFT", 0, -y)
-        fs:SetWidth(326)
+        fs:SetWidth(301)
         fs:SetJustifyH("LEFT")
         fs:SetSpacing(spacing or 4)
         fs:SetFont(historyFontPath, fontSize, "")
@@ -4247,7 +4443,9 @@ local function RefreshHistory()
 
     -- 根据文字高度撑开滚动子层，并回到顶部
     historyChild:SetHeight(math.max(1, y))
-    historyScroll:SetVerticalScroll(0)
+    fateHeader.historyScroll:SetVerticalScroll(0)
+    -- 抉择可能刚变化：同步刷新顶部三个框
+    fateHeader.RefreshChoiceBoxes()
 end
 
 RefreshPendingEntry()

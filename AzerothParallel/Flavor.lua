@@ -561,96 +561,13 @@ function UI.RefreshRibbons()
 end
 
 -- 左页内容区：统一宽度并相对 LeftPage 水平居中
--- 名牌 / 流派 Tab / 声望条都挂在它上面，左右边缘自然对齐；想整体左右微调就改下面的 offsetX
+-- 流派 Tab / 声望条都挂在它上面，左右边缘自然对齐；想整体左右微调就改下面的 offsetX
 local CONTENT_WIDTH = 340
 local leftContent = CreateFrame("Frame", nil, LeftPage)
 leftContent:SetSize(CONTENT_WIDTH, 400)
 leftContent:SetPoint("TOP", LeftPage, "TOP", 0, 0)
 
--- 名牌区域
--- 书页本身就是浅色羊皮纸，所以不再画深色底框：只留墨水字 + 一条细分割线。
-local namePlate = CreateFrame("Frame", nil, leftContent, "BackdropTemplate")
-namePlate:SetSize(CONTENT_WIDTH, 44)
-namePlate:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -15)
-
-local nameLine = namePlate:CreateTexture(nil, "ARTWORK")
-nameLine:SetTexture("Interface\\Buttons\\WHITE8x8")
-nameLine:SetHeight(1)
-nameLine:SetPoint("BOTTOMLEFT", namePlate, "BOTTOMLEFT", 0, 2)
-nameLine:SetPoint("BOTTOMRIGHT", namePlate, "BOTTOMRIGHT", 0, 2)
-nameLine:SetVertexColor(THEME.line[1], THEME.line[2], THEME.line[3], 0.45)
-
-local nameLabel = namePlate:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-nameLabel:SetPoint("LEFT", 2, 2)
-nameLabel:SetJustifyH("LEFT")
-nameLabel:SetFont(nameLabel:GetFont(), 26, "")
-nameLabel:SetTextColor(THEME.ink[1], THEME.ink[2], THEME.ink[3])
-nameLabel:SetText(AP_DB.flavor.customName)
-
-local nameInput = CreateFrame("EditBox", nil, namePlate)
-nameInput:SetSize(240, 30)
-nameInput:SetPoint("LEFT", 2, 2)
-nameInput:SetFontObject("GameFontNormalLarge")
-nameInput:SetTextColor(THEME.ink[1], THEME.ink[2], THEME.ink[3])
-nameInput:SetAutoFocus(false)
-nameInput:SetMaxLetters(12) -- 限制名字长度，避免超出名牌
-nameInput:Hide()
-nameInput:SetScript("OnEnterPressed", function(self)
-    if self:GetText() ~= "" then AP_DB.flavor.customName = self:GetText() end
-    nameLabel:SetText(AP_DB.flavor.customName)
-    self:Hide(); nameLabel:Show(); self:ClearFocus()
-    -- 名字改了就立刻广播给装了插件的人（没装/不在同队的人收不到）
-    if AP_Network and AP_Network.Broadcast then AP_Network.Broadcast() end
-end)
-nameInput:SetScript("OnEscapePressed", function(self)
-    -- 取消编辑时也按存档重置，避免标签里留着过期的旧名字
-    nameLabel:SetText(AP_DB.flavor.customName or UnitName("player") or "")
-    self:Hide(); nameLabel:Show(); self:ClearFocus()
-end)
-
--- 名字标签刷新：存档可能在插件文件加载完之后才注入，
--- 文件加载时写进去的名字会过期。登录、切回职业流派页、UI 刷新时都重新读一次。
-local function RefreshNameDisplay()
-    if nameInput:IsShown() then return end -- 正在编辑时不要覆盖输入框
-    nameLabel:SetText(AP_DB.flavor.customName or UnitName("player") or "")
-end
-
--- 每次切回职业流派页、或重新打开整本书，都刷新一次名字，存档晚到也不会显示旧名字
-p1:HookScript("OnShow", RefreshNameDisplay)
-if AP_MainFrame then AP_MainFrame:HookScript("OnShow", RefreshNameDisplay) end
-
--- 进入改名状态的统一入口：点羽毛笔按钮、点名字本身都可以
-local function StartEditName()
-    nameLabel:Hide()
-    nameInput:Show()
-    nameInput:SetText(AP_DB.flavor.customName)
-    nameInput:SetCursorPosition(0)
-    nameInput:SetFocus()
-    nameInput:HighlightText()
-end
-
--- 名牌本身也能点，不用先找到右边那支羽毛笔
-namePlate:EnableMouse(true)
-namePlate:SetScript("OnMouseUp", function(self, button)
-    if button == "LeftButton" then StartEditName() end
-end)
-
--- 羽毛笔：书页上不再套金边底框，只留一枚小图标，落在名字右侧
-local pencilBtn = CreateFrame("Button", nil, namePlate)
-pencilBtn:SetSize(24, 24)
-pencilBtn:SetPoint("RIGHT", -2, 2)
-local pencilIcon = pencilBtn:CreateTexture(nil, "ARTWORK")
-pencilIcon:SetAllPoints()
-pencilIcon:SetTexture("Interface\\Icons\\INV_Misc_Quill_01")
-pencilBtn:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-pencilBtn:SetScript("OnClick", StartEditName)
-pencilBtn:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("修改名字", 1, 0.82, 0)
-    GameTooltip:AddLine("点击后输入你的 RP 名字。", 1, 1, 1)
-    GameTooltip:Show()
-end)
-pencilBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+-- 角色名牌已经搬到「设定 → 命运抉择」页顶部，职业流派左页这里不再显示名字。
 
 local factionTabContainer = CreateFrame("Frame", nil, leftContent)
 factionTabContainer:SetSize(CONTENT_WIDTH, 35)
@@ -1721,8 +1638,6 @@ end
 local lastShownFactionID = nil
 
 function UI.Refresh()
-    -- 存档加载/换角色后，名字标签要跟着当前数据刷新，避免一直显示旧名字
-    RefreshNameDisplay()
     -- 按钮文字跟着右页模式走：已经在典籍里，就提示可以返回
     spellBookBtn:SetText(showingSpellBook and "返回流派介绍" or "称谓典籍")
 
