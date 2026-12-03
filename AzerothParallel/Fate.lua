@@ -2914,13 +2914,26 @@ do
     PurgeForeignFate()
 end
 
--- 中文数字，用于「第一年 / 第二年」这种标题。
-local CN_NUM = { "零", "一", "二", "三", "四", "五", "六", "七", "八", "九" }
-local function LevelToYearText(level)
-    if level < 10 then
-        return "第" .. (CN_NUM[level + 1] or tostring(level)) .. "年"
+-- 中文数字，用于「第一年 / 第十年 / 第二十五年」这种标题。
+-- 所有等级都用汉字，不再出现「第 10 年」这种阿拉伯数字。
+local CN_DIGITS = { "零", "一", "二", "三", "四", "五", "六", "七", "八", "九" }
+local function ChineseNumber(n)
+    if n < 10 then
+        return CN_DIGITS[n + 1] or tostring(n)
+    elseif n < 20 then
+        local ones = n % 10
+        if ones == 0 then return "十" end
+        return "十" .. CN_DIGITS[ones + 1]
+    elseif n < 100 then
+        local tens, ones = math.floor(n / 10), n % 10
+        local text = CN_DIGITS[tens + 1] .. "十"
+        if ones > 0 then text = text .. CN_DIGITS[ones + 1] end
+        return text
     end
-    return "第 " .. tostring(level) .. " 年"
+    return tostring(n) -- 兜底：超过 99 级再显示数字
+end
+local function LevelToYearText(level)
+    return "第" .. ChineseNumber(level) .. "年"
 end
 
 -- 拿到玩家种族对应的「1 级出身组」和「5 级流派」；找不到时按配置兜底。
@@ -4063,12 +4076,25 @@ local historyChild = CreateFrame("Frame", nil, historyScroll)
 historyChild:SetWidth(330)
 historyScroll:SetScrollChild(historyChild)
 
-local historyText = historyChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-historyText:SetPoint("TOPLEFT", historyChild, "TOPLEFT", 0, 0)
-historyText:SetWidth(326)
-historyText:SetJustifyH("LEFT")
-historyText:SetSpacing(5)
-historyText:SetFont(historyText:GetFont(), 13, "")
+-- 历史记录控件池：每条抉择 = 一个小标题（比正文大一号）+ 一段正文。
+-- 以前整页只有一个 FontString，年份行和正文一样大；拆开后年份行才能放大。
+local historyWidgets = {}
+local historyFontPath
+do
+    local first = historyChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    historyFontPath = first:GetFont()
+    first:Hide()
+    historyWidgets[1] = first
+end
+
+local function GetHistoryWidget(index)
+    local fs = historyWidgets[index]
+    if not fs then
+        fs = historyChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        historyWidgets[index] = fs
+    end
+    return fs
+end
 
 -- 找当前等级里最早的一个“已解锁但还没选”的抉择。
 -- 数据来自当前职业配置的 levels；补新等级后这里会自动跟着变。
@@ -4123,7 +4149,7 @@ local function RefreshHistory()
     EnsureFateDB()
     local choices = AP_DB.fate.choices
     local conversions = AP_DB.fate.conversions or {}
-    local lines = {}
+    local entries = {}
     -- 倒序：最新的一年永远在最上面
     for level = 60, 1, -1 do
         local c = choices[level]
@@ -4131,55 +4157,90 @@ local function RefreshHistory()
             local tag = c.factionName or c.title
             local headline = "【" .. LevelToYearText(level)
             if tag then headline = headline .. " · " .. tag end
-            table.insert(lines, headline .. "】")
+            local body = {}
             if c.title and c.title ~= c.factionName and c.title ~= tag then
-                table.insert(lines, "「" .. c.title .. "」")
+                table.insert(body, "「" .. c.title .. "」")
             end
-            table.insert(lines, c.text or "")
+            table.insert(body, c.text or "")
             if c.attributeName and (c.bonus or 0) > 0 then
-                table.insert(lines, "|cffd4af5a" .. c.attributeName .. " +" .. c.bonus .. "|r")
+                table.insert(body, "|cffd4af5a" .. c.attributeName .. " +" .. c.bonus .. "|r")
             end
             if c.weaponStats and c.weaponStats ~= "" then
-                table.insert(lines, "|cffd4af5a" .. c.weaponStats .. "|r")
+                table.insert(body, "|cffd4af5a" .. c.weaponStats .. "|r")
             end
             if c.tribeStory then
-                table.insert(lines, "|cff6b5a45" .. c.tribeStory .. "|r")
+                table.insert(body, "|cff6b5a45" .. c.tribeStory .. "|r")
             end
             if c.trainStory then
-                table.insert(lines, "|cff6b5a45" .. c.trainStory .. "|r")
+                table.insert(body, "|cff6b5a45" .. c.trainStory .. "|r")
             end
             if c.effect == "rep" then
-                table.insert(lines, "|cffffd700流派声望 +5%|r")
+                table.insert(body, "|cffffd700流派声望 +5%|r")
             elseif c.effect == "core" then
-                table.insert(lines, "|cffffd700核心修炼 +5%|r")
+                table.insert(body, "|cffffd700核心修炼 +5%|r")
             elseif c.effect == "crisis" and c.result then
-                table.insert(lines, "|cffff8000" .. c.result .. "|r")
+                table.insert(body, "|cffff8000" .. c.result .. "|r")
             end
-            table.insert(lines, "")
+            table.insert(entries, { headline = headline .. "】", body = table.concat(body, "\n") })
         end
 
         -- 同一年里的转投放在该年抉择之后；多次转投则后发生的先显示
         for i = #conversions, 1, -1 do
             local conv = conversions[i]
             if (conv.level or 5) == level then
-                table.insert(lines, "【" .. LevelToYearText(level) .. " · 转投】")
-                table.insert(lines, conv.text or
-                    ("你从「" .. (conv.fromName or "?") .. "」转投「" .. (conv.toName or "?") .. "」。"))
-                table.insert(lines, "")
+                table.insert(entries, {
+                    headline = "【" .. LevelToYearText(level) .. " · 转投】",
+                    body = conv.text or
+                        ("你从「" .. (conv.fromName or "?") .. "」转投「" .. (conv.toName or "?") .. "」。"),
+                })
             end
         end
     end
 
-    if #lines == 0 then
-        historyText:SetText("命运尚未留下痕迹。\n\n当你在旅途中做出第一次抉择，它会被记在这里。")
-        AP_Theme.Paint(historyText, "inkSoft")
+    local widgetIndex = 1
+    local y = 0
+
+    local function PlaceWidget(text, fontSize, spacing)
+        local fs = GetHistoryWidget(widgetIndex)
+        widgetIndex = widgetIndex + 1
+        fs:ClearAllPoints()
+        fs:SetPoint("TOPLEFT", historyChild, "TOPLEFT", 0, -y)
+        fs:SetWidth(326)
+        fs:SetJustifyH("LEFT")
+        fs:SetSpacing(spacing or 4)
+        fs:SetFont(historyFontPath, fontSize, "")
+        fs:SetText(text)
+        fs:Show()
+        y = y + fs:GetStringHeight()
+        return fs
+    end
+
+    if #entries == 0 then
+        local fs = PlaceWidget("命运尚未留下痕迹。\n\n当你在旅途中做出第一次抉择，它会被记在这里。", 13, 4)
+        AP_Theme.Paint(fs, "inkSoft")
     else
-        historyText:SetText(table.concat(lines, "\n"))
-        AP_Theme.Paint(historyText, "ink")
+        for _, entry in ipairs(entries) do
+            -- 年份小标题：比正文大一号（15 / 13）
+            local head = PlaceWidget(entry.headline, 15, 0)
+            AP_Theme.Paint(head, "ink")
+            y = y + 2
+            if entry.body and entry.body ~= "" then
+                local b = PlaceWidget(entry.body, 13, 4)
+                AP_Theme.Paint(b, "ink")
+                y = y + 10
+            else
+                y = y + 4
+            end
+        end
+    end
+
+    -- 隐藏本次没用到的旧控件
+    for i = widgetIndex, #historyWidgets do
+        historyWidgets[i]:Hide()
     end
 
     -- 根据文字高度撑开滚动子层，并回到顶部
-    historyChild:SetHeight(math.max(1, historyText:GetStringHeight()))
+    historyChild:SetHeight(math.max(1, y))
     historyScroll:SetVerticalScroll(0)
 end
 
