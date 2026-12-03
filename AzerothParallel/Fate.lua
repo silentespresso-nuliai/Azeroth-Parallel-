@@ -4283,6 +4283,13 @@ local choiceBoxDefs = {
     { level = 5 },
 }
 
+-- 是否已经真正选定流派（和 Flavor 的“当前身份”判断一致）
+local function HasFateIdentity()
+    local fate = AP_DB.fate
+    if not fate then return false end
+    return (fate.factionChosen or (fate.choices and fate.choices[5])) and true or false
+end
+
 -- 当前主流派名字：转投后会变，兼修不会变
 local function GetCurrentFactionText()
     local factionID = AP_DB.flavor and AP_DB.flavor.currentFaction
@@ -4310,7 +4317,12 @@ local function RefreshChoiceBoxes()
     EnsureFateDB()
     choiceBoxes[1].value:SetText(ChoiceBoxValue(AP_DB.fate.choices[1]))
     choiceBoxes[2].value:SetText(ChoiceBoxValue(AP_DB.fate.choices[2]))
-    choiceBoxes[3].value:SetText(GetCurrentFactionText() or "尚未选择")
+    -- 没有真正选过流派时（例如 admin 清空全部抉择），这里也显示“尚未选择”
+    if HasFateIdentity() then
+        choiceBoxes[3].value:SetText(GetCurrentFactionText() or "尚未选择")
+    else
+        choiceBoxes[3].value:SetText("尚未选择")
+    end
 end
 
 for i, def in ipairs(choiceBoxDefs) do
