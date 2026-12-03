@@ -3563,15 +3563,21 @@ local function GetWeaponAttributeLines()
     end
 
     -- 20 级奇遇：核心技能 +1，橙色，和属性之间空一行。
-    -- 重命名过就用玩家取的新名字。
+    -- 名字和「核心奥义 / 称谓典籍」用同一套规则：
+    --   15 级改过名 → 玩家取的新名字；否则 → 当前流派在称谓典籍里的称呼。
     if AP_DB.fate.choices[20] then
         local coreName = "技能"
         local spot = AP_DB.spotlight
-        if spot then
+        local official = spot and spot.coreSpell or ""
+        if AP_Spotlight and AP_Spotlight.GetCoreDisplayLabel then
+            local label = AP_Spotlight.GetCoreDisplayLabel(official, official)
+            if label and label ~= "" then coreName = label end
+        elseif spot then
+            -- 兼容旧加载顺序：拿不到 Spotlight 时退回存档里的名字
             if spot.coreAlias and spot.coreAlias ~= "" then
                 coreName = spot.coreAlias
-            elseif spot.coreSpell and spot.coreSpell ~= "" then
-                coreName = spot.coreSpell
+            elseif official ~= "" then
+                coreName = official
             end
         end
         table.insert(lines, "")
