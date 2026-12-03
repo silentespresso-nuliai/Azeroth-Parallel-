@@ -1408,7 +1408,10 @@ function UI.RefreshSpellBook(previewData)
     end
     spellBookHeader:Show()
 
-    local showProf = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass)
+    -- 清空全部抉择后没有“当前身份”，称谓典籍也按预览处理（不显示已修习）
+    local hasIdentity = AP_DB.fate and (AP_DB.fate.factionChosen
+        or (AP_DB.fate.choices and AP_DB.fate.choices[5]))
+    local showProf = hasIdentity and (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass)
     local maxProf = GetMaxSkillProf()
     sbTitle:SetText(previewData.name .. " · 称谓典籍")
     -- 等级上限说明不要了，副标题行左边让给「应用到提示」复选框
@@ -1810,11 +1813,15 @@ function UI.Refresh()
 
     -- 主流派 = 当前身份；兼修目标 = 正在加声望的第二流派。
     -- 预览别的流派/职业时，声望条显示的是那个流派自己的存档数据，并用灰色区分。
-    local isOwn = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+    -- 只有真正做过第五年流派抉择（或老存档里有 choices[5]）才算“当前身份”；
+    -- 清空全部抉择后回到“预览”状态。
+    local hasIdentity = AP_DB.fate and (AP_DB.fate.factionChosen
+        or (AP_DB.fate.choices and AP_DB.fate.choices[5]))
+    local isOwn = (hasIdentity and AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
         and previewData.id == AP_DB.flavor.currentFaction)
-    local isLearning = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+    local isLearning = (hasIdentity and AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
         and AP_DB.flavor.learnFaction == previewData.id)
-    local isLearned = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+    local isLearned = (hasIdentity and AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
         and not isOwn and not isLearning
         and AP_DB.flavor.learnedFactions and AP_DB.flavor.learnedFactions[previewData.id])
     local isActiveRep = isOwn or isLearning
