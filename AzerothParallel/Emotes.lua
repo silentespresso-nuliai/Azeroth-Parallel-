@@ -2036,14 +2036,13 @@ function UI.Show()
     UI.RefreshModel()
 end
 
--- 从卡片图标直接打开「设定 → 正面形象」页
+-- 兼容旧调用：正面形象分页已取消，开关搬到设定页左页。
+-- 这个入口仍然保留，但只负责打开「设定」页，不再切换右页分页。
 function UI.OpenModelSettings()
-    if AP_CloseDanmakuSettings then AP_CloseDanmakuSettings() end
     if AP_MainFrame then AP_MainFrame:Show() end
     if AP_Tabs and AP_Tabs[1] and AP_Tabs[1].Click then
         AP_Tabs[1]:Click() -- 切到「设定」
     end
-    if AP_SelectSettingsTab then AP_SelectSettingsTab("model") end
 end
 
 -- 从卡片第一个图标打开「核心奥义」页；只打开页面，不播放高光
@@ -2101,27 +2100,19 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     -- 打开弹幕设置子页时，这个入口按钮也要一起藏起来
     if AP_RegisterSettingsEntry then AP_RegisterSettingsEntry(entryBtn) end
 
-    -- 正面形象：同样只切换右页分页，真正的开关在右页 checkbox 里
-    local modelBtn = CreateFrame("Button", nil, settingPanel.LeftPage, "UIPanelButtonTemplate")
-    modelBtn:SetSize(200, 36)
-    modelBtn:SetPoint("CENTER", settingPanel.LeftPage, "CENTER", 0, -60)
-    modelBtn:SetText("正面形象")
-    modelBtn:SetScript("OnClick", function()
-        if AP_SelectSettingsTab then AP_SelectSettingsTab("model") end
-    end)
-    if AP_RegisterSettingsEntry then AP_RegisterSettingsEntry(modelBtn) end
+    -- 正面形象分页已取消：开关搬到左页「开启人物微型卡片」下面，这里不再创建入口。
 
     -- ---------- 右侧：风格 → 显示开关 → 5 个自定义槽 ----------
     -- 右页已由 Danmaku.lua 做成分页，这里挂到「表情动作」那一页里
     local page = AP_EmoteSettingsPage or settingPanel.RightPage
 
-    -- 最上面是卡片风格
+    -- 最上面是卡片风格：标题占一行，配色按钮在下面另起一行
     local themeRow = CreateFrame("Frame", nil, page)
-    themeRow:SetSize(340, 26)
+    themeRow:SetSize(340, 56)
     themeRow:SetPoint("TOP", page, "TOP", 0, -10)
 
     local themeLabel = themeRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    themeLabel:SetPoint("LEFT", themeRow, "LEFT", 0, 0)
+    themeLabel:SetPoint("TOPLEFT", themeRow, "TOPLEFT", 0, 0)
     themeLabel:SetText("卡片风格")
     themeLabel:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 
@@ -2137,7 +2128,8 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     for i, id in ipairs(THEME_ORDER) do
         local btn = CreateFrame("Button", nil, themeRow, "UIPanelButtonTemplate")
         btn:SetSize(44, 22)
-        btn:SetPoint("LEFT", themeRow, "LEFT", 60 + (i - 1) * 46, 0)
+        -- 第二行：从标题下方左对齐，往右依次排开
+        btn:SetPoint("TOPLEFT", themeRow, "TOPLEFT", (i - 1) * 48, -28)
         btn:SetText(THEMES[id].name)
         btn:SetScript("OnClick", function()
             EnsureEmoteDB().theme = id
@@ -2174,7 +2166,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
             block:SetPoint("TOP", anchor, "BOTTOM", 0, -6)
         else
             -- 第一块直接水平居中挂在右页顶部，避免跟着 checkbox 的窄锚点歪到左页
-            block:SetPoint("TOP", page, "TOP", 0, -50)
+            block:SetPoint("TOP", page, "TOP", 0, -78)
         end
         block:SetBackdrop({
             bgFile = "Interface\\Buttons\\WHITE8x8",
@@ -2236,34 +2228,8 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         lastBlock = BuildCustomEditor(slot, lastBlock)
     end
 
-    -- ---------- 正面形象分页 ----------
-    local modelPage = AP_ModelSettingsPage or page
-    local modelHeader = modelPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    modelHeader:SetPoint("TOP", modelPage, "TOP", 0, -18)
-    modelHeader:SetText("正面形象")
-    modelHeader:SetFont(modelHeader:GetFont(), 20, "")
-    modelHeader:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-
-    local modelToggle = CreateFrame("CheckButton", "AP_ModelToggle", modelPage, "ChatConfigCheckButtonTemplate")
-    modelToggle:SetPoint("TOPLEFT", modelPage, "TOPLEFT", 34, -66)
-    local modelToggleText = _G[modelToggle:GetName() .. "Text"]
-    modelToggleText:SetText("开启正面形象（施法时显示）")
-    modelToggleText:SetFont(modelToggleText:GetFont(), 14, "")
-    modelToggleText:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    modelToggle:SetChecked(EnsureEmoteDB().showModel and true or false)
-    modelToggle:SetScript("OnClick", function(self)
-        EnsureEmoteDB().showModel = self:GetChecked() and true or false
-        if UI.RefreshModel then UI.RefreshModel() end
-    end)
-
-    local modelDesc = modelPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    modelDesc:SetPoint("TOPLEFT", modelPage, "TOPLEFT", 34, -100)
-    modelDesc:SetWidth(332)
-    modelDesc:SetJustifyH("LEFT")
-    modelDesc:SetSpacing(6)
-    modelDesc:SetFont(modelDesc:GetFont(), 13, "")
-    modelDesc:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    modelDesc:SetText("勾选后，进入战斗后的第一次施法时，\n会在姓名卡片上方显示角色正面的 3D 模型。\n\n只在人形态显示；德鲁伊变形、幽魂之狼等非人形态不会出现。\n\n每次战斗只出现一次，结束约 1 秒后自动收起，\n不会常驻占用屏幕。\n\n需要先显示表情动作卡片，模型才会出现。")
+    -- 正面形象分页已取消：checkbox 由 Core.lua 创建在左页，
+    -- 这里只在登录后把存档里的开关状态同步回那个 checkbox。
 
     -- SavedVariables 在 Lua 文件执行完之后才注入，所以加载时不要立刻读。
     -- 登录完成后再把存档内容填进两个输入框、套用上次选中的风格。
@@ -2277,7 +2243,8 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         RefreshThemeButtons()
         local aboutToggle = _G.AP_AboutEmoteCardToggle
         if aboutToggle then aboutToggle:SetChecked(card:IsShown()) end
-        modelToggle:SetChecked(EnsureEmoteDB().showModel and true or false)
+        local modelToggle = _G.AP_ModelToggle
+        if modelToggle then modelToggle:SetChecked(EnsureEmoteDB().showModel and true or false) end
     end
 
     local loginFrame = CreateFrame("Frame")

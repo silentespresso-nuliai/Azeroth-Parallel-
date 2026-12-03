@@ -12,7 +12,7 @@ if not (settingPanel and page) then return end
 -- ---------- 设定页左页入口 ----------
 local entryBtn = CreateFrame("Button", nil, settingPanel.LeftPage, "UIPanelButtonTemplate")
 entryBtn:SetSize(200, 36)
--- 聊天弹幕 40、表情动作 -10、正面形象 -60，这里排在第四个
+-- 左页入口按钮已统一隐藏，保留创建只为兼容旧版布局
 entryBtn:SetPoint("CENTER", settingPanel.LeftPage, "CENTER", 0, -110)
 entryBtn:SetText("奇遇社交")
 entryBtn:SetScript("OnClick", function()

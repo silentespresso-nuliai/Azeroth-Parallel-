@@ -445,7 +445,22 @@ local function ApplyRibbonLayout(btn)
         -- 左页书签：从书页左缘向左伸出
         btn:SetPoint("TOPRIGHT", LeftPage, "TOPLEFT", RIBBON_BASE_X - pop, btn.baseY)
     end
-    btn.body:SetAlpha(btn.isSelected and 1 or 0.88)
+    -- 激活的书签保持原样，未激活的整体淡化一点
+    if btn.isSelected then
+        btn.body:SetAlpha(1)
+    elseif btn.isHover then
+        btn.body:SetAlpha(0.9)
+    else
+        btn.body:SetAlpha(0.72)
+    end
+    -- 字色也统一：激活纯白，未激活比白色暗一点
+    if btn.label then
+        if btn.isSelected then
+            btn.label:SetTextColor(1, 1, 1)
+        else
+            btn.label:SetTextColor(0.78, 0.76, 0.70)
+        end
+    end
     btn:SetFrameLevel(p1:GetFrameLevel() + (btn.isSelected and 6 or 3))
 end
 
@@ -505,30 +520,14 @@ for _, classID in ipairs(classesList) do
     hl:SetVertexColor(1, 1, 1, 0.3)
     hl:SetBlendMode("ADD")
 
-    -- 文字：玩家自己的职业用浅色描边字高亮，其余职业统一深色字。
-    -- 之前按丝带亮度判断，导致萨满/术士这类深色丝带也变成白字，
-    -- 看起来像“只有自己的职业特殊”，所以改成按职业 token 判断。
+    -- 文字样式和设定页子书签统一：14 号、不加描边。
+    -- 字色不在这里写死，交给 ApplyRibbonLayout 按选中状态刷新：
+    -- 激活的职业纯白，其余比白色暗一点。
     local text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     text:SetPoint("CENTER", onRight and -2 or 2, 0)
     text:SetText(data.className)
-    local fontPath = text:GetFont()
-    if classID == homeClass then
-        -- 本职业：保留浅色描边字
-        text:SetFont(fontPath, 15, "OUTLINE")
-        text:SetTextColor(1, 0.96, 0.84)
-    elseif onRight then
-        -- 右侧书签已经压暗：亮一点的丝带用深褐字，暗一点的丝带用米色字
-        text:SetFont(fontPath, 15, "")
-        local luminance = 0.299 * bodyR + 0.587 * bodyG + 0.114 * bodyB
-        if luminance > 0.42 then
-            text:SetTextColor(0.16, 0.09, 0.03)
-        else
-            text:SetTextColor(0.90, 0.84, 0.72)
-        end
-    else
-        text:SetFont(fontPath, 15, "")
-        text:SetTextColor(0.16, 0.09, 0.03)
-    end
+    text:SetFont(text:GetFont(), 14, "")
+    btn.label = text
 
     btn:SetScript("OnEnter", function(self)
         self.isHover = true; ApplyRibbonLayout(self)

@@ -8,7 +8,7 @@
 --   4. 选完之后永久记录，不可以改；弹窗不会写进书页；
 --   5. 书页第四个书签（现在叫「灵魂武器」）：
 --        左页 → 灵魂武器；
---        右页 → 记录玩家做过的每一次抉择。
+--        右页 → 留空（抉择记录已搬到「设定 → 命运抉择」子书架）。
 --   6. 以后加新职业时，只要在 CLASS_CONFIGS 里补一份配置；
 --      加新等级时，往该职业的 levels 里补数据即可。
 --
@@ -3708,9 +3708,11 @@ end
 
 -- ==========================================
 -- 2. 书页：左页灵魂武器占位，右页抉择历史
+-- 抉择记录已经从主书第四页搬到「设定 → 命运抉择」子页；
+-- 主书第四页改名「灵魂武器」，右页留空，只保留左页的武器内容。
 -- ==========================================
 local leftPage = panel.LeftPage
-local rightPage = panel.RightPage
+local rightPage = AP_FateSettingsPage or panel.RightPage
 
 local function NewPageTitle(page, text)
     local fs = page:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -4008,11 +4010,10 @@ local function RefreshWeaponPage()
     weaponSignRight:Show()
 end
 
-NewPageTitle(rightPage, "抉择记录")
-
--- 待选提示：打开书就能看到，不强行弹窗打断玩家。
+-- 右页不再放大标题「抉择记录」：正文第一行直接和左页简介「一套面向角色扮演……」对齐。
+-- 待选提示和开启按钮放在正文上方（也就是原来大标题的位置）。
 local pendingText = rightPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-pendingText:SetPoint("TOP", rightPage, "TOP", 0, -56)
+pendingText:SetPoint("TOP", rightPage, "TOP", 0, -22)
 pendingText:SetWidth(350)
 pendingText:SetJustifyH("CENTER")
 pendingText:SetFont(pendingText:GetFont(), 14, "")
@@ -4022,14 +4023,41 @@ pendingText:Hide()
 
 local openPendingBtn = CreateFrame("Button", nil, rightPage, "UIPanelButtonTemplate")
 openPendingBtn:SetSize(180, 30)
-openPendingBtn:SetPoint("TOP", rightPage, "TOP", 0, -84)
+openPendingBtn:SetPoint("TOP", rightPage, "TOP", 0, -46)
 openPendingBtn:SetText("开启抉择")
 openPendingBtn:Hide()
 
 -- 历史记录用滚动框：内容多了可以下拉，不会把右页撑破。
+-- 上边对齐左页简介文字顶部，下边对齐左页 XHS 链接底部（读取实际坐标，改左页排版也会自动跟随）。
 local historyScroll = CreateFrame("ScrollFrame", "AP_FateHistoryScroll", rightPage, "UIPanelScrollFrameTemplate")
-historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, -64)
-historyScroll:SetSize(360, 446)
+local function AlignHistoryScroll()
+    local intro = AP_AboutIntroText
+    local xhs = AP_AboutXhsLink
+    local introTop = intro and intro:GetTop()
+    local pageTop = rightPage:GetTop()
+    local xhsBottom = xhs and xhs:GetBottom()
+    local pageBottom = rightPage:GetBottom()
+    historyScroll:ClearAllPoints()
+    if introTop and pageTop and xhsBottom and pageBottom then
+        historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, introTop - pageTop)
+        historyScroll:SetPoint("BOTTOMRIGHT", rightPage, "BOTTOMRIGHT", -35, xhsBottom - pageBottom)
+    else
+        -- 万一坐标还没算出来，退回原来的固定尺寸
+        historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, -64)
+        historyScroll:SetSize(360, 446)
+    end
+end
+AlignHistoryScroll()
+-- 每次切回这一页都重新对齐一次，避免左页排版在途中变化
+rightPage:HookScript("OnShow", function() AlignHistoryScroll() end)
+
+-- 登录后再对齐一次，避免字体/排版在登录后才最终确定
+local alignLogin = CreateFrame("Frame")
+alignLogin:RegisterEvent("PLAYER_LOGIN")
+alignLogin:SetScript("OnEvent", function(self)
+    self:UnregisterEvent("PLAYER_LOGIN")
+    AlignHistoryScroll()
+end)
 
 local historyChild = CreateFrame("Frame", nil, historyScroll)
 historyChild:SetWidth(330)
@@ -4078,15 +4106,9 @@ local function RefreshPendingEntry()
             openPendingBtn:SetText("开启" .. LevelToYearText(level) .. "抉择")
         end
         openPendingBtn:Show()
-        historyScroll:ClearAllPoints()
-        historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, -132)
-        historyScroll:SetSize(360, 378)
     else
         pendingText:Hide()
         openPendingBtn:Hide()
-        historyScroll:ClearAllPoints()
-        historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 5, -64)
-        historyScroll:SetSize(360, 446)
     end
 end
 
