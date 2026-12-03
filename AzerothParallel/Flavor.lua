@@ -603,8 +603,21 @@ nameInput:SetScript("OnEnterPressed", function(self)
     if AP_Network and AP_Network.Broadcast then AP_Network.Broadcast() end
 end)
 nameInput:SetScript("OnEscapePressed", function(self)
+    -- 取消编辑时也按存档重置，避免标签里留着过期的旧名字
+    nameLabel:SetText(AP_DB.flavor.customName or UnitName("player") or "")
     self:Hide(); nameLabel:Show(); self:ClearFocus()
 end)
+
+-- 名字标签刷新：存档可能在插件文件加载完之后才注入，
+-- 文件加载时写进去的名字会过期。登录、切回职业流派页、UI 刷新时都重新读一次。
+local function RefreshNameDisplay()
+    if nameInput:IsShown() then return end -- 正在编辑时不要覆盖输入框
+    nameLabel:SetText(AP_DB.flavor.customName or UnitName("player") or "")
+end
+
+-- 每次切回职业流派页、或重新打开整本书，都刷新一次名字，存档晚到也不会显示旧名字
+p1:HookScript("OnShow", RefreshNameDisplay)
+if AP_MainFrame then AP_MainFrame:HookScript("OnShow", RefreshNameDisplay) end
 
 -- 进入改名状态的统一入口：点羽毛笔按钮、点名字本身都可以
 local function StartEditName()
@@ -1708,6 +1721,8 @@ end
 local lastShownFactionID = nil
 
 function UI.Refresh()
+    -- 存档加载/换角色后，名字标签要跟着当前数据刷新，避免一直显示旧名字
+    RefreshNameDisplay()
     -- 按钮文字跟着右页模式走：已经在典籍里，就提示可以返回
     spellBookBtn:SetText(showingSpellBook and "返回流派介绍" or "称谓典籍")
 
