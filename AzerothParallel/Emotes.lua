@@ -10,7 +10,15 @@ AP_DB.emote = AP_DB.emote or {}
 local function EnsureEmoteDB()
     AP_DB = AP_DB or {}
     AP_DB.emote = AP_DB.emote or {}
-    return AP_DB.emote
+    local db = AP_DB.emote
+    -- 一次性迁移：旧版在退出/重载时会把「关闭卡片」误存进存档，
+    -- 导致玩家重登后人物微型卡片一直是关闭的。新版本先强制打开一次，
+    -- 之后玩家自己关掉就会正常记住。
+    if db.cardDefaultOn ~= true then
+        db.cardEnabled = true
+        db.cardDefaultOn = true
+    end
+    return db
 end
 
 -- 去掉首尾空格。不依赖全局 strtrim，避免个别客户端没有这个函数。
@@ -2031,6 +2039,8 @@ function UI.Show()
     UpdateNameplate()
     UpdateStats()
     if UI.RefreshMiniLocks then UI.RefreshMiniLocks() end
+    -- 只有玩家主动打开时才写入“开启”，退出游戏时框架被系统收起不会改存档
+    EnsureEmoteDB().cardEnabled = true
     frame:Show()
     card:Show()
     UI.RefreshModel()
@@ -2066,6 +2076,9 @@ end
 
 function UI.Hide()
     if picker then picker:Hide() end
+    -- 只有玩家主动关闭（开关或 /ape）才记成关闭；
+    -- 退出游戏/重载时界面被收起不会走到这里，存档保持“开启”。
+    EnsureEmoteDB().cardEnabled = false
     card:Hide()
 end
 
@@ -2140,16 +2153,16 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     end
 
     -- 卡片显示开关已经移到左页设定页，
-    -- 这里只负责同步存档状态和左页那个「开启人物微型卡片」的勾选。
+    -- 这里只负责同步左页那个「开启人物微型卡片」的勾选外观。
+    -- 存档里的开关状态由 UI.Show / UI.Hide 写入，
+    -- 避免退出游戏时框架被系统收起，把“开启”误存成“关闭”。
     card:HookScript("OnShow", function()
         local aboutToggle = _G.AP_AboutEmoteCardToggle
         if aboutToggle then aboutToggle:SetChecked(true) end
-        EnsureEmoteDB().cardEnabled = true
     end)
     card:HookScript("OnHide", function()
         local aboutToggle = _G.AP_AboutEmoteCardToggle
         if aboutToggle then aboutToggle:SetChecked(false) end
-        EnsureEmoteDB().cardEnabled = false
     end)
 
     -- 5 个编辑器的「从存档读入输入框」函数。等存档真正加载完再统一调用。
