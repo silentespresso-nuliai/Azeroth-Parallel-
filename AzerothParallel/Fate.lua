@@ -198,25 +198,25 @@ local LEVEL_DATA = {
         mode = "hometown",
         factions = {
             Cenarius = {
-                title = "塞纳里奥",
+                title = "月光林地的低语",
                 icon = "Interface\\Icons\\INV_Staff_13",
                 textHome = "你生来便流淌着月光，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你随着难民来到了这里，玛法里奥的视线恰好落在了你身上。",
             },
             Runetotem = {
-                title = "符文图腾",
+                title = "大地母亲的青睐",
                 icon = "Interface\\Icons\\INV_Hammer_04",
                 textHome = "你生来便流淌着大地的血液，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你随着难民来到了这里，大地母亲的视线恰好落在了你身上。",
             },
             Loa = {
-                title = "洛阿德鲁伊",
+                title = "洛阿神谕的丛林",
                 icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
                 textHome = "你生来便流淌着神灵的契约，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你随着难民来到了这里，洛阿的视线恰好落在了你身上。",
             },
             Nightclaw = {
-                title = "夜爪德鲁伊",
+                title = "影风森林的夜色",
                 icon = "Interface\\Icons\\INV_Weapon_ShortBlade_15",
                 textHome = "你生来便流淌着荒野的低语，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你随着难民来到了这里，高等精灵长老的视线恰好落在了你身上。",
@@ -921,25 +921,25 @@ local PALADIN_LEVELS = {
         mode = "hometown",
         factions = {
             SilverHand = {
-                title = "白银之手",
+                title = "圣光初照的故土",
                 icon = "Interface\\Icons\\INV_Hammer_01",
                 textHome = "你生来便在圣光的钟声里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你被一名白银之手骑士收养，他的视线恰好落在了你身上。",
             },
             Sunwalker = {
-                title = "烈日行者",
+                title = "烈日下的金黄沙丘",
                 icon = "Interface\\Icons\\Spell_Holy_HolyBolt",
                 textHome = "你生来便追逐着草原的晨曦，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你随商队走进了莫高雷，太阳神安舍的视线恰好落在了你身上。",
             },
             UndeadPaladin = {
-                title = "灰烬誓约",
+                title = "灰烬墓园的收留",
                 icon = "Interface\\Icons\\Spell_Shadow_DeathCoil",
                 textHome = "你生来便背负着未散的誓言，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但死亡没能带走你全部的东西，灰烬里那点光恰好落在了你身上。",
             },
             LoneOath = {
-                title = "独行誓者",
+                title = "孤灯照亮的荒原",
                 icon = "Interface\\Icons\\Spell_Holy_SealOfSalvation",
                 textHome = "你生来便不属于任何旗帜，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但你从不觉得自己属于哪里，孤灯恰好照在了你身上。",
@@ -1208,25 +1208,25 @@ local PRIEST_LEVELS = {
         mode = "hometown",
         factions = {
             HolyChurch = {
-                title = "圣光牧师",
+                title = "圣光教堂的钟声",
                 icon = "Interface\\Icons\\Spell_Holy_HolyBolt",
                 textHome = "你生来便在圣光的钟声里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但机缘巧合下你被教会收养，晨祷的钟声恰好为你响起。",
             },
             MoonPriestess = {
-                title = "月之女祭司",
+                title = "月光圣殿的静谧",
                 icon = "Interface\\Icons\\Spell_Nature_StarFall",
                 textHome = "你生来便沐浴在月光里，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场迁徙把你带到了泰达希尔，艾露恩的月光恰好落在了你身上。",
             },
             ShadowPriest = {
-                title = "遗忘之影",
+                title = "暗影低语的栖身",
                 icon = "Interface\\Icons\\Spell_Shadow_Shadowform",
                 textHome = "你生来便听得见暗影里的低语，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但死亡没有带走你全部的听觉，暗影里的低语恰好叫了你的名字。",
             },
             VoodooPriest = {
-                title = "巫毒祭司",
+                title = "巫毒鼓声的召唤",
                 icon = "Interface\\Icons\\Spell_Nature_Polymorph",
                 textHome = "你生来便听着洛阿的鼓声长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场风暴把你带到了回音群岛，洛阿的鼓声恰好为你响了一次。",
@@ -1442,31 +1442,31 @@ local WARLOCK_LEVELS = {
         mode = "hometown",
         factions = {
             StandardWarlock = {
-                title = "契约术士",
+                title = "旧书页上的契约",
                 icon = "Interface\\Icons\\Spell_Shadow_ShadowBolt",
                 textHome = "你生来便听得见契约在耳边翻页，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场交易把你带到了术士的圈子，某份契约恰好写上了你的名字。",
             },
             Necromancer = {
-                title = "死灵法师",
+                title = "墓园深处的低语",
                 icon = "Interface\\Icons\\Spell_Shadow_RaiseDead",
                 textHome = "你生来便对死亡之后的世界好奇，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一次瘟疫让你离死亡太近，骸骨的低语恰好被你听见。",
             },
             ShadowCouncil = {
-                title = "暗影议会",
+                title = "暗影集会的邀请",
                 icon = "Interface\\Icons\\Spell_Shadow_DemonicTactics",
                 textHome = "你生来便在邪能的阴影里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但暗影议会的密使看中了你的手艺，把你带进了那间没有窗的屋子。",
             },
             SuccubusFan = {
-                title = "魅魔常客",
+                title = "玫瑰色的诱惑",
                 icon = "Interface\\Icons\\Spell_Shadow_SummonSuccubus",
                 textHome = "你生来便对某位恶魔念念不忘，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一次失败的召唤让她注意到了你，那句「你又来了」恰好落在你耳边。",
             },
             LegionCultist = {
-                title = "军团信徒",
+                title = "邪能裂隙的呼唤",
                 icon = "Interface\\Icons\\INV_Misc_Orb_01",
                 textHome = "你生来便相信这世界终将燃烧，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一支军团信徒的布道恰好说中了你心里最暗的那句话。",
@@ -1672,19 +1672,19 @@ local MAGE_LEVELS = {
         mode = "hometown",
         factions = {
             StandardMage = {
-                title = "肯瑞托学者",
+                title = "紫罗兰书库的灯火",
                 icon = "Interface\\Icons\\INV_Misc_Book_09",
                 textHome = "你生来便在达拉然的走廊里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场战争把你带到了达拉然，肯瑞托的图书馆恰好向你开了门。",
             },
             WildMage = {
-                title = "流浪奥术士",
+                title = "荒野法阵的余辉",
                 icon = "Interface\\Icons\\Spell_Fire_FireBolt02",
                 textHome = "你生来便在规则的缝隙里摸索魔法，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一次意外让你看见了不该看的法术，从此再也放不下。",
             },
             MercenaryMage = {
-                title = "雇佣兵法师",
+                title = "佣兵营地的篝火",
                 icon = "Interface\\Icons\\INV_Misc_Coin_02",
                 textHome = "你生来便知道魔法可以卖钱，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一张悬赏单恰好需要一个会放火的人。",
@@ -1877,25 +1877,25 @@ local WARRIOR_LEVELS = {
         mode = "hometown",
         factions = {
             StandardWarrior = {
-                title = "狮盾近卫",
+                title = "狮旗飘扬的故乡",
                 icon = "Interface\\Icons\\INV_Sword_04",
                 textHome = "你生来便在联盟的号角声里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场战役让你站进了联盟的队列，军旗恰好在你面前升起。",
             },
             HordeWarrior = {
-                title = "血旗战士",
+                title = "战鼓与血旗的回响",
                 icon = "Interface\\Icons\\INV_Axe_04",
                 textHome = "你生来便在部落的血旗下长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场厮杀让你和部落的战士背靠背活了下来，血旗恰好没有倒。",
             },
             MercenaryWarrior = {
-                title = "自由佣兵",
+                title = "佣兵营地的号角",
                 icon = "Interface\\Icons\\INV_Misc_Coin_01",
                 textHome = "你生来便知道刀剑可以换钱，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一张合同恰好需要一个能打的人。",
             },
             TavernBrawler = {
-                title = "酒馆打手",
+                title = "酒馆后巷的喧闹",
                 icon = "Interface\\Icons\\INV_Mace_01",
                 textHome = "你生来便知道拳头能解决大多数问题，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一间酒馆的老板娘恰好缺一个能把人扔出去的家伙。",
@@ -2091,25 +2091,25 @@ local ROGUE_LEVELS = {
         mode = "hometown",
         factions = {
             SI7 = {
-                title = "军情七处",
+                title = "雨巷里的暗号",
                 icon = "Interface\\Icons\\INV_ThrowingKnife_04",
                 textHome = "你生来便在暴风城的阴影里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一次任务让你被军情七处看中，那扇没有门牌的门恰好为你开了。",
             },
             Uncrowned = {
-                title = "无冕者密探",
+                title = "无冕者的耳语",
                 icon = "Interface\\Icons\\Ability_Stealth",
                 textHome = "你生来便属于部落的阴影，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场交易让你和无冕者搭上了线，他们没有问你的名字。",
             },
             Pirate = {
-                title = "血帆海盗",
+                title = "血帆甲板的咸风",
                 icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
                 textHome = "你生来便闻得到海风里的自由，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一艘黑帆船恰好在你走投无路时靠了岸。",
             },
             Scoundrel = {
-                title = "无耻混蛋",
+                title = "下城区的小巷",
                 icon = "Interface\\Icons\\Ability_BackStab",
                 textHome = "你生来便不讲规矩，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一次顺手牵羊让你认识了城里最不要脸的那群人。",
@@ -2355,31 +2355,31 @@ local HUNTER_LEVELS = {
         mode = "hometown",
         factions = {
             Ranger = {
-                title = "游侠",
+                title = "林间游侠的足迹",
                 icon = "Interface\\Icons\\INV_Weapon_Bow_07",
                 textHome = "你生来便在林间的小路上长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一位老游侠恰好在你迷路时经过，把你带上了路。",
             },
             Rifleman = {
-                title = "火枪手",
+                title = "硝烟中的山谷",
                 icon = "Interface\\Icons\\INV_Weapon_Rifle_01",
                 textHome = "你生来便听着枪声长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但铁炉堡的靶场恰好缺一个不怕响的人。",
             },
             ShadowHunter = {
-                title = "暗影猎手",
+                title = "暗影丛林的猎场",
                 icon = "Interface\\Icons\\Ability_Hunter_MarkedForDeath",
                 textHome = "你生来便听得见洛阿的指引，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但丛林里的洛阿恰好叫了你的名字。",
             },
             WildHunter = {
-                title = "独行猎手",
+                title = "荒野猎手的篝火",
                 icon = "Interface\\Icons\\Ability_Hunter_BeastCall",
                 textHome = "你生来便属于荒野，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但荒野恰好接纳了一个无处可去的人。",
             },
             Sentinel = {
-                title = "哨兵",
+                title = "哨塔上的月光",
                 icon = "Interface\\Icons\\Ability_Hunter_EagleEye",
                 textHome = "你生来便习惯在夜里睁着眼，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但边境的哨塔恰好缺一个守夜的人。",
@@ -2643,43 +2643,43 @@ local SHAMAN_LEVELS = {
         mode = "hometown",
         factions = {
             StandardShaman = {
-                title = "先祖萨满",
+                title = "先祖之魂的低语",
                 icon = "Interface\\Icons\\Spell_Nature_AncestralGuardian",
                 textHome = "你生来便在先祖的低语里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一位老萨满恰好在你迷路时点燃了篝火，先祖的名字从火里传出来。",
             },
             EarthenRing = {
-                title = "大地之环",
+                title = "大地之环的召唤",
                 icon = "Interface\\Icons\\Spell_Nature_StrengthOfEarthTotem02",
                 textHome = "你生来便听得见大地的呼吸，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但大地之环的使者恰好路过，问了你一个问题。",
             },
             SpiritWalker = {
-                title = "灵魂行者",
+                title = "灵魂之雾的指引",
                 icon = "Interface\\Icons\\Spell_Nature_SpiritWolf",
                 textHome = "你生来便行走在两个世界之间，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一次濒死的经历让你听见了先祖的呼唤。",
             },
             ShamanPriest = {
-                title = "萨满祭司",
+                title = "黑风中的祷词",
                 icon = "Interface\\Icons\\Spell_Nature_ChainLightning",
                 textHome = "你生来便在部族的战鼓边长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但部族的萨满恰好需要一个能扛起图腾的人。",
             },
             WitchDoctor = {
-                title = "巫医",
+                title = "巫毒鼓点的召唤",
                 icon = "Interface\\Icons\\Spell_Nature_Polymorph",
                 textHome = "你生来便闻得到药罐和香灰的味道，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一位巫医恰好需要一个不怕面具的学徒。",
             },
             Wildhammer = {
-                title = "蛮锤氏族",
+                title = "风暴之锤的故乡",
                 icon = "Interface\\Icons\\INV_Hammer_04",
                 textHome = "你生来便在鹰巢山的风里长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一只狮鹫恰好在你头顶落了下来。",
             },
             Windspeaker = {
-                title = "塑风者",
+                title = "风中传来的名字",
                 icon = "Interface\\Icons\\Spell_Nature_Cyclone",
                 textHome = "你生来便听得懂风的语气，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场风暴恰好在你面前停了下来。",
@@ -3464,7 +3464,44 @@ local function GetFateBoost()
     return rep, core
 end
 
-local function GetWeaponAttributeLines()
+-- 种族初始属性：只用于设定页「命运抉择」的四属性框，不参与灵魂武器和危机判定。
+-- 键用 UnitRace 的英文 token；找不到时再按本地化种族名兜底。
+function AP_GetRaceBaseAttributes()
+    local localized, token = UnitRace("player")
+    local byToken = {
+        human    = { ["幸运"] = 3, ["魅力"] = 3, ["勇猛"] = 2, ["狡诈"] = 2 },
+        dwarf    = { ["幸运"] = 2, ["魅力"] = 2, ["勇猛"] = 4, ["狡诈"] = 2 },
+        nightelf = { ["幸运"] = 3, ["魅力"] = 2, ["勇猛"] = 2, ["狡诈"] = 3 },
+        gnome    = { ["幸运"] = 3, ["魅力"] = 2, ["勇猛"] = 1, ["狡诈"] = 4 },
+        orc      = { ["幸运"] = 1, ["魅力"] = 2, ["勇猛"] = 5, ["狡诈"] = 2 },
+        scourge  = { ["幸运"] = 1, ["魅力"] = 3, ["勇猛"] = 2, ["狡诈"] = 4 },
+        undead   = { ["幸运"] = 1, ["魅力"] = 3, ["勇猛"] = 2, ["狡诈"] = 4 },
+        tauren   = { ["幸运"] = 2, ["魅力"] = 4, ["勇猛"] = 3, ["狡诈"] = 1 },
+        troll    = { ["幸运"] = 2, ["魅力"] = 2, ["勇猛"] = 2, ["狡诈"] = 4 },
+        tianyi   = { ["幸运"] = 4, ["魅力"] = 3, ["勇猛"] = 1, ["狡诈"] = 2 },
+        skyborn  = { ["幸运"] = 4, ["魅力"] = 3, ["勇猛"] = 1, ["狡诈"] = 2 },
+    }
+    local byName = {
+        ["人类"] = byToken.human,
+        ["矮人"] = byToken.dwarf,
+        ["暗夜精灵"] = byToken.nightelf,
+        ["侏儒"] = byToken.gnome,
+        ["兽人"] = byToken.orc,
+        ["亡灵"] = byToken.scourge,
+        ["被遗忘者"] = byToken.scourge,
+        ["牛头人"] = byToken.tauren,
+        ["巨魔"] = byToken.troll,
+        ["天裔"] = byToken.tianyi,
+    }
+    local key = type(token) == "string" and token:lower() or ""
+    return byToken[key] or (localized and byName[localized]) or
+        { ["幸运"] = 2, ["魅力"] = 3, ["勇猛"] = 3, ["狡诈"] = 2 }
+end
+
+-- 命运抉择属性总值的统一计算。
+-- includeBase=false 时保持灵魂武器原来的“只算抉择加成”行为；
+-- includeBase=true 时额外加上种族初始值，供设定页四属性框使用。
+function AP_GetFateAttributeTotals(includeBase)
     EnsureFateDB()
     local totals, order, isMain = {}, {}, {}
     local mainPicks = {}
@@ -3538,6 +3575,19 @@ local function GetWeaponAttributeLines()
             if best then totals[best] = totals[best] - debuffs.wound end
         end
     end
+
+    local base
+    if includeBase then
+        base = AP_GetRaceBaseAttributes()
+        for name, value in pairs(base) do
+            totals[name] = (totals[name] or 0) + value
+        end
+    end
+    return totals, order, base
+end
+
+local function GetWeaponAttributeLines()
+    local totals, order = AP_GetFateAttributeTotals(false)
 
     -- 第 1、2 条属性跟随品质；第 3 条浮动属性绿色；第 4 条起白色
     local qualityColor
@@ -4268,115 +4318,316 @@ AP_MainFrame:HookScript("OnShow", function()
 end)
 AP_MainFrame:HookScript("OnHide", function() AP_UpdateFatePortrait() end)
 
--- ---------- 三个抉择框：第一年 / 第二年 / 当前主流派 ----------
-local CHOICE_BOX_W, CHOICE_BOX_H, CHOICE_BOX_GAP = 108, 46, 8
-local CHOICE_BOX_TOP = -66
-local choiceBoxes = {}
-local choiceBoxColors = {
-    { 0.18, 0.52, 0.22 }, -- 绿：第一年
-    { 0.66, 0.47, 0.14 }, -- 金：第二年
-    { 0.62, 0.15, 0.12 }, -- 红：当前主流派
+-- ---------- 雷达图 + 右侧五个条目：第一年 / 第二年 / 第五年 / 主属性称号 / 预留 ----------
+local ATTR_ORDER = { "幸运", "魅力", "勇猛", "狡诈" }
+local ATTR_COLORS = {
+    ["幸运"] = { 0.18, 0.52, 0.22 },
+    ["魅力"] = { 0.66, 0.47, 0.14 },
+    ["勇猛"] = { 0.62, 0.15, 0.12 },
+    ["狡诈"] = { 0.48, 0.28, 0.66 },
 }
-local choiceBoxDefs = {
-    { level = 1 },
-    { level = 2 },
-    { level = 5 },
+local ATTR_TITLES = {
+    ["幸运"] = "欧皇",
+    ["魅力"] = "倾城",
+    ["勇猛"] = "霸王",
+    ["狡诈"] = "奇谋",
+}
+local ATTR_FLAVOR = {
+    ["幸运"] = "你运气特别好，连倒霉事都绕着你走。",
+    ["魅力"] = "你开口有人应，酒馆老板都愿意给你免单。",
+    ["勇猛"] = "你敢迎难而上，山挡在面前也得让路。",
+    ["狡诈"] = "你总能留后手，别人还在数数你已经赢了。",
 }
 
--- 是否已经真正选定流派（和 Flavor 的“当前身份”判断一致）
-local function HasFateIdentity()
-    local fate = AP_DB.fate
-    if not fate then return false end
-    return (fate.factionChosen or (fate.choices and fate.choices[5])) and true or false
-end
-
--- 当前主流派名字：转投后会变，兼修不会变
-local function GetCurrentFactionText()
-    local factionID = AP_DB.flavor and AP_DB.flavor.currentFaction
-    if not factionID then return nil end
-    local C = GetClassConfig()
-    local name = C and C.factionNames and C.factionNames[factionID]
-    if name then return name end
-    local classToken = AP_DB.flavor and AP_DB.flavor.currentClass
-    local classData = AP_FlavorData and AP_FlavorData[classToken]
-    if classData and classData.factions then
-        for _, f in ipairs(classData.factions) do
-            if f.id == factionID then return f.name end
-        end
-    end
-    return factionID
-end
+local ROW_W, ROW_H, ROW_GAP = 166, 26, 6
+local ROW_X, ROW_Y = 196, -68
+local RADAR_SIZE = ROW_H * 5 + ROW_GAP * 4
+local RADAR_X, RADAR_Y = 32, -68
 
 local function ChoiceBoxValue(record)
     if not record then return "尚未选择" end
     return record.title or record.factionName or "已选择"
 end
 
--- 刷新三个框的内容（选项变化、转投、打开页面时调用）
-local function RefreshChoiceBoxes()
-    EnsureFateDB()
-    choiceBoxes[1].value:SetText(ChoiceBoxValue(AP_DB.fate.choices[1]))
-    choiceBoxes[2].value:SetText(ChoiceBoxValue(AP_DB.fate.choices[2]))
-    -- 没有真正选过流派时（例如 admin 清空全部抉择），这里也显示“尚未选择”
-    if HasFateIdentity() then
-        choiceBoxes[3].value:SetText(GetCurrentFactionText() or "尚未选择")
-    else
-        choiceBoxes[3].value:SetText("尚未选择")
-    end
-end
-
-for i, def in ipairs(choiceBoxDefs) do
-    local c = choiceBoxColors[i]
-    local box = CreateFrame("Frame", nil, rightPage, "BackdropTemplate")
-    box:SetSize(CHOICE_BOX_W, CHOICE_BOX_H)
-    box:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 30 + (i - 1) * (CHOICE_BOX_W + CHOICE_BOX_GAP), CHOICE_BOX_TOP)
-    box:SetBackdrop({
+-- 右侧条目：原来的彩色描边样式，但内部透明（不要背景）
+local fateRows = {}
+local function NewFateRow(index, color)
+    local row = CreateFrame("Frame", nil, rightPage, "BackdropTemplate")
+    row:SetSize(ROW_W, ROW_H)
+    row:SetPoint("TOPLEFT", rightPage, "TOPLEFT", ROW_X, ROW_Y - (index - 1) * (ROW_H + ROW_GAP))
+    row:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         edgeSize = 8,
         insets = { left = 2, right = 2, top = 2, bottom = 2 },
     })
-    box:SetBackdropColor(1, 1, 1, 0.5) -- 淡白色填充
-    box:SetBackdropBorderColor(c[1], c[2], c[3], 1)
-    box:EnableMouse(true)
+    row:SetBackdropColor(0, 0, 0, 0) -- 不要背景
+    row:SetBackdropBorderColor(color[1], color[2], color[3], 1)
+    row.color = color
+    return row
+end
 
-    -- 不再放「第一年 / 第二年 / 当前主流派」小标签，只显示名字，靠颜色和悬停区分
-    local value = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    value:SetPoint("CENTER")
-    value:SetWidth(CHOICE_BOX_W - 10)
-    value:SetJustifyH("CENTER")
+local rowLevels = { 1, 2, 5 }
+local rowColors = {
+    { 0.18, 0.52, 0.22 }, -- 第一年
+    { 0.66, 0.47, 0.14 }, -- 第二年
+    { 0.62, 0.15, 0.12 }, -- 第五年
+}
+
+-- 第一行：预留空位（没有文字，给一个最窄的框宽）
+fateRows[1] = NewFateRow(1, { 0.45, 0.42, 0.38 })
+fateRows[1]:SetWidth(64)
+
+-- 第二到第四行：第一年 / 第二年 / 第五年
+for i = 1, 3 do
+    local row = NewFateRow(i + 1, rowColors[i])
+    local value = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    value:SetPoint("LEFT", 10, 0)
+    value:SetJustifyH("LEFT")
+    value:SetWordWrap(false)
     value:SetFont(value:GetFont(), 13, "")
-    value:SetTextColor(c[1], c[2], c[3])
+    value:SetTextColor(rowColors[i][1], rowColors[i][2], rowColors[i][3])
 
-    box.value = value
-    box.choiceLevel = def.level
-    box.boxColor = c
-
-    -- 鼠标放上去显示对应年份的抉择描述
-    box:SetScript("OnEnter", function(self)
+    row.value = value
+    row.choiceLevel = rowLevels[i]
+    row:EnableMouse(true)
+    row:SetScript("OnEnter", function(self)
         local rec = AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[self.choiceLevel]
-        local level = self.choiceLevel
-        local color = self.boxColor
+        local color = self.color
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if rec then
             local title = rec.title or rec.factionName or "已选择"
-            GameTooltip:AddLine(LevelToYearText(level) .. " · " .. title, color[1], color[2], color[3])
+            GameTooltip:AddLine(LevelToYearText(self.choiceLevel) .. " · " .. title, color[1], color[2], color[3])
             if rec.text then GameTooltip:AddLine(rec.text, 1, 1, 1, true) end
         else
-            GameTooltip:AddLine(LevelToYearText(level), color[1], color[2], color[3])
+            GameTooltip:AddLine(LevelToYearText(self.choiceLevel), color[1], color[2], color[3])
             GameTooltip:AddLine("尚未做出抉择。", 1, 1, 1, true)
         end
         GameTooltip:Show()
     end)
-    box:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    choiceBoxes[i] = box
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    fateRows[i + 1] = row
 end
+
+-- 第五行：主属性称号（只显示称号）
+local mainRow = NewFateRow(5, AP_Theme.accent)
+local mainTitle = mainRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+mainTitle:SetPoint("LEFT", 10, 0)
+mainTitle:SetFont(mainTitle:GetFont(), 13, "")
+mainTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+mainRow.title = mainTitle
+mainRow:EnableMouse(true)
+mainRow:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    local attr = self.attrName
+    if attr then
+        local c = self.color
+        -- 描述用属性名（幸运/魅力/勇猛/狡诈），框里仍然显示称号（欧皇/倾城…）
+        GameTooltip:AddLine("主属性 · " .. attr, c[1], c[2], c[3])
+        GameTooltip:AddLine(ATTR_FLAVOR[attr] or "", 1, 1, 1, true)
+    else
+        GameTooltip:AddLine("主属性", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine("第八年还没有做出属性抉择。", 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+end)
+mainRow:SetScript("OnLeave", function() GameTooltip:Hide() end)
+fateRows[5] = mainRow
+
+-- ---------- 圆形雷达图 ----------
+local radar = CreateFrame("Frame", nil, rightPage)
+radar:SetSize(RADAR_SIZE, RADAR_SIZE)
+radar:SetPoint("TOPLEFT", rightPage, "TOPLEFT", RADAR_X, RADAR_Y)
+radar:EnableMouse(true)
+local RC = RADAR_SIZE / 2
+local RR = RC - 15
+local radarValues = {}
+local radarDots = {}
+
+-- 圆形背景：沿用属性框原来的淡白底色（白色 0.35），用圆形遮罩裁成圆
+local radarBg = radar:CreateTexture(nil, "BACKGROUND")
+radarBg:SetTexture("Interface\\Buttons\\WHITE8x8")
+radarBg:SetPoint("CENTER")
+radarBg:SetSize(RR * 2, RR * 2)
+radarBg:SetVertexColor(1, 1, 1, 0.35)
+pcall(radarBg.SetMaskTexture, radarBg, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+
+-- 实心半透明多边形：四个直角三角贴图
+local fillColor = { 0.65, 0.35, 0.12, 0.28 }
+local fills = {}
+for i = 1, 4 do
+    local tex = radar:CreateTexture(nil, "ARTWORK")
+    tex:SetTexture("Interface\\AddOns\\AzerothParallel\\Media\\RadarTriangle.tga")
+    tex:SetVertexColor(fillColor[1], fillColor[2], fillColor[3], fillColor[4])
+    fills[i] = tex
+end
+
+local lineColor = { 0.30, 0.20, 0.12 }
+local function RadarAngle(dy, dx)
+    if dx > 0 then return math.atan(dy / dx) end
+    if dx < 0 then
+        if dy >= 0 then return math.atan(dy / dx) + math.pi end
+        return math.atan(dy / dx) - math.pi
+    end
+    if dy >= 0 then return math.pi / 2 end
+    return -math.pi / 2
+end
+
+local function NewRadarLine(x1, y1, x2, y2, alpha, thickness)
+    local dx, dy = x2 - x1, y2 - y1
+    local len = math.sqrt(dx * dx + dy * dy)
+    local tex = radar:CreateTexture(nil, "ARTWORK")
+    tex:SetTexture("Interface\\Buttons\\WHITE8x8")
+    tex:SetVertexColor(lineColor[1], lineColor[2], lineColor[3], alpha)
+    tex:SetSize(len, thickness or 1)
+    tex:SetPoint("CENTER", radar, "TOPLEFT", (x1 + x2) / 2, -(y1 + y2) / 2)
+    if tex.SetRotation then pcall(tex.SetRotation, tex, RadarAngle(dy, dx)) end
+    return tex
+end
+
+-- 四轴
+NewRadarLine(RC, RC, RC, RC - RR, 0.35, 1)
+NewRadarLine(RC, RC, RC + RR, RC, 0.35, 1)
+NewRadarLine(RC, RC, RC, RC + RR, 0.35, 1)
+NewRadarLine(RC, RC, RC - RR, RC, 0.35, 1)
+
+-- 内圈网格
+for _, f in ipairs({ 0.33, 0.66 }) do
+    local t, r, b, l = RC - RR * f, RC + RR * f, RC + RR * f, RC - RR * f
+    NewRadarLine(RC, t, r, RC, 0.18, 1)
+    NewRadarLine(r, RC, RC, b, 0.18, 1)
+    NewRadarLine(RC, b, l, RC, 0.18, 1)
+    NewRadarLine(l, RC, RC, t, 0.18, 1)
+end
+
+-- 外圈圆：用短线段拼出圆形
+local SEGMENTS = 36
+for i = 1, SEGMENTS do
+    local a1 = (i - 1) * 2 * math.pi / SEGMENTS
+    local a2 = i * 2 * math.pi / SEGMENTS
+    local x1, y1 = RC + math.cos(a1) * RR, RC + math.sin(a1) * RR
+    local x2, y2 = RC + math.cos(a2) * RR, RC + math.sin(a2) * RR
+    NewRadarLine(x1, y1, x2, y2, 0.28, 1)
+end
+
+-- 四轴标签
+local function AddRadarLabel(name, x, y, anchor)
+    local c = ATTR_COLORS[name]
+    local fs = radar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetFont(fs:GetFont(), 11, "OUTLINE")
+    fs:SetText(name)
+    fs:SetTextColor(c[1], c[2], c[3])
+    fs:SetPoint(anchor, radar, "TOPLEFT", x, -y)
+    return fs
+end
+AddRadarLabel("幸运", RC, 2, "TOP")
+AddRadarLabel("魅力", RADAR_SIZE - 2, RC, "RIGHT")
+AddRadarLabel("勇猛", RC, RADAR_SIZE - 2, "BOTTOM")
+AddRadarLabel("狡诈", 2, RC, "LEFT")
+
+-- 顶点小星星
+for i, name in ipairs(ATTR_ORDER) do
+    local c = ATTR_COLORS[name]
+    local dot = radar:CreateTexture(nil, "OVERLAY")
+    dot:SetTexture("Interface\\Cooldown\\star4")
+    dot:SetBlendMode("ADD")
+    dot:SetSize(14, 14)
+    dot:SetVertexColor(c[1], c[2], c[3], 1)
+    dot:SetPoint("CENTER", radar, "TOPLEFT", RC, -RC)
+    radarDots[i] = dot
+end
+
+-- 雷达提示：四个属性的当前总值
+radar:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("属性雷达", 0.55, 0.40, 0.18)
+    for _, name in ipairs(ATTR_ORDER) do
+        local c = ATTR_COLORS[name]
+        GameTooltip:AddLine(name .. "：" .. tostring(radarValues[name] or 0), c[1], c[2], c[3], true)
+    end
+    GameTooltip:Show()
+end)
+radar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+-- 刷新雷达与右侧条目
+local function RefreshChoiceBoxes()
+    EnsureFateDB()
+    local totals = AP_GetFateAttributeTotals(true)
+
+    -- 第二到第四行：只显示选择名，不再写“第一年/第二年/第五年”。框宽跟着文字长度走。
+    for i = 1, 3 do
+        local row = fateRows[i + 1]
+        row.value:SetText(ChoiceBoxValue(AP_DB.fate.choices[rowLevels[i]]))
+        row:SetWidth(math.min(ROW_W, math.max(48, row.value:GetStringWidth() + 18)))
+    end
+
+    -- 第五行：第一主属性（第八年选择）的称号
+    local mainAttr = AP_DB.fate.choices[8] and AP_DB.fate.choices[8].attributeName
+    local titleRow = fateRows[5]
+    local titleColor = mainAttr and ATTR_COLORS[mainAttr] or { 0.45, 0.42, 0.38 }
+    titleRow.attrName = mainAttr
+    titleRow.color = titleColor
+    titleRow:SetBackdropBorderColor(titleColor[1], titleColor[2], titleColor[3], 1)
+    titleRow.title:SetText(mainAttr and (ATTR_TITLES[mainAttr] or mainAttr) or "尚未选择")
+    titleRow.title:SetTextColor(titleColor[1], titleColor[2], titleColor[3])
+    titleRow:SetWidth(math.min(ROW_W, math.max(48, titleRow.title:GetStringWidth() + 18)))
+
+    -- 雷达数值
+    local scaleMax = 10
+    for _, name in ipairs(ATTR_ORDER) do
+        local v = math.max(0, totals[name] or 0)
+        radarValues[name] = totals[name] or 0
+        if v > scaleMax then scaleMax = v end
+    end
+
+    local d = {}
+    for _, name in ipairs(ATTR_ORDER) do
+        d[name] = math.max(1, RR * math.max(0, radarValues[name]) / scaleMax)
+    end
+    local right, left, top, bottom = d["魅力"], d["狡诈"], d["幸运"], d["勇猛"]
+
+    -- 右下：圆心为直角
+    local f1 = fills[1]
+    f1:ClearAllPoints()
+    f1:SetPoint("TOPLEFT", radar, "TOPLEFT", RC, -RC)
+    f1:SetSize(math.max(1, right), math.max(1, bottom))
+    f1:SetTexCoord(0, 1, 0, 1)
+    -- 左下：水平镜像
+    local f2 = fills[2]
+    f2:ClearAllPoints()
+    f2:SetPoint("TOPRIGHT", radar, "TOPLEFT", RC, -RC)
+    f2:SetSize(math.max(1, left), math.max(1, bottom))
+    f2:SetTexCoord(1, 0, 0, 1)
+    -- 右上：垂直镜像
+    local f3 = fills[3]
+    f3:ClearAllPoints()
+    f3:SetPoint("BOTTOMLEFT", radar, "TOPLEFT", RC, -RC)
+    f3:SetSize(math.max(1, right), math.max(1, top))
+    f3:SetTexCoord(0, 1, 1, 0)
+    -- 左上：水平 + 垂直镜像
+    local f4 = fills[4]
+    f4:ClearAllPoints()
+    f4:SetPoint("BOTTOMRIGHT", radar, "TOPLEFT", RC, -RC)
+    f4:SetSize(math.max(1, left), math.max(1, top))
+    f4:SetTexCoord(1, 0, 1, 0)
+
+    -- 四个顶点星星
+    local pointPos = {
+        { RC, RC - top },
+        { RC + right, RC },
+        { RC, RC + bottom },
+        { RC - left, RC },
+    }
+    for i = 1, 4 do
+        radarDots[i]:ClearAllPoints()
+        radarDots[i]:SetPoint("CENTER", radar, "TOPLEFT", pointPos[i][1], -pointPos[i][2])
+    end
+end
+
 RefreshChoiceBoxes()
 
--- ---------- 历史记录滚动框 ----------
--- 顶部压在三个框下方（再留两行文字的高度）；底边仍和左页 XHS 链接底边对齐。
-local HISTORY_TOP = CHOICE_BOX_TOP - CHOICE_BOX_H - 38
+-- 历史记录滚动框：顶部压在雷达/五个条目下方，底边仍和左页 XHS 链接底边对齐
+local HISTORY_TOP = ROW_Y - RADAR_SIZE - 12
 local historyScroll = CreateFrame("ScrollFrame", "AP_FateHistoryScroll", rightPage, "UIPanelScrollFrameTemplate")
 local function AlignHistoryScroll()
     local xhs = AP_AboutXhsLink
