@@ -813,11 +813,12 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         AP_DB.flavor.currentClass = classFile
         AP_DB.flavor.previewClass = classFile
         if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+        if AP_RefreshBirthTraitBox then AP_RefreshBirthTraitBox() end
         if AP_Fate and AP_Fate.RefreshPending then AP_Fate.RefreshPending() end
         if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
         if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
         if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
-        print("|cffffd700[AP]|r 已清空当前角色的命运抉择、职业流派和核心培养数据。")
+        print("|cffffd700[AP]|r 已清空当前角色的命运抉择、出生资质、职业流派和核心培养数据。")
         return
     end
     -- /AP emote：开关“表情动作”图标面板（也可以直接输入 /ape）

@@ -248,6 +248,12 @@ function FlavorManager.ConvertFaction(newFactionID)
     -- 本职业下所有流派都可转投；跨阵营的减速在声望/熟练度成长时结算
     local newData = FindFaction(FlavorData[AP_DB.flavor.currentClass], newFactionID)
     if not newData then return end
+    -- 天残：只能转投/兼修中立流派
+    if AP_IsCrippledTrait and AP_IsCrippledTrait()
+        and (not newData.reqFaction or newData.reqFaction ~= "Neutral") then
+        print("|cffffd700[AP]|r 天残只能选择中立流派。")
+        return
+    end
 
     local oldFactionID = AP_DB.flavor.currentFaction
     local keepRep = FlavorManager.HasExaltedFaction()
@@ -308,6 +314,8 @@ function FlavorManager.AddReputation(amount)
     if AP_DB.fate and AP_DB.fate.extraRepBoost then
         repBoost = repBoost + AP_DB.fate.extraRepBoost
     end
+    -- 命中注定：官迷 +5% 流派声望
+    repBoost = repBoost + ((AP_GetBirthTraitRepBonus and AP_GetBirthTraitRepBonus()) or 0)
 
     -- 异类惩罚：异类流派的声望成长减半（只作用于正向收益）
     local gain = amount
@@ -1325,6 +1333,8 @@ profFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
         local db = AP_DB.fate.debuffs
         if db and db.lethargy then coreBoost = coreBoost - db.lethargy * 0.1 end
     end
+    -- 命中注定：卷王之王 +5% / 魔法天才 +3%
+    coreBoost = coreBoost + ((AP_GetBirthTraitSkillBonus and AP_GetBirthTraitSkillBonus()) or 0)
     if coreBoost > 0 then
         chance = math.min(1, chance * (1 + coreBoost))
     end
