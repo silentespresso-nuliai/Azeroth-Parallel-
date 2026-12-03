@@ -32,7 +32,17 @@ jobs:
           body_path: .github/RELEASE_NOTES.md
 
       - name: Ensure release notes
-        if: startsWith(github.ref, 'refs/tags/')
-        run: gh release edit "${GITHUB_REF_NAME}" --notes-file .github/RELEASE_NOTES.md
+        if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main'
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v$(sed -n 's/^## Version: //p' AzerothParallel.toc | head -n1)"
+          fi
+          if git rev-parse --quiet --verify "refs/tags/${TAG}" > /dev/null; then
+            gh release edit "${TAG}" --notes-file .github/RELEASE_NOTES.md
+          else
+            echo "标签 ${TAG} 尚未创建，跳过正文更新。"
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
