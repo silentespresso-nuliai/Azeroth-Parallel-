@@ -8,3 +8,5 @@ ignore:
   - .github
   - README.md
   - .gitignore
+  - "**/*.md"
+  - "Media/sounds/cat2.ogg"
