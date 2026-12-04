@@ -53,6 +53,9 @@ local THEMES = {
     },
     MAGE = {
         StandardMage = { name = "奥术", color = { 0.4, 0.6, 1 }, styles = { "orbit", "pulse" } },
+        VioletEye = { name = "紫罗兰", color = { 0.6, 0.35, 0.9 }, styles = { "orbit", "pulse" } },
+        TirisfalGuardian = { name = "守护", color = { 0.45, 0.75, 1 }, styles = { "fall", "orbit" } },
+        Magister = { name = "魔网", color = { 0.75, 0.55, 1 }, styles = { "orbit", "rise" } },
         WildMage = { name = "野火", color = { 1, 0.55, 0.2 }, styles = { "rise", "orbit" } },
         MercenaryMage = { name = "铁火", color = { 0.8, 0.65, 0.45 }, styles = { "rise", "pulse" } },
     },

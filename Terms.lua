@@ -742,6 +742,44 @@ AP_Terms["MAGE"] = {
         { category = "技能", official = "暴风雪", alias = "清场暴雪" },
         { category = "技能", official = "奥术智慧", alias = "增值服务" },
     },
+
+    -- 紫罗兰之眼：守夜、监视与卡拉赞
+    ["VioletEye"] = {
+        { category = "技能", official = "火球术", alias = "紫罗兰火球" },
+        { category = "技能", official = "寒冰箭", alias = "守夜冰箭" },
+        { category = "技能", official = "奥术飞弹", alias = "监视飞弹" },
+        { category = "技能", official = "变形术", alias = "塔中变形" },
+        { category = "技能", official = "法术反制", alias = "紫罗兰反制" },
+        { category = "技能", official = "传送", alias = "卡拉赞传送" },
+        { category = "技能", official = "奥术智慧", alias = "守夜智慧" },
+        { category = "技能", official = "隐身术", alias = "塔影隐身" },
+    },
+
+    -- 提里斯法守护者：封印、守望与议会
+    ["TirisfalGuardian"] = {
+        { category = "技能", official = "奥术飞弹", alias = "守望飞弹" },
+        { category = "技能", official = "奥术冲击", alias = "封印冲击" },
+        { category = "技能", official = "法术反制", alias = "封印反制" },
+        { category = "技能", official = "变形术", alias = "恶魔禁锢" },
+        { category = "技能", official = "传送", alias = "议会秘径" },
+        { category = "技能", official = "奥术智慧", alias = "守护者智慧" },
+        { category = "技能", official = "隐身术", alias = "影遁" },
+        { category = "技能", official = "暴风雪", alias = "星界寒流" },
+    },
+
+    -- 魔导师：魔网、奥术秩序与苏拉玛
+    ["Magister"] = {
+        { category = "技能", official = "奥术飞弹", alias = "魔网飞弹" },
+        { category = "技能", official = "奥术冲击", alias = "魔网冲击" },
+        { category = "技能", official = "奥术弹幕", alias = "月影弹幕" },
+        { category = "技能", official = "奥术强化", alias = "魔力涌动" },
+        { category = "技能", official = "魔爆术", alias = "魔网爆裂" },
+        { category = "技能", official = "奥术智慧", alias = "魔导师智慧" },
+        { category = "技能", official = "变形术", alias = "苏拉玛变形" },
+        { category = "技能", official = "传送", alias = "魔网传送" },
+        { category = "技能", official = "法力护盾", alias = "奥术屏障" },
+        { category = "技能", official = "镜像术", alias = "月影分身" },
+    },
 }
 
 -- ============================================================

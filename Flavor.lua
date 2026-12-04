@@ -587,10 +587,17 @@ local TAB_FONT_SIZE, TAB_MIN_FONT_SIZE = 13, 9
 local tabPool = {}
 
 -- 选中 / 未选中的样式：选中 = 暗红底 + 米色字；未选 = 半透明羊皮纸底 + 墨水字
-local function StyleTab(tab, selected)
+-- 德鲁伊新布局会把流派主题色（accentR/G/B）传进来，选中态改成流派色；
+-- 其他职业不传，继续沿用原来的暗红。
+local function StyleTab(tab, selected, accentR, accentG, accentB)
     if selected then
-        tab:SetBackdropColor(THEME.accent[1], THEME.accent[2], THEME.accent[3], 1)
-        tab:SetBackdropBorderColor(0.30, 0.09, 0.05, 1)
+        if accentR then
+            tab:SetBackdropColor(accentR, accentG, accentB, 1)
+            tab:SetBackdropBorderColor(accentR * 0.55, accentG * 0.55, accentB * 0.55, 1)
+        else
+            tab:SetBackdropColor(THEME.accent[1], THEME.accent[2], THEME.accent[3], 1)
+            tab:SetBackdropBorderColor(0.30, 0.09, 0.05, 1)
+        end
         tab.label:SetTextColor(THEME.cream[1], THEME.cream[2], THEME.cream[3])
     else
         tab:SetBackdropColor(0.80, 0.68, 0.46, 0.35)
@@ -1121,6 +1128,413 @@ auraPreviewBtn:SetScript("OnClick", function()
     end
 end)
 
+-- ==========================================
+-- 德鲁伊新布局（2026-12-04）
+-- 左页 = 阶位时间线；右页 = 图标 + 大标题 + 操作行 + 流派正文。
+-- 目前只对德鲁伊启用：previewClass == "DRUID" 时显示这套控件；
+-- 其他职业继续用上面的旧布局，等德鲁伊在游戏里验证通过后再统一。
+-- ==========================================
+
+-- 罗马数字：把 1~10 阶换成 I、II、III……（阶位大标题用）
+local function ToRoman(num)
+    local map = {
+        { 10, "X" }, { 9, "IX" }, { 5, "V" }, { 4, "IV" }, { 1, "I" },
+    }
+    local text = ""
+    for _, item in ipairs(map) do
+        while num >= item[1] do
+            text = text .. item[2]
+            num = num - item[1]
+        end
+    end
+    return text
+end
+
+-- 新布局的所有控件统一收进 newUI 表。
+-- 这样 UI.Refresh 只需要捕获 newUI 这 1 个 upvalue，
+-- 不会触发 Lua 5.1「单个函数最多 60 个 upvalue」的限制。
+local newUI = {}
+
+-- ---------- 左页：阶位时间线 ----------
+-- 容器挂在流派 Tab 下方；Tab 本身不在这里，仍然复用上面那一排。
+newUI.left = CreateFrame("Frame", nil, LeftPage)
+newUI.left:SetSize(CONTENT_WIDTH, 440)
+-- 上移到流派 Tab 下方：让“已加入”和“预览”两种状态的第一个阶位都在同一高度
+newUI.left:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -52)
+newUI.left:Hide()
+
+newUI.tierCaption = newUI.left:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+newUI.tierCaption:SetPoint("TOPLEFT", 0, 0)
+newUI.tierCaption:SetFont(newUI.tierCaption:GetFont(), 11, "")
+newUI.tierCaption:SetText("当前阶位")
+newUI.tierCaption:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
+
+newUI.tierTitle = newUI.left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+newUI.tierTitle:SetPoint("TOPLEFT", 0, -16)
+newUI.tierTitle:SetFont(newUI.tierTitle:GetFont(), 21, "")
+
+-- 时间线列表：10 行阶位 + 当前阶进度条，位置在 RefreshNewLayout 里动态摆
+newUI.timeline = CreateFrame("Frame", nil, newUI.left)
+newUI.timeline:SetSize(CONTENT_WIDTH, 300)
+newUI.timeline:SetPoint("TOPLEFT", newUI.left, "TOPLEFT", 0, -56)
+
+-- 当前阶进度条（只在玩家已加入该流派时显示）
+newUI.tierBar = CreateFrame("StatusBar", nil, newUI.timeline, "BackdropTemplate")
+newUI.tierBar:SetSize(CONTENT_WIDTH - 34, 18)
+newUI.tierBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+newUI.tierBar:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 1,
+})
+newUI.tierBar:SetBackdropColor(0.35, 0.24, 0.12, 0.22)
+newUI.tierBar:SetBackdropBorderColor(THEME.line[1], THEME.line[2], THEME.line[3], 0.6)
+newUI.tierBarText = newUI.tierBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+newUI.tierBarText:SetPoint("CENTER")
+newUI.tierBarText:SetFont(newUI.tierBarText:GetFont(), 11, "OUTLINE")
+newUI.tierBar:Hide()
+
+-- 阶位行池：每行包含圆节点（勾 / 数字 / 锁）、阶位名、右侧门槛数值
+local TIER_ROW_H = 27
+local tierRowPool = {}
+local function AcquireTierRow(index)
+    local row = tierRowPool[index]
+    if not row then
+        row = CreateFrame("Frame", nil, newUI.timeline)
+        row:SetSize(CONTENT_WIDTH, TIER_ROW_H)
+
+        -- 节点圆底：取客户端单选按钮贴图的第一帧，染色后就是一个小圆
+        row.nodeBg = row:CreateTexture(nil, "BACKGROUND")
+        row.nodeBg:SetTexture("Interface\\Buttons\\UI-RadioButton")
+        row.nodeBg:SetTexCoord(0, 0.25, 0, 1)
+        row.nodeBg:SetSize(20, 20)
+        row.nodeBg:SetPoint("LEFT", 0, 0)
+
+        row.nodeIcon = row:CreateTexture(nil, "ARTWORK")
+        row.nodeIcon:SetSize(13, 13)
+        row.nodeIcon:SetPoint("CENTER", row.nodeBg, "CENTER", 0, 0)
+
+        row.nodeNum = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        row.nodeNum:SetPoint("CENTER", row.nodeBg, "CENTER", 0, 0)
+        row.nodeNum:SetFont(row.nodeNum:GetFont(), 11, "OUTLINE")
+
+        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        row.name:SetPoint("LEFT", 28, 0)
+        row.name:SetFont(row.name:GetFont(), 14, "")
+
+        row.value = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        row.value:SetPoint("RIGHT", 0, 0)
+        row.value:SetFont(row.value:GetFont(), 12, "")
+
+        tierRowPool[index] = row
+    end
+    return row
+end
+
+-- ---------- 右页：图标 + 大标题 + 操作行 ----------
+-- 图标复用原来的 iconFrame，德鲁伊时缩小放到左上角；标题、状态后缀、按钮是新增的。
+newUI.rightTitle = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+newUI.rightTitle:SetPoint("LEFT", iconFrame, "RIGHT", 12, 0)
+newUI.rightTitle:SetFont(newUI.rightTitle:GetFont(), 24, "")
+
+newUI.rightState = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+newUI.rightState:SetPoint("LEFT", newUI.rightTitle, "RIGHT", 6, -2)
+newUI.rightState:SetFont(newUI.rightState:GetFont(), 13, "")
+newUI.rightState:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
+
+-- 标题行右侧：转投 / 兼修按钮（点击逻辑直接复用旧 convertBtn）
+newUI.convertBtn = CreateFrame("Button", nil, RightPage, "UIPanelButtonTemplate")
+newUI.convertBtn:SetSize(86, 26)
+newUI.convertBtn:SetPoint("TOPRIGHT", RightPage, "TOPRIGHT", -24, -26)
+newUI.convertBtn:SetScript("OnClick", function()
+    local handler = convertBtn:GetScript("OnClick")
+    if handler then handler(convertBtn) end
+end)
+newUI.convertBtn:Hide()
+
+-- 操作区挪到左页最下面：复选框靠左，两个按钮靠右。
+-- 勾选后人物名卡的等级外框退回 1 级最素样式（Emotes.lua 读取这个存档字段）。
+newUI.hideRankCheck = CreateFrame("CheckButton", "AP_HideRankFrameCheck", LeftPage, "ChatConfigCheckButtonTemplate")
+newUI.hideRankCheck:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -498)
+local newHideRankText = _G[newUI.hideRankCheck:GetName() .. "Text"]
+newHideRankText:SetText("隐藏头衔框边")
+newHideRankText:SetFont(newHideRankText:GetFont(), 11, "")
+newHideRankText:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
+newUI.hideRankCheck:SetScript("OnClick", function(self)
+    AP_DB.emote = AP_DB.emote or {}
+    AP_DB.emote.hideRankFrame = self:GetChecked() and true or false
+    -- 存档写入后立刻刷新人物名卡，不用等下次打开面板
+    if AP_EmoteUI and AP_EmoteUI.UpdateNameplate then
+        AP_EmoteUI.UpdateNameplate()
+    end
+end)
+newUI.hideRankCheck:Hide()
+
+-- 左页底部右侧：称谓典籍 + 特效预览
+newUI.spellBookBtn = CreateFrame("Button", nil, LeftPage, "UIPanelButtonTemplate")
+newUI.spellBookBtn:SetSize(86, 26)
+newUI.spellBookBtn:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 160, -500)
+newUI.spellBookBtn:SetScript("OnClick", function()
+    showingSpellBook = not showingSpellBook
+    UI.Refresh()
+end)
+newUI.spellBookBtn:Hide()
+
+newUI.auraPreviewBtn = CreateFrame("Button", nil, LeftPage, "UIPanelButtonTemplate")
+newUI.auraPreviewBtn:SetSize(86, 26)
+newUI.auraPreviewBtn:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 254, -500)
+newUI.auraPreviewBtn:SetText("特效预览")
+newUI.auraPreviewBtn:SetScript("OnClick", function()
+    local handler = auraPreviewBtn:GetScript("OnClick")
+    if handler then handler(auraPreviewBtn) end
+end)
+newUI.auraPreviewBtn:Hide()
+
+-- 右页标题行下方的分割线（德鲁伊布局专用）
+newUI.rightDivider = RightPage:CreateTexture(nil, "ARTWORK")
+newUI.rightDivider:SetTexture("Interface\\Buttons\\WHITE8x8")
+newUI.rightDivider:SetSize(340, 1)
+newUI.rightDivider:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -68)
+newUI.rightDivider:SetVertexColor(THEME.line[1], THEME.line[2], THEME.line[3], 0.8)
+newUI.rightDivider:Hide()
+
+-- 分割线下面两行：流派声望 / 核心修炼的速度加成（原本在灵魂武器页显示）
+newUI.boostRep = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+newUI.boostRep:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -76)
+newUI.boostRep:SetFont(newUI.boostRep:GetFont(), 13, "")
+newUI.boostRep:SetTextColor(0.85, 0.65, 0.15)
+newUI.boostRep:Hide()
+
+newUI.boostCore = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+newUI.boostCore:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -94)
+newUI.boostCore:SetFont(newUI.boostCore:GetFont(), 13, "")
+newUI.boostCore:SetTextColor(0.85, 0.65, 0.15)
+newUI.boostCore:Hide()
+
+-- 两行加成的鼠标提示区域：悬停时拆成「天赋 / 抉择」显示
+local function BoostPercent(v)
+    return math.floor(v * 100 + 0.5) .. "%"
+end
+local function BoostSigned(v)
+    return (v > 0 and "+" or "") .. BoostPercent(v)
+end
+
+newUI.boostHit = CreateFrame("Frame", nil, RightPage)
+newUI.boostHit:SetSize(240, 42)
+newUI.boostHit:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 28, -72)
+newUI.boostHit:EnableMouse(true)
+newUI.boostHit:Hide()
+newUI.boostHit:SetScript("OnEnter", function(self)
+    if not AP_GetFateBoostDetail then return end
+    local d = AP_GetFateBoostDetail()
+    local trait = AP_GetBirthTrait and AP_GetBirthTrait()
+    local traitName = (trait and trait.name) or "天赋"
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("命运加速", 0.85, 0.65, 0.15)
+    GameTooltip:AddLine("流派声望 " .. BoostSigned(d.rep.total), 0.85, 0.65, 0.15, true)
+    if d.rep.talent ~= 0 then
+        GameTooltip:AddLine("  天赋·" .. traitName .. " " .. BoostSigned(d.rep.talent), 0.92, 0.86, 0.72, true)
+    end
+    if d.rep.fate ~= 0 then
+        GameTooltip:AddLine("  抉择与奇遇 " .. BoostSigned(d.rep.fate), 0.92, 0.86, 0.72, true)
+    end
+    GameTooltip:AddLine("核心修炼 " .. BoostSigned(d.core.total), 0.85, 0.65, 0.15, true)
+    if d.core.talent ~= 0 then
+        GameTooltip:AddLine("  天赋·" .. traitName .. " " .. BoostSigned(d.core.talent), 0.92, 0.86, 0.72, true)
+    end
+    if d.core.fate ~= 0 then
+        GameTooltip:AddLine("  抉择与奇遇 " .. BoostSigned(d.core.fate), 0.92, 0.86, 0.72, true)
+    end
+    GameTooltip:Show()
+end)
+newUI.boostHit:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
+-- 新布局统一取色：有流派主题色就用主题色（目前只有德鲁伊配了），
+-- 没有就用职业色，并压暗一点，保证在米色书页上看得清。
+newUI.GetAccent = function(previewData, previewClassData)
+    local color = previewData and previewData.themeColor
+    if color then
+        return color.r or color[1] or THEME.accent[1],
+            color.g or color[2] or THEME.accent[2],
+            color.b or color[3] or THEME.accent[3]
+    end
+    local classColor = previewClassData and previewClassData.classColor
+    if classColor then
+        -- 牧师白、盗贼黄这类职业色直接放书页上太亮，压暗 35% 再用来写字和画节点
+        return classColor.r * 0.65, classColor.g * 0.65, classColor.b * 0.65
+    end
+    return THEME.accent[1], THEME.accent[2], THEME.accent[3]
+end
+
+-- 刷新职业流派页的新布局（所有职业共用）。
+-- joined = 当前身份 / 兼修中 / 已兼修，只有 joined 才显示进度和时间线状态；
+-- 未加入的流派按“锁着”处理：不显示大标题和进度条，只列锁头 + 阶层名。
+newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning, isLearned, isBetrayed, tier, nextTier, rep)
+    local cr, cg, cb = newUI.GetAccent(previewData, previewClassData)
+
+    local joined = (isOwn or isLearning or isLearned) and tier ~= nil
+
+    -- 右页标题：流派名 + 状态后缀。
+    -- 长名字（提里斯法守护者）会自动缩小字号，避免和右边的转投按钮挤在一起。
+    local displayName = previewData.name or ""
+    local titleSize = 24
+    if #displayName >= 21 then
+        titleSize = 19
+    elseif #displayName >= 18 then
+        titleSize = 21
+    end
+    newUI.rightTitle:SetFont(newUI.rightTitle:GetFont(), titleSize, "")
+    newUI.rightTitle:SetText(displayName)
+    newUI.rightTitle:SetTextColor(cr, cg, cb)
+    if isOwn then
+        newUI.rightState:SetText("")
+    elseif isLearning or isLearned then
+        newUI.rightState:SetText("（兼修中）")
+    elseif isBetrayed then
+        newUI.rightState:SetText("（叛逃中）")
+    else
+        newUI.rightState:SetText("（预览中）")
+    end
+    newUI.rightState:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
+
+    -- 分割线下面两行：声望 / 修炼速度加成（含命中注定的天赋加成）
+    if showingSpellBook then
+        newUI.boostRep:Hide()
+        newUI.boostCore:Hide()
+        newUI.boostHit:Hide()
+    elseif AP_GetFateBoostDetail and isOwn then
+        -- 只有自己的主流派才显示这两行，预览/兼修/叛逃时隐藏
+        local boost = AP_GetFateBoostDetail()
+        local hasRep = boost.rep.total ~= 0
+        local hasCore = boost.core.total ~= 0
+        if hasRep then
+            newUI.boostRep:SetText("流派声望 " .. BoostSigned(boost.rep.total))
+            newUI.boostRep:Show()
+        else
+            newUI.boostRep:Hide()
+        end
+        if hasCore then
+            newUI.boostCore:SetText("核心修炼 " .. BoostSigned(boost.core.total))
+            newUI.boostCore:Show()
+        else
+            newUI.boostCore:Hide()
+        end
+        if hasRep or hasCore then
+            newUI.boostHit:Show()
+        else
+            newUI.boostHit:Hide()
+        end
+    else
+        newUI.boostRep:Hide()
+        newUI.boostCore:Hide()
+        newUI.boostHit:Hide()
+    end
+
+    -- 左页大标题：已加入才显示；预览未加入的流派不写阶位
+    if joined then
+        newUI.tierCaption:Show()
+        newUI.tierTitle:Show()
+        newUI.tierTitle:SetText("第 " .. ToRoman(tier.level or 1) .. " 阶 · " .. (tier.name or ""))
+        newUI.tierTitle:SetTextColor(cr, cg, cb)
+        newUI.timeline:ClearAllPoints()
+        newUI.timeline:SetPoint("TOPLEFT", newUI.left, "TOPLEFT", 0, -48)
+        newUI.tierBar:SetStatusBarColor(cr, cg, cb)
+    else
+        newUI.tierCaption:Hide()
+        newUI.tierTitle:Hide()
+        newUI.timeline:ClearAllPoints()
+        newUI.timeline:SetPoint("TOPLEFT", newUI.left, "TOPLEFT", 0, -48)
+        newUI.tierBar:Hide()
+    end
+
+    -- 逐行摆阶位；当前行下方要插进度条，所以 y 是累计的
+    local tiers = previewData.tiers or {}
+    local y = 0
+    for i = 1, 10 do
+        local data = tiers[i]
+        local row = AcquireTierRow(i)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", newUI.timeline, "TOPLEFT", 0, y)
+
+        if not data then
+            row:Hide()
+        else
+            row:Show()
+            local state
+            if not joined then
+                state = "locked"
+            elseif i == tier.level then
+                state = "current"
+            elseif rep >= (data.exp or 0) then
+                state = "done"
+            else
+                state = "future"
+            end
+
+            row.name:SetText(data.name or "")
+
+            -- 节点：已完成 = 主题色勾；当前 = 主题色圆 + 数字；未来/未加入 = 灰色锁
+            if state == "done" then
+                row.nodeBg:Show()
+                row.nodeBg:SetVertexColor(cr, cg, cb, 0.35)
+                row.nodeIcon:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+                row.nodeIcon:SetVertexColor(cr, cg, cb, 1)
+                row.nodeIcon:Show()
+                row.nodeNum:Hide()
+                row.value:Hide()
+                row.name:SetTextColor(THEME.ink[1], THEME.ink[2], THEME.ink[3])
+            elseif state == "current" then
+                row.nodeBg:Show()
+                row.nodeBg:SetVertexColor(cr, cg, cb, 1)
+                row.nodeIcon:Hide()
+                row.nodeNum:SetText(tostring(i))
+                row.nodeNum:SetTextColor(1, 1, 1)
+                row.nodeNum:Show()
+                row.value:Hide()
+                row.name:SetTextColor(THEME.ink[1], THEME.ink[2], THEME.ink[3])
+            else
+                row.nodeBg:Show()
+                row.nodeBg:SetVertexColor(0.45, 0.42, 0.38, 0.30)
+                row.nodeIcon:SetTexture("Interface\\Buttons\\LockButton-Locked-Up")
+                row.nodeIcon:SetVertexColor(0.55, 0.52, 0.48, 1)
+                row.nodeIcon:Show()
+                row.nodeNum:Hide()
+                if state == "future" then
+                    row.value:SetText(tostring(data.exp or ""))
+                    row.value:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
+                    row.value:Show()
+                    row.name:SetTextColor(THEME.ink[1], THEME.ink[2], THEME.ink[3])
+                else
+                    row.value:Hide()
+                    row.name:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
+                end
+            end
+        end
+
+        y = y - TIER_ROW_H
+
+        -- 当前阶下面放进度条
+        if joined and i == tier.level then
+            if nextTier then
+                local prevExp = tier.exp or 0
+                newUI.tierBar:SetMinMaxValues(prevExp, nextTier.exp)
+                newUI.tierBar:SetValue(rep)
+                newUI.tierBarText:SetText(string.format("%d / %d", rep, nextTier.exp))
+            else
+                newUI.tierBar:SetMinMaxValues(0, 1)
+                newUI.tierBar:SetValue(1)
+                newUI.tierBarText:SetText("崇拜")
+            end
+            newUI.tierBar:ClearAllPoints()
+            newUI.tierBar:SetPoint("TOPLEFT", newUI.timeline, "TOPLEFT", 28, y - 1)
+            newUI.tierBar:Show()
+            y = y - 24
+        end
+    end
+end
+
 -- 未实装职业提示：玩家自己的职业还没有流派数据时，在右页底部说明一句，
 -- 避免让人以为插件坏了或者列表空了。默认隐藏，由 UI.Refresh 控制。
 local classNotice = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -1650,35 +2064,41 @@ end
 
 local lastShownFactionID = nil
 
-function UI.Refresh()
-    -- 按钮文字跟着右页模式走：已经在典籍里，就提示可以返回
-    spellBookBtn:SetText(showingSpellBook and "返回流派介绍" or "称谓典籍")
-
-    -- 自己的职业没有数据时，右页底部显示“撰写中”提示
-    if classNotice then
-        if FlavorData[realClassToken] then
-            classNotice:Hide()
-        else
-            classNotice:Show()
-        end
-    end
-
-    UI.RefreshRibbons() -- 选中的职业书签向外拉出一截
-    local previewData, previewClassData = FlavorManager.GetPreviewFactionData()
-
+-- 单独刷新左页的流派 Tab。
+-- 从 UI.Refresh 里拆出来，减少 UI.Refresh 捕获的 upvalue 数量
+-- （Lua 5.1 单个函数最多 60 个 upvalue）。
+local function RefreshFactionTabs(previewData, previewClassData)
     -- 先把池子里的按钮全部隐藏，下面按需 Show
     for _, tab in ipairs(tabPool) do tab:Hide() end
 
     -- 动态渲染 Tab (复用按钮池，宽度按流派数量自适应，保证不超出容器)
     if previewClassData and previewClassData.factions then
-        local count = #previewClassData.factions
+        -- 顶部流派 Tab 一律按「联盟 → 部落 → 中立」排序；
+        -- 同一阵营内部保持 Data.lua 里的原始顺序（用原索引做次排序键）。
+        local function SortWeight(f)
+            if f.reqFaction == "Alliance" then return 1 end
+            if f.reqFaction == "Horde" then return 2 end
+            return 3
+        end
+        local sorted = {}
+        for i, faction in ipairs(previewClassData.factions) do
+            sorted[#sorted + 1] = { faction = faction, index = i }
+        end
+        table.sort(sorted, function(a, b)
+            local wa, wb = SortWeight(a.faction), SortWeight(b.faction)
+            if wa ~= wb then return wa < wb end
+            return a.index < b.index
+        end)
+
+        local count = #sorted
         local selectedID = previewData and previewData.id or AP_DB.flavor.previewFaction
         local containerWidth = factionTabContainer:GetWidth()
         local avail = containerWidth - TAB_GAP * (count - 1)
 
         -- 第一遍：按文字实际宽度算出每个按钮需要多宽（"月之女祭司"这类长名字不会再被截断）
         local widths, textWidths, sum = {}, {}, 0
-        for i, faction in ipairs(previewClassData.factions) do
+        for i = 1, count do
+            local faction = sorted[i].faction
             local tab = AcquireTab(i)
             local fs = tab:GetFontString()
             if fs and tab.apFontPath then
@@ -1686,7 +2106,7 @@ function UI.Refresh()
                 fs:SetFont(tab.apFontPath, TAB_FONT_SIZE, "")
                 fs:SetWidth(0)
             end
-            tab:SetText(faction.name)
+            tab:SetText(faction.shortName or faction.name)
             textWidths[i] = fs and fs:GetStringWidth() or 60
             widths[i] = textWidths[i] + TAB_PADDING
             sum = sum + widths[i]
@@ -1706,7 +2126,8 @@ function UI.Refresh()
         local x = (containerWidth - total) / 2 -- 整行在容器内居中
 
         -- 第二遍：定位、上色、绑定点击
-        for i, faction in ipairs(previewClassData.factions) do
+        for i = 1, count do
+            local faction = sorted[i].faction
             local tab = tabPool[i]
             tab:SetWidth(widths[i])
             local fs = tab:GetFontString()
@@ -1725,9 +2146,10 @@ function UI.Refresh()
             tab:SetPoint("TOPLEFT", factionTabContainer, "TOPLEFT", x, 0)
             x = x + widths[i] + TAB_GAP
 
-            -- 选中 = 暗红底 + 米色字；未选 = 半透明羊皮纸底 + 墨水字
-            tab:SetText(faction.name)
-            StyleTab(tab, selectedID == faction.id)
+            -- 选中 = 流派/职业色底 + 米色字；未选 = 半透明羊皮纸底 + 墨水字
+            tab:SetText(faction.shortName or faction.name)
+            local ar, ag, ab = newUI.GetAccent(previewData, previewClassData)
+            StyleTab(tab, selectedID == faction.id, ar, ag, ab)
 
             tab:SetScript("OnClick", function()
                 AP_DB.flavor.previewFaction = faction.id
@@ -1737,6 +2159,30 @@ function UI.Refresh()
             tab:Show()
         end
     end
+end
+
+function UI.Refresh()
+    -- 所有职业统一使用新布局；下面的旧布局分支保留作回退，当前不会进入
+    local useNewLayout = true
+
+    -- 旧按钮控件保留（新布局下隐藏），文字仍按原逻辑维护
+    spellBookBtn:SetText(showingSpellBook and "返回流派介绍" or "称谓典籍")
+    -- 所有职业统一：典籍按钮固定文字，再点一次自己切回
+    newUI.spellBookBtn:SetText("称谓典籍")
+
+    -- 自己的职业没有数据时，右页底部显示“撰写中”提示
+    if classNotice then
+        if FlavorData[realClassToken] then
+            classNotice:Hide()
+        else
+            classNotice:Show()
+        end
+    end
+
+    UI.RefreshRibbons() -- 选中的职业书签向外拉出一截
+    local previewData, previewClassData = FlavorManager.GetPreviewFactionData()
+
+    RefreshFactionTabs(previewData, previewClassData)
 
     local keepRep = FlavorManager.HasExaltedFaction()
     EnsureLearnTables()
@@ -1752,18 +2198,26 @@ function UI.Refresh()
     end
 
     if canConvert then
-        if keepRep then
-            if AP_DB.flavor.learnedFactions[previewData.id] then
-                convertBtn:SetText("继续兼修 (切换目标)")
-            else
-                convertBtn:SetText("兼修流派 (声望保留)")
-            end
+        if useNewLayout then
+            -- 新布局：按钮搬到右页标题行，文字精简成「转投流派 / 兼修流派」
+            newUI.convertBtn:SetText(keepRep and "兼修流派" or "转投流派")
+            newUI.convertBtn:Show()
+            convertBtn:Hide()
         else
-            convertBtn:SetText("转化流派 (声望清零)")
+            if keepRep then
+                if AP_DB.flavor.learnedFactions[previewData.id] then
+                    convertBtn:SetText("继续兼修 (切换目标)")
+                else
+                    convertBtn:SetText("兼修流派 (声望保留)")
+                end
+            else
+                convertBtn:SetText("转化流派 (声望清零)")
+            end
+            convertBtn:Show()
         end
-        convertBtn:Show()
     else
         convertBtn:Hide()
+        newUI.convertBtn:Hide()
     end
 
     if not previewData then return end
@@ -1775,40 +2229,187 @@ function UI.Refresh()
         and previewData.id == AP_DB.flavor.currentFaction)
 
     -- 右页两种模式二选一：流派介绍（默认） / 称谓典籍
-    if showingSpellBook then
-        iconFrame:Hide()
-        scrollFrame:Hide()
-        spellBookHeader:Show()
-        spellScrollFrame:Show()
-        detailCard:Show()
-        sbEmpty:Hide()
+    if useNewLayout then
+        -- 新布局：旧左页控件全部收起，换成新时间线
+        levelDisplay:Hide()
+        repBar:Hide()
+        nextTierDisplay:Hide()
+        historyTitle:Hide()
+        historyText:Hide()
+        spellBookBtn:Hide()
+        auraPreviewBtn:Hide()
+        newUI.left:Show()
 
-        if canToggleAlias then
-            tooltipToggle:Show()
+        -- 流派 Tab 抬到和右页标题同一水平
+        factionTabContainer:ClearAllPoints()
+        factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -20)
+
+        -- 右页顶部：图标 + 标题 + 状态后缀
+        iconFrame:Show()
+        iconFrame:ClearAllPoints()
+        iconFrame:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -16)
+        iconFrame:SetSize(44, 44)
+        newUI.rightTitle:Show()
+        newUI.rightState:Show()
+        newUI.rightDivider:Show()
+        newUI.hideRankCheck:Show()
+        newUI.spellBookBtn:Show()
+        newUI.auraPreviewBtn:Show()
+        newUI.hideRankCheck:SetChecked(AP_DB.emote and AP_DB.emote.hideRankFrame and true or false)
+
+        if showingSpellBook then
+            -- 典籍模式：顶部保留；原“XX·称谓典籍”标题和双分割线都不要
+            scrollFrame:Hide()
+            newUI.convertBtn:Hide() -- 标题行右侧让给「应用到技能名」
+            spellBookHeader:Show()
+            sbTitle:Hide()
+            sbLine1:Hide()
+            sbLine2:Hide()
+            sbSubMax:Hide()
+            sbSubFormula:Hide()
+            spellBookHeader:ClearAllPoints()
+            spellBookHeader:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -74)
+            -- 「隐藏未学」和「已修习」紧贴分割线下面：左、右各一个，绿色、字号稍大
+            sbHideBtn:ClearAllPoints()
+            sbHideBtn:SetPoint("TOPLEFT", spellBookHeader, "TOPLEFT", 0, -2)
+            sbHideBtn:SetSize(100, 16)
+            sbHideText:SetFont(sbHideText:GetFont(), 12, "")
+            sbSubLearned:ClearAllPoints()
+            sbSubLearned:SetPoint("TOPRIGHT", spellBookHeader, "TOPRIGHT", 0, -2)
+            sbSubLearned:SetFont(sbSubLearned:GetFont(), 12, "")
+            spellScrollFrame:ClearAllPoints()
+            spellScrollFrame:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 20, -112)
+            spellScrollFrame:SetSize(360, 300)
+            detailCard:ClearAllPoints()
+            detailCard:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 38, -426)
+            detailCard:Show()
+            sbEmpty:Hide()
+
+            -- 「应用到技能名」挪到标题行右侧、分割线上方
+            tooltipToggle:ClearAllPoints()
+            tooltipToggle:SetPoint("TOPRIGHT", RightPage, "TOPRIGHT", -24, -28)
+            toggleText:ClearAllPoints()
+            toggleText:SetPoint("RIGHT", tooltipToggle, "LEFT", -4, 0)
+            toggleText:SetJustifyH("RIGHT")
+            if canToggleAlias then
+                tooltipToggle:Show()
+            else
+                tooltipToggle:Hide()
+            end
+
+            UI.RefreshSpellBook(previewData)
+
+            -- 德鲁伊新布局不再显示「核心培养」跳转按钮
+            coreJumpBtn:Hide()
         else
+            -- 介绍模式：正文从分割线下方开始
+            scrollFrame:Show()
+            scrollFrame:ClearAllPoints()
+            -- 分割线下面留出 3 行：第一行声望、第二行修炼、第三行空，再接正文
+            scrollFrame:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -128)
+            scrollFrame:SetSize(340, 348)
+            scrollChild:SetWidth(320)
+            descText:SetWidth(320)
+            spellBookHeader:Hide()
+            spellScrollFrame:Hide()
+            detailCard:Hide()
+            sbEmpty:Hide()
             tooltipToggle:Hide()
-        end
-
-        UI.RefreshSpellBook(previewData)
-
-        -- 只有预览自己职业、且已经选了核心技能时，才显示跳转入口
-        local spotlightDB = AP_DB.spotlight
-        if spotlightDB and spotlightDB.coreSpell and spotlightDB.coreSpell ~= ""
-            and AP_DB.flavor.previewClass == AP_DB.flavor.currentClass then
-            coreJumpBtn:SetText("核心培养：" .. spotlightDB.coreSpell .. " →")
-            coreJumpBtn:Show()
-        else
             coreJumpBtn:Hide()
         end
     else
-        iconFrame:Show()
-        scrollFrame:Show()
-        spellBookHeader:Hide()
-        spellScrollFrame:Hide()
-        detailCard:Hide()
-        sbEmpty:Hide()
-        tooltipToggle:Hide()
-        coreJumpBtn:Hide()
+        -- 非德鲁伊：隐藏新控件，恢复旧布局的尺寸和位置
+        factionTabContainer:ClearAllPoints()
+        factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -65)
+        newUI.rightDivider:Hide()
+        newUI.boostRep:Hide()
+        newUI.boostCore:Hide()
+        newUI.boostHit:Hide()
+        newUI.left:Hide()
+        newUI.rightTitle:Hide()
+        newUI.rightState:Hide()
+        newUI.convertBtn:Hide()
+        newUI.hideRankCheck:Hide()
+        newUI.spellBookBtn:Hide()
+        newUI.auraPreviewBtn:Hide()
+        newUI.tierBar:Hide()
+
+        levelDisplay:Show()
+        repBar:Show()
+        nextTierDisplay:Show()
+        historyTitle:Show()
+        historyText:Show()
+        spellBookBtn:Show()
+        auraPreviewBtn:Show()
+
+        iconFrame:ClearAllPoints()
+        iconFrame:SetPoint("TOP", RightPage, "TOP", 0, -20)
+        iconFrame:SetSize(80, 80)
+        scrollFrame:ClearAllPoints()
+        scrollFrame:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 55, -120)
+        scrollFrame:SetSize(310, 400)
+        scrollChild:SetWidth(280)
+        descText:SetWidth(280)
+        spellBookHeader:ClearAllPoints()
+        spellBookHeader:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 38, -10)
+        sbTitle:Show()
+        sbLine1:Show()
+        sbLine2:Show()
+        sbSubMax:Show()
+        sbSubFormula:Show()
+        sbHideBtn:ClearAllPoints()
+        sbHideBtn:SetPoint("TOPLEFT", spellBookHeader, "TOPLEFT", 0, -58)
+        sbHideBtn:SetSize(80, 14)
+        sbHideText:SetFont(sbHideText:GetFont(), 10, "")
+        sbSubLearned:ClearAllPoints()
+        sbSubLearned:SetPoint("TOPRIGHT", spellBookHeader, "TOPRIGHT", 0, -38)
+        sbSubLearned:SetFont(sbSubLearned:GetFont(), 11, "")
+        spellScrollFrame:ClearAllPoints()
+        spellScrollFrame:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 20, -88)
+        spellScrollFrame:SetSize(360, 300)
+        detailCard:ClearAllPoints()
+        detailCard:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 38, -396)
+        tooltipToggle:ClearAllPoints()
+        tooltipToggle:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 38, -46)
+        toggleText:ClearAllPoints()
+        toggleText:SetPoint("LEFT", tooltipToggle, "RIGHT", 4, 0)
+        toggleText:SetJustifyH("LEFT")
+
+        if showingSpellBook then
+            iconFrame:Hide()
+            scrollFrame:Hide()
+            spellBookHeader:Show()
+            spellScrollFrame:Show()
+            detailCard:Show()
+            sbEmpty:Hide()
+
+            if canToggleAlias then
+                tooltipToggle:Show()
+            else
+                tooltipToggle:Hide()
+            end
+
+            UI.RefreshSpellBook(previewData)
+
+            -- 只有预览自己职业、且已经选了核心技能时，才显示跳转入口
+            local spotlightDB = AP_DB.spotlight
+            if spotlightDB and spotlightDB.coreSpell and spotlightDB.coreSpell ~= ""
+                and AP_DB.flavor.previewClass == AP_DB.flavor.currentClass then
+                coreJumpBtn:SetText("核心培养：" .. spotlightDB.coreSpell .. " →")
+                coreJumpBtn:Show()
+            else
+                coreJumpBtn:Hide()
+            end
+        else
+            iconFrame:Show()
+            scrollFrame:Show()
+            spellBookHeader:Hide()
+            spellScrollFrame:Hide()
+            detailCard:Hide()
+            sbEmpty:Hide()
+            tooltipToggle:Hide()
+            coreJumpBtn:Hide()
+        end
     end
 
     badgeIcon:SetTexture(previewData.icon or FALLBACK_ICON)
@@ -1842,8 +2443,28 @@ function UI.Refresh()
         repBar:SetStatusBarColor(0.50, 0.44, 0.36)
     end
 
+    -- 「叛逃中」：只对“曾经转投离开过的本职业流派”生效。
+    -- 转投记录由 Fate 写在 AP_DB.fate.conversions 里（from = 旧流派）。
+    local isBetrayed = false
+    if AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+        and not isOwn and not isLearning and not isLearned then
+        local conversions = AP_DB.fate and AP_DB.fate.conversions
+        if conversions then
+            for _, conv in ipairs(conversions) do
+                if conv.from == previewData.id then
+                    isBetrayed = true
+                    break
+                end
+            end
+        end
+    end
+
     local tier, nextTier, rep = FlavorManager.GetTierInfo(previewData)
-    if tier then
+    if useNewLayout then
+        -- 新布局：左页阶位时间线 + 右页标题状态
+        newUI.RefreshLayout(previewData, previewClassData, isOwn, isLearning, isLearned, isBetrayed,
+            tier, nextTier, rep)
+    elseif tier then
         if isOwn then
             levelDisplay:SetText("|cff5c3f23当前身份：|r" .. tier.name)
         elseif isLearning then

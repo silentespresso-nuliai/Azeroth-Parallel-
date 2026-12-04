@@ -1834,15 +1834,16 @@ CLASS_CONFIGS.WARLOCK = {
 -- ==========================================
 -- 1.9 法师：肯瑞托学者 / 流浪奥术士 / 雇佣兵法师
 -- ==========================================
--- 1 级只做两个有明确种族归属的出身组：
---   人类/侏儒 → 肯瑞托学者，亡灵/巨魔/兽人 → 流浪奥术士。
--- 雇佣兵法师是中立流派，1 级没有出身组，5 级可选。
+-- 1 级有两个有明确种族归属的出身组：
+--   人类/侏儒/矮人 → 紫罗兰之眼，亡灵/巨魔/兽人 → 流浪奥术士。
+-- 肯瑞托学者的出身组保留在数据里，但当前没有种族映射，走 2/5 级选择。
+-- 提里斯法守护者、魔导师、雇佣兵法师是中立流派，1 级没有出身组，2/5 级可选。
 local MAGE_LEVELS = {
     [1] = {
         title = "大战之后 · 第一年",
         prompt = "你的过去，决定你从何处出发。",
         factions = {
-            -- 人类 / 侏儒：肯瑞托学者
+            -- 肯瑞托学者：保留的出身组，当前没有种族映射（人类/侏儒/矮人已改走紫罗兰之眼）
             StandardMage = {
                 {
                     title = "达拉然的旁听生",
@@ -1878,6 +1879,24 @@ local MAGE_LEVELS = {
                     text = "你在部落的营地里长大，第一次施法就把帐篷点着了。",
                 },
             },
+            -- 人类 / 侏儒 / 矮人：紫罗兰之眼
+            VioletEye = {
+                {
+                    title = "卡拉赞的守夜人",
+                    icon = "Interface\\Icons\\Spell_Arcane_Arcane02",
+                    text = "你在麦迪文之塔外守过夜，塔里的钟声没有人敲。",
+                },
+                {
+                    title = "紫罗兰之眼的密探",
+                    icon = "Interface\\Icons\\INV_Misc_Book_09",
+                    text = "你被派去监视一座不该存在的塔，学会了在暗处记下一切。",
+                },
+                {
+                    title = "逆塔而行的学徒",
+                    icon = "Interface\\Icons\\INV_Misc_Key_03",
+                    text = "所有人都在远离卡拉赞，只有你朝它走。",
+                },
+            },
         },
     },
 
@@ -1903,6 +1922,24 @@ local MAGE_LEVELS = {
                 icon = "Interface\\Icons\\INV_Misc_Coin_02",
                 textHome = "你生来便知道魔法可以卖钱，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一张悬赏单恰好需要一个会放火的人。",
+            },
+            VioletEye = {
+                title = "卡拉赞的阴影",
+                icon = "Interface\\Icons\\Spell_Arcane_Arcane02",
+                textHome = "你生来便在卡拉赞的阴影里长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一封信把你带到了卡拉赞的塔下。",
+            },
+            TirisfalGuardian = {
+                title = "提里斯法的封印",
+                icon = "Interface\\Icons\\Spell_Arcane_Arcane01",
+                textHome = "你生来便被提里斯法的誓言选中，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一道旧封印在你面前裂开了。",
+            },
+            Magister = {
+                title = "苏拉玛的魔网",
+                icon = "Interface\\Icons\\Spell_Arcane_Arcane04",
+                textHome = "你生来便在苏拉玛的魔网下长大，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一口奥术之泉认出了你。",
             },
         },
     },
@@ -1930,6 +1967,24 @@ local MAGE_LEVELS = {
                 text = "你在合同上按下手印，金币的声音比任何咒语都清楚。",
                 alienText = "对方看了看你，把合同收了回去。",
             },
+            VioletEye = {
+                title = "紫罗兰之眼",
+                icon = "Interface\\Icons\\Spell_Arcane_Arcane02",
+                text = "你在紫罗兰之眼的密室里按下手印，从此你的名字只出现在被烧掉的档案里。",
+                alienText = "密室里的人看了你一眼，把你的档案合上了。",
+            },
+            TirisfalGuardian = {
+                title = "提里斯法守护者",
+                icon = "Interface\\Icons\\Spell_Arcane_Arcane01",
+                text = "你在提里斯法的旧誓上补上自己的名字，议会的火盆没有熄灭。",
+                alienText = "火盆晃了一下，议会的门没有为你打开。",
+            },
+            Magister = {
+                title = "魔导师",
+                icon = "Interface\\Icons\\Spell_Arcane_Arcane04",
+                text = "你在苏拉玛的魔网名册上签下名字，从此每一道法术都要记账。",
+                alienText = "名册翻到你的名字时停住了。",
+            },
         },
     },
 }
@@ -1942,35 +1997,48 @@ for lv = 8, 45 do
 end
 
 CLASS_CONFIGS.MAGE = {
-    order = { "StandardMage", "WildMage", "MercenaryMage" },
+    -- 紫罗兰之眼、提里斯法守护者、魔导师放在肯瑞托学者后面
+    order = { "StandardMage", "VioletEye", "TirisfalGuardian", "Magister", "WildMage", "MercenaryMage" },
 
     factionNames = {
         StandardMage = "肯瑞托学者",
+        VioletEye = "紫罗兰之眼",
+        TirisfalGuardian = "提里斯法守护者",
+        Magister = "魔导师",
         WildMage = "流浪奥术士",
         MercenaryMage = "雇佣兵法师",
     },
-    -- 1 级只有两组出身，组名沿用流派名
+    -- 1 级出身组名；StandardMage 的组暂时没有种族映射，保留作回退
     groupNames = {
         StandardMage = "肯瑞托学者",
+        VioletEye = "紫罗兰之眼",
         WildMage = "流浪奥术士",
     },
 
-    -- 种族 → 出身组：人类/侏儒共用肯瑞托，亡灵/巨魔/兽人共用流浪奥术士
+    -- 种族 → 出身组：人类/侏儒/矮人共用紫罗兰之眼，亡灵/巨魔/兽人共用流浪奥术士
     raceGroups = {
-        { match = { "human", "人类" }, group = "StandardMage", faction = "StandardMage" },
-        { match = { "gnome", "侏儒" }, group = "StandardMage", faction = "StandardMage" },
+        { match = { "human", "人类" }, group = "VioletEye", faction = "VioletEye" },
+        { match = { "gnome", "侏儒" }, group = "VioletEye", faction = "VioletEye" },
+        { match = { "dwarf", "矮人" }, group = "VioletEye", faction = "VioletEye" },
         { match = { "orc", "兽人" }, group = "WildMage", faction = "WildMage" },
         { match = { "troll", "巨魔" }, group = "WildMage", faction = "WildMage" },
         { match = { "scourge", "undead", "亡灵", "被遗忘者" }, group = "WildMage", faction = "WildMage" },
     },
-    fallbackAlliance = "StandardMage",
+    fallbackAlliance = "VioletEye",
     fallbackHorde = "WildMage",
 
     -- 武器类型在同一职业内不重复：
-    --   肯瑞托学者 → 法杖，流浪奥术士 → 匕首，雇佣兵法师 → 魔杖。
+    --   肯瑞托学者 → 法杖，紫罗兰之眼 → 单手剑，提里斯法守护者 → 法书，
+    --   魔导师 → 法刃，流浪奥术士 → 匕首，雇佣兵法师 → 魔杖。
     weapons = {
         StandardMage = { name = "紫罗兰之杖", type = "法杖",
                          desc = "杖头是一块打磨过的紫水晶，达拉然的学徒人手一根。" },
+        VioletEye = { name = "守夜者之刃", type = "单手剑",
+                      desc = "剑脊上刻着一行很小的字：「塔还在」。握柄被守夜人的手磨得发亮。" },
+        TirisfalGuardian = { name = "提里斯法封印", type = "法书",
+                             desc = "一本没有封面的旧书，翻开时能看到议会几代人的笔迹。" },
+        Magister = { name = "月影法刃", type = "法刃",
+                     desc = "苏拉玛魔导师的佩刃，刃身像一弯被奥术磨薄的月亮。" },
         WildMage = { name = "半页", type = "匕首",
                      desc = "刀柄里塞着半页没抄完的法术书，纸边已经磨毛了。" },
         MercenaryMage = { name = "报价单", type = "魔杖",
@@ -1978,30 +2046,45 @@ CLASS_CONFIGS.MAGE = {
     },
     weaponIcons = {
         StandardMage = "Interface\\Icons\\INV_Staff_13",
+        VioletEye = "Interface\\Icons\\INV_Sword_04",
+        TirisfalGuardian = "Interface\\Icons\\INV_Misc_Book_07",
+        Magister = "Interface\\Icons\\INV_Weapon_ShortBlade_01",
         WildMage = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
         MercenaryMage = "Interface\\Icons\\INV_Wand_01",
     },
     -- 25 级绿字后替换的武器描述
     upgradeDescs = {
         StandardMage = "紫罗兰之杖的杖头亮起绿光，水晶里像有一小片森林在长。",
+        VioletEye = "守夜者之刃亮起绿光，剑脊上那行小字忽然变得很清楚。",
+        TirisfalGuardian = "提里斯法封印亮起绿光，书页自己翻到了写着你名字的那一页。",
+        Magister = "月影法刃亮起绿光，刃身上的月牙像活过来一样轻轻弯了一下。",
         WildMage = "半页的刀柄亮起绿光，那半页纸上的字自己动了一下。",
         MercenaryMage = "报价单的杖身亮起绿光，价目表最下面多了一行看不清的小字。",
     },
     -- 35 级蓝色品质：武器描述换成更沉重的写法
     legendDescs = {
         StandardMage = "紫罗兰之杖的绿光沉成深蓝，水晶里不再是森林，而是一片很安静的夜空。你握住它时，能听见很多年前的翻书声。",
+        VioletEye = "守夜者之刃的绿光沉成深蓝，你终于看清剑脊上的字：不是「塔还在」，而是「你还在」。",
+        TirisfalGuardian = "提里斯法封印的绿光沉成深蓝，书页上的名字一个个淡去，最后只剩下你的。你合上书，听见很远的地方有人念出下一句。",
+        Magister = "月影法刃的绿光沉成深蓝，苏拉玛的魔网在你脚下亮了一瞬，像整座城在向你行礼。",
         WildMage = "半页的绿光沉成深蓝，刀柄里的纸自己翻了一页。上面写的不是法术，是你的名字。",
         MercenaryMage = "报价单的绿光沉成深蓝，价目表上的字终于看清了：这一单不收费。",
     },
     -- 35 级蓝色品质：署名换成各流派代表人物的台词
     legendQuotes = {
         StandardMage = { text = "知识不是力量，知道什么时候用才是。", author = "肯瑞托的档案管理员" },
+        VioletEye = { text = "塔还在，就还得有人守着。", author = "紫罗兰之眼的守夜人" },
+        TirisfalGuardian = { text = "有些名字不能刻在墓碑上。", author = "提里斯法的旧誓" },
+        Magister = { text = "魔法不是天赋，是秩序。", author = "苏拉玛的魔网名册" },
         WildMage = { text = "规则是别人写的，你有你的办法。", author = "流浪奥术士" },
         MercenaryMage = { text = "只要金币给够，放火、传送、变面包都行。", author = "雇佣兵法师的经纪人" },
     },
     -- 第十年的故事模板
     weaponStories = {
         StandardMage = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧法杖。它不锋利，也不漂亮，只是用得顺手。你随手在杆上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        VioletEye = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧单手剑。它不锋利，也不漂亮，只是用得顺手。你随手在剑脊上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        TirisfalGuardian = "你从第一年那段「%s」的过去一路走来，身边一直带着这本旧法书。它不锋利，也不漂亮，只是翻得顺手。你在扉页上写下「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        Magister = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧法刃。它不锋利，也不漂亮，只是用得顺手。你随手在刃身上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
         WildMage = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧匕首。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
         MercenaryMage = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧魔杖。它不锋利，也不漂亮，只是用得顺手。你随手在杖上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
     },
@@ -2012,6 +2095,9 @@ CLASS_CONFIGS.MAGE = {
 
     debugFactions = {
         { label = "肯瑞托学者", group = "StandardMage",  faction = "StandardMage" },
+        { label = "紫罗兰之眼", group = "VioletEye",     faction = "VioletEye" },
+        { label = "提里斯法守护者", group = nil,          faction = "TirisfalGuardian" },
+        { label = "魔导师", group = nil,                  faction = "Magister" },
         { label = "流浪奥术士", group = "WildMage",      faction = "WildMage" },
         { label = "雇佣兵法师", group = nil,              faction = "MercenaryMage" },
     },
@@ -3687,6 +3773,37 @@ local function GetFateBoost()
     core = core - GetDebuff("lethargy") * 0.1
     return rep, core
 end
+-- 职业流派页要复用这个结果显示“流派声望 / 核心修炼”加成
+AP_GetFateBoost = GetFateBoost
+
+-- 流派页显示用：把“抉择/奇遇加速”和“命中注定天赋加速”分开返回。
+-- 声望天赋 = 官迷；修炼天赋 = 卷王之王 / 魔法天才。
+function AP_GetFateBoostDetail()
+    EnsureFateDB()
+    local repChoice, coreChoice = 0, 0
+    for _, lv in ipairs(CHOICE_BOOST_LEVELS) do
+        local c = AP_DB.fate.choices[lv]
+        if c then
+            if c.effect == "rep" then
+                repChoice = repChoice + 0.05
+            elseif c.effect == "core" then
+                coreChoice = coreChoice + 0.05
+            end
+        end
+    end
+    local repFate = repChoice
+        + (AP_DB.fate.opportunityRepBoost or 0)
+        + (AP_DB.fate.extraRepBoost or 0)
+    local coreFate = coreChoice
+        + (AP_DB.fate.extraCoreBoost or 0)
+        - GetDebuff("lethargy") * 0.1
+    local repTalent = (AP_GetBirthTraitRepBonus and AP_GetBirthTraitRepBonus()) or 0
+    local coreTalent = (AP_GetBirthTraitSkillBonus and AP_GetBirthTraitSkillBonus()) or 0
+    return {
+        rep = { talent = repTalent, fate = repFate, total = repTalent + repFate },
+        core = { talent = coreTalent, fate = coreFate, total = coreTalent + coreFate },
+    }
+end
 
 -- 种族初始属性：只用于设定页「命运抉择」的四属性框，不参与灵魂武器和危机判定。
 -- 键用 UnitRace 的英文 token；找不到时再按本地化种族名兜底。
@@ -3725,7 +3842,7 @@ end
 -- 命运抉择属性总值的统一计算。
 -- includeBase=false 时保持灵魂武器原来的“只算抉择加成”行为；
 -- includeBase=true 时额外加上种族初始值，供设定页四属性框使用。
-function AP_GetFateAttributeTotals(includeBase)
+function AP_GetFateAttributeTotals(includeBase, weaponOnly)
     EnsureFateDB()
     local totals, order, isMain = {}, {}, {}
     local mainPicks = {}
@@ -3734,11 +3851,15 @@ function AP_GetFateAttributeTotals(includeBase)
         local c = AP_DB.fate.choices[lv]
         if c and c.attributeName and (c.bonus or 0) > 0 then
             local name = c.attributeName
-            if not totals[name] then
-                totals[name] = 0
-                table.insert(order, name)
+            -- 8、9 级主属性属于人物本身，雷达图已经显示；
+            -- 灵魂武器只统计武器解锁（10 级）之后的加点，weaponOnly 时不重复加。
+            if not weaponOnly then
+                if not totals[name] then
+                    totals[name] = 0
+                    table.insert(order, name)
+                end
+                totals[name] = totals[name] + c.bonus
             end
-            totals[name] = totals[name] + c.bonus
             isMain[name] = true
             table.insert(mainPicks, name)
         end
@@ -3758,6 +3879,11 @@ function AP_GetFateAttributeTotals(includeBase)
 
     if AP_DB.fate.choices[20] then
         for _, name in ipairs(mainPicks) do
+            -- weaponOnly 时主属性可能还没进 totals（8、9 级没算），这里补一个 0 条目
+            if not totals[name] then
+                totals[name] = 0
+                table.insert(order, name)
+            end
             totals[name] = totals[name] + 5
         end
         for name, value in pairs(totals) do
@@ -3833,7 +3959,9 @@ function AP_GetFateAttributeTotals(includeBase)
 end
 
 local function GetWeaponAttributeLines()
-    local totals, order = AP_GetFateAttributeTotals(false)
+    -- 灵魂武器只显示武器解锁（10 级）之后通过命运抉择加的点数；
+    -- 8、9 级主属性归人物的雷达图，不重复加到武器上。
+    local totals, order = AP_GetFateAttributeTotals(false, true)
 
     -- 第 1、2 条属性跟随品质；第 3 条浮动属性绿色；第 4 条起白色
     local qualityColor
@@ -4256,25 +4384,9 @@ local function RefreshWeaponPage()
 
     weaponDescText:SetText(w.desc or "")
 
-    -- 21~24、26~29 的声望/修炼速度加成
-    local repBoost, coreBoost = GetFateBoost()
-    local boostParts = {}
-    if repBoost ~= 0 then
-        table.insert(boostParts, "声望 " .. (repBoost > 0 and "+" or "") ..
-            math.floor(repBoost * 100 + 0.5) .. "%")
-    end
-    if coreBoost ~= 0 then
-        table.insert(boostParts, "修炼 +" .. math.floor(coreBoost * 100 + 0.5) .. "%")
-    end
-    local hasBoost = #boostParts > 0
-    if hasBoost then
-        weaponBoostText:SetText(table.concat(boostParts, "　"))
-        weaponBoostText:ClearAllPoints()
-        weaponBoostText:SetPoint("TOP", weaponDescText, "BOTTOM", 0, -6)
-        weaponBoostText:Show()
-    else
-        weaponBoostText:Hide()
-    end
+    -- 声望/修炼速度加成已经移到职业流派页的分割线下面，武器页不再重复显示。
+    weaponBoostText:Hide()
+    local hasBoost = false
 
     -- 描述长了就把提示框往下让一点，并把框拉高到页面底部
     local descHeight = weaponDescText:GetStringHeight()
@@ -4609,7 +4721,8 @@ local function NewFateRow(index, color)
         edgeSize = 8,
         insets = { left = 2, right = 2, top = 2, bottom = 2 },
     })
-    row:SetBackdropColor(0, 0, 0, 0) -- 不要背景
+    -- 五个条目统一用和左侧雷达图一致的米白底
+    row:SetBackdropColor(0.96, 0.88, 0.66, 0.95)
     row:SetBackdropBorderColor(color[1], color[2], color[3], 1)
     row.color = color
     return row
@@ -4696,7 +4809,10 @@ function AP_RefreshBirthTraitBox()
         traitHalo:Show()
         traitPulse:Show()
     end
-    local w = math.min(ROW_W, math.max(70, traitText:GetStringWidth() + 8))
+    -- 按字数给框宽：每个字 16px + 内边距，避免 2 字和 4 字被压成同样宽
+    local displayName = trait and trait.name or "命中注定"
+    local charCount = math.max(1, math.ceil(#displayName / 3))
+    local w = math.min(ROW_W, 14 + charCount * 16)
     traitRow:SetWidth(w)
 end
 AP_RefreshBirthTraitBox()
@@ -4950,12 +5066,8 @@ local function RefreshChoiceBoxes()
     f4:SetSize(math.max(1, left), math.max(1, top))
     f4:SetTexCoord(1, 0, 1, 0)
 
-    -- 依次连线，形成深红描边
-    for i = 1, 4 do
-        local a = points[i]
-        local b = points[i % 4 + 1]
-        SetRadarLine(radarLines[i], a[1], a[2], b[1], b[2])
-    end
+    -- 不再画深红描边：这条四边形边线在雷达图里看起来像红色相交线，已经去掉。
+    -- 属性形状仍由半透明红色填充、顶点星星和标签表示。
 
     -- 四个顶点星星
     for i = 1, 4 do

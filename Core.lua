@@ -91,12 +91,12 @@ local MEDIA = "Interface\\AddOns\\AzerothParallel\\Media\\"
 -- 别的模块（弹幕、社交、高光）想和书页统一，直接读这张表就行
 -- ------------------------------------------
 AP_Theme = {
-    media    = MEDIA,
-    ink      = { 0.20, 0.13, 0.06 },   -- 正文墨水（柔和深棕，避免发黑）
-    inkSoft  = { 0.34, 0.24, 0.13 },   -- 次要文字
-    accent   = { 0.55, 0.15, 0.10 },   -- 强调色（暗红，用于标题、选中）
-    cream    = { 1.00, 0.95, 0.82 },   -- 深色底上的浅色字
-    line     = { 0.24, 0.15, 0.07 },   -- 分割线、描边
+    media   = MEDIA,
+    ink     = { 0.20, 0.13, 0.06 },  -- 正文墨水（柔和深棕，避免发黑）
+    inkSoft = { 0.34, 0.24, 0.13 },  -- 次要文字
+    accent  = { 0.55, 0.15, 0.10 },  -- 强调色（暗红，用于标题、选中）
+    cream   = { 1.00, 0.95, 0.82 },  -- 深色底上的浅色字
+    line    = { 0.24, 0.15, 0.07 },  -- 分割线、描边
 }
 -- 方便给文字上色：AP_Theme.Paint(fontString, "ink" | "inkSoft" | "accent" | "cream")
 function AP_Theme.Paint(fs, key)
@@ -108,7 +108,7 @@ end
 -- 主窗口：一本书
 -- ------------------------------------------
 local BOOK_W, BOOK_H = 900, 650
-local TEX_SIZE = 1024   -- Book.tga 的画布大小（书在左上角 900x650）
+local TEX_SIZE = 1024 -- Book.tga 的画布大小（书在左上角 900x650）
 
 AP_MainFrame = CreateFrame("Frame", "AP_MainFrame", UIParent)
 AP_MainFrame:SetSize(BOOK_W, BOOK_H)
@@ -160,14 +160,14 @@ AP_Tabs = {}
 AP_Panels = {}
 -- 视觉顺序 → 实际面板号：核心培养（面板 4）排第三，灵魂武器（面板 3）排最后
 local tabPage = { 1, 2, 4, 3 }
-local tabNames = { "设定", "职业流派", "灵魂武器", "核心奥义" }          -- 按面板号命名
+local tabNames = { "设定", "职业流派", "灵魂武器", "核心奥义" } -- 按面板号命名
 local tabLabels = { "设定", "职业\n流派", "核心\n培养", "灵魂\n武器" } -- 按视觉顺序
 -- 颜色/花纹仍按面板号：设定 / 职业流派 / 预留 / 核心奥义
 local tabColors = {
-    { 0.70, 0.17, 0.15 },   -- 红：设定（龙纹）
-    { 0.27, 0.58, 0.34 },   -- 绿：职业流派（藤蔓）
-    { 0.48, 0.28, 0.66 },   -- 紫：灵魂武器（巴洛克卷叶）
-    { 0.56, 0.56, 0.60 },   -- 蓝灰：核心奥义 / 核心培养（星芒）
+    { 0.70, 0.17, 0.15 }, -- 红：设定（龙纹）
+    { 0.27, 0.58, 0.34 }, -- 绿：职业流派（藤蔓）
+    { 0.48, 0.28, 0.66 }, -- 紫：灵魂武器（巴洛克卷叶）
+    { 0.56, 0.56, 0.60 }, -- 蓝灰：核心奥义 / 核心培养（星芒）
 }
 
 -- 页签花纹：按用户指定的 Deco_1..4 对应关系
@@ -179,8 +179,8 @@ local tabDeco = {
 }
 
 local TAB_W, TAB_H = 46, 104
-local TAB_TUCK = 16            -- 丝带缝进书里的长度
-local TAB_POP_SELECTED = 12    -- 选中的丝带多垂下多少
+local TAB_TUCK = 16         -- 丝带缝进书里的长度
+local TAB_POP_SELECTED = 12 -- 选中的丝带多垂下多少
 local TAB_POP_HOVER = 6
 local TAB_X0, TAB_STEP = 110, 54
 
@@ -212,6 +212,15 @@ local function SelectTab(index)
         if level < 5 then
             print("|cffffd700[AP]|r 第五年（5 级）才能选择职业流派。")
             return
+        end
+
+        -- 每次进入职业流派页都回到自己的主流派，不保留上次预览。
+        -- 页内的流派预览按钮仍然有效，只有重新进入这一页时才重置。
+        if AP_DB and AP_DB.flavor
+            and AP_DB.flavor.currentClass and AP_DB.flavor.currentFaction then
+            AP_DB.flavor.previewClass = AP_DB.flavor.currentClass
+            AP_DB.flavor.previewFaction = AP_DB.flavor.currentFaction
+            if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
         end
     end
 
@@ -302,8 +311,12 @@ for i = 1, 4 do
     label:SetTextColor(1, 0.96, 0.86)
     tab.label = label
 
-    tab:SetScript("OnEnter", function(self) self.isHover = true; ApplyTabLayout(self) end)
-    tab:SetScript("OnLeave", function(self) self.isHover = false; ApplyTabLayout(self) end)
+    tab:SetScript("OnEnter", function(self)
+        self.isHover = true; ApplyTabLayout(self)
+    end)
+    tab:SetScript("OnLeave", function(self)
+        self.isHover = false; ApplyTabLayout(self)
+    end)
     tab:SetScript("OnClick", function() SelectTab(pageIndex) end)
     AP_Tabs[i] = tab
     ApplyTabLayout(tab)
@@ -334,12 +347,12 @@ local aboutPage = AP_Panels[1].LeftPage
 -- 如果以后自己改了下面 BRAND 里的内容，用 /AP brand 取新签名，替换 BRAND_SIGNATURE。
 local BRAND = {
     author = "怒里哀",
-    statement = "原创声明：本插件为「怒里哀」原创作品，仅供角色扮演娱乐使用。未经作者许可，请勿用于商业售卖或付费整合包。",
+    statement = "原创声明：本插件为「怒里哀」原创作品，仅供角色扮演娱乐使用。未经作者许可请勿用于商业售卖或付费整合包",
     nga = "https://bbs.nga.cn/read.php?tid=47965408",
     xhs = "https://xhslink.cn/o/6OToP5OQrkn",
 }
 local BRAND_SALT = "AP-nuliai-2026"
-local BRAND_SIGNATURE = "47482a99"
+local BRAND_SIGNATURE = "3825f805"
 
 local function BrandHash(text)
     local h = 5381
@@ -384,7 +397,8 @@ aboutIntro:SetWidth(330)
 aboutIntro:SetJustifyH("LEFT")
 aboutIntro:SetSpacing(3)
 aboutIntro:SetFont(aboutIntro:GetFont(), 14, "")
-aboutIntro:SetText("一套面向角色扮演的界面扩展：把职业、天赋与技能的官方称呼，换成符合角色种族与流派背景的说法；并提供聊天弹幕、称谓典籍、表情动作、同好名录与高光特写。\n\n所有改动只发生在本地界面，不修改服务器数据。RP 名称与流派简称只通过插件消息，在同队/同团/同会且双方都安装插件的人之间共享；可在设定页的「奇遇社交」分页关闭。")
+aboutIntro:SetText(
+"一套面向角色扮演的界面扩展：把职业、天赋与技能的官方称呼，换成符合角色种族与流派背景的说法；并提供聊天弹幕、称谓典籍、表情动作、同好名录与高光特写。\n\n所有改动只发生在本地界面，不修改服务器数据。RP 名称与流派简称只通过插件消息，在同队/同团/同会且双方都安装插件的人之间共享；可在设定页的「奇遇社交」分页关闭。")
 AP_Theme.Paint(aboutIntro, "ink")
 
 -- 表情动作卡总开关：从右页「表情动作」分页移到这里，居左
@@ -438,7 +452,7 @@ aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 
 -- 版本号优先从 toc 读取，读不到就用当前版本兜底
-local addonVersion = "1.0.0-beta.11-debug3"
+local addonVersion = "1.0.0-beta.12"
 if C_AddOns and C_AddOns.GetAddOnMetadata then
     local ok, v = pcall(C_AddOns.GetAddOnMetadata, "AzerothParallel", "Version")
     if ok and v then addonVersion = v end
@@ -610,6 +624,7 @@ function AP_RefreshFlavorTabLock()
     -- 核心页不拦入口，未解锁时由 Fate.lua 在页面上铺“尚未解锁”占位
     if AP_RefreshCoreLock then AP_RefreshCoreLock() end
 end
+
 AP_RefreshFlavorTabLock()
 
 -- ------------------------------------------
@@ -781,6 +796,9 @@ local function PrintDiagnostics()
 end
 
 SLASH_AZEROTHPARALLEL1 = "/AP"
+-- 备选命令：/AP 可能和别的插件撞名，这两个别名不会冲突
+SLASH_AZEROTHPARALLEL2 = "/azerothparallel"
+SLASH_AZEROTHPARALLEL3 = "/平行宇宙"
 SlashCmdList["AZEROTHPARALLEL"] = function(msg)
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
 
@@ -850,8 +868,11 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
     if cmd == "net" then
         if AP_Network and AP_Network.SetEnabled then
             local value
-            if arg == "on" then value = true
-            elseif arg == "off" then value = false end
+            if arg == "on" then
+                value = true
+            elseif arg == "off" then
+                value = false
+            end
             AP_Network.SetEnabled(value)
         else
             print("|cffffd700[AP]|r 网络模块未加载。")
@@ -936,4 +957,202 @@ loginFrame:SetScript("OnEvent", function()
     print("|cff00ff00+|r |cffd4af37AP: Azeroth Parallel|r |cff00ff00+|r")
     print("|cff00ff00+|r |cffffcc00Type /AP to open UI|r  |cff00ff00+|r")
     print("|cff00ff00++++++++++++++++++++++++|r")
+
+    -- /AP 可能被别的插件占用：命令最终指向的不是本插件时，提醒玩家用备选命令。
+    -- hash_SlashCmdList 是客户端内部表，键的大小写因客户端而异，这里几种写法都试一遍。
+    local slashHash = hash_SlashCmdList
+    local slashKey = slashHash and (slashHash["/ap"] or slashHash["/AP"]
+        or slashHash["ap"] or slashHash["AP"])
+    if slashKey and slashKey ~= "AZEROTHPARALLEL" then
+        print("|cffffd700[AP]|r /AP 已被其他插件占用，请改用 /azerothparallel 打开本插件。")
+    end
 end)
+
+-- ==========================================
+-- 小地图图标 + 插件设置面板
+-- ==========================================
+-- 小地图图标：左键打开主界面，右键隐藏；显示状态存 AP_DB.ui.minimapButton。
+local MINIMAP_ICON = MEDIA .. "Minimap_01_Tome_64.tga"
+
+-- 中间垫一个不可见 Frame：按钮仍继承小地图的缩放，尺寸不会变小；
+-- Minimap 的直接子级是 Frame 而不是 Button，MBB / LibDBIcon 不会当成未注册按钮。
+local minimapHost = CreateFrame("Frame", nil, Minimap)
+minimapHost:SetSize(1, 1)
+minimapHost:SetPoint("CENTER", Minimap, "CENTER")
+
+local minimapBtn = CreateFrame("Button", "AP_MinimapButton", minimapHost)
+minimapBtn:SetSize(32, 32)
+minimapBtn:SetFrameStrata("MEDIUM")
+minimapBtn:SetFrameLevel(Minimap:GetFrameLevel() + 8)
+
+local minimapIcon = minimapBtn:CreateTexture(nil, "BACKGROUND")
+minimapIcon:SetTexture(MINIMAP_ICON)
+minimapIcon:SetSize(28, 28)
+minimapIcon:SetPoint("CENTER")
+minimapIcon:SetTexCoord(0.04, 0.96, 0.04, 0.96)
+
+-- 银色细圆框：把小方形图标包成小地图按钮的样子。
+-- 用动作条的圆形高亮贴图，圆环居中，不会像 TrackingBorder 那样偏到角落。
+local minimapRing = minimapBtn:CreateTexture(nil, "OVERLAY")
+minimapRing:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+minimapRing:SetSize(46, 46)
+minimapRing:SetPoint("CENTER", minimapBtn, "CENTER", 0, 0)
+minimapRing:SetVertexColor(0.78, 0.80, 0.86, 1)
+
+local minimapHL = minimapBtn:CreateTexture(nil, "HIGHLIGHT")
+minimapHL:SetTexture("Interface\\Buttons\\WHITE8x8")
+minimapHL:SetAllPoints()
+minimapHL:SetVertexColor(1, 1, 1, 0.18)
+
+-- 按住 Shift 可以绕着小地图拖动，角度存 AP_DB.ui.minimapAngle
+local function UpdateMinimapButtonPosition()
+    AP_DB.ui = AP_DB.ui or {}
+    local angle = AP_DB.ui.minimapAngle or 135
+    local radius = (Minimap:GetWidth() or 140) / 2 + 8
+    local rad = math.rad(angle)
+    minimapBtn:ClearAllPoints()
+    minimapBtn:SetPoint("CENTER", minimapHost, "CENTER",
+        math.cos(rad) * radius, math.sin(rad) * radius)
+end
+UpdateMinimapButtonPosition()
+
+local lastDragEnd = 0
+minimapBtn:RegisterForDrag("LeftButton")
+minimapBtn:SetMovable(true)
+minimapBtn:SetScript("OnDragStart", function(self)
+    if not IsShiftKeyDown() then return end
+    self:SetScript("OnUpdate", function()
+        local mx, my = GetCursorPosition()
+        local scale = Minimap:GetEffectiveScale()
+        mx, my = mx / scale, my / scale
+        local cx, cy = Minimap:GetCenter()
+        if not cx or not cy then return end
+        local angle = math.deg(math.atan2(my - cy, mx - cx))
+        AP_DB.ui = AP_DB.ui or {}
+        AP_DB.ui.minimapAngle = angle
+        UpdateMinimapButtonPosition()
+    end)
+end)
+minimapBtn:SetScript("OnDragStop", function(self)
+    self:SetScript("OnUpdate", nil)
+    lastDragEnd = GetTime()
+end)
+
+local function SyncMinimapButton()
+    AP_DB.ui = AP_DB.ui or {}
+    if AP_DB.ui.minimapButton == nil then AP_DB.ui.minimapButton = true end
+    if AP_DB.ui.minimapButton then
+        minimapBtn:Show()
+    else
+        minimapBtn:Hide()
+    end
+    if AP_OptionsMinimapCheck then
+        AP_OptionsMinimapCheck:SetChecked(AP_DB.ui.minimapButton and true or false)
+    end
+end
+
+minimapBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+minimapBtn:SetScript("OnClick", function(self, button)
+    -- 刚结束 Shift 拖动时不要误触打开/关闭
+    if GetTime() - lastDragEnd < 0.2 then return end
+    if button == "LeftButton" then
+        -- 和 /AP 无参数一致：打开时回到设定页，再点一次关闭
+        if AP_MainFrame and AP_MainFrame:IsShown() then
+            AP_MainFrame:Hide()
+        else
+            SelectTab(1)
+            if AP_MainFrame then AP_MainFrame:Show() end
+        end
+    elseif button == "RightButton" then
+        AP_DB.ui = AP_DB.ui or {}
+        AP_DB.ui.minimapButton = false
+        self:Hide()
+        if AP_OptionsMinimapCheck then
+            AP_OptionsMinimapCheck:SetChecked(false)
+        end
+    end
+end)
+minimapBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:AddLine("艾泽拉斯平行宇宙", 1, 0.82, 0.25)
+    GameTooltip:AddLine("左键：打开 /AP 或 /平行宇宙", 1, 1, 1)
+    GameTooltip:AddLine("右键：关闭小地图图标", 0.9, 0.9, 0.9)
+    GameTooltip:AddLine("可以在 插件设置 里重新开启", 0.7, 0.7, 0.7)
+    GameTooltip:Show()
+end)
+minimapBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+SyncMinimapButton()
+
+-- 登录后再同步一次：SavedVariables 可能在文件执行完之后才注入
+local minimapLogin = CreateFrame("Frame")
+minimapLogin:RegisterEvent("PLAYER_LOGIN")
+minimapLogin:SetScript("OnEvent", function()
+    SyncMinimapButton()
+    UpdateMinimapButtonPosition()
+end)
+
+-- 插件设置面板：注册到「界面 → 插件」
+local optionsPanel = CreateFrame("Frame", "AP_OptionsPanel")
+optionsPanel.name = "Azeroth Parallel"
+optionsPanel:SetSize(560, 420)
+
+local optionsTitle = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+optionsTitle:SetPoint("TOPLEFT", 16, -16)
+optionsTitle:SetText("Azeroth Parallel · 艾泽拉斯平行宇宙")
+
+local optionsIntro = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+optionsIntro:SetPoint("TOPLEFT", optionsTitle, "BOTTOMLEFT", 0, -10)
+optionsIntro:SetWidth(520)
+optionsIntro:SetJustifyH("LEFT")
+optionsIntro:SetText("左键点击小地图图标，或使用下面的命令打开插件主界面。")
+
+local optionsCommands = {
+    { "/AP", "打开主界面" },
+    { "/azerothparallel", "/AP 与其他插件冲突时使用" },
+    { "/平行宇宙", "中文备用命令" },
+    { "/ape", "开关表情动作卡片" },
+    { "/AP diag", "遇到报错时执行，把输出发给作者" },
+}
+local optionsY = -64
+for _, item in ipairs(optionsCommands) do
+    local cmd = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    cmd:SetPoint("TOPLEFT", 24, optionsY)
+    cmd:SetFont(cmd:GetFont(), 13, "")
+    cmd:SetText(item[1])
+    local desc = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    desc:SetPoint("LEFT", cmd, "RIGHT", 14, 0)
+    desc:SetText(item[2])
+    optionsY = optionsY - 24
+end
+
+-- 报错反馈说明
+local optionsHelp = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+optionsHelp:SetPoint("TOPLEFT", 24, optionsY - 6)
+optionsHelp:SetWidth(500)
+optionsHelp:SetJustifyH("LEFT")
+optionsHelp:SetText("如果遇到报错或界面异常，请执行 /AP diag，把整段输出复制后发给作者。联系方式见设定页。")
+
+local minimapCheck = CreateFrame("CheckButton", "AP_OptionsMinimapCheck", optionsPanel, "InterfaceOptionsCheckButtonTemplate")
+minimapCheck:SetPoint("TOPLEFT", 16, optionsY - 52)
+local minimapCheckText = _G[minimapCheck:GetName() .. "Text"]
+if minimapCheckText then
+    minimapCheckText:SetText("在小地图显示悬浮图标")
+end
+AP_OptionsMinimapCheck = minimapCheck
+minimapCheck:SetScript("OnClick", function(self)
+    AP_DB.ui = AP_DB.ui or {}
+    AP_DB.ui.minimapButton = self:GetChecked() and true or false
+    if AP_DB.ui.minimapButton then minimapBtn:Show() else minimapBtn:Hide() end
+end)
+minimapCheck:SetChecked((AP_DB.ui and AP_DB.ui.minimapButton ~= false) and true or false)
+
+optionsPanel:SetScript("OnShow", SyncMinimapButton)
+
+-- 注册到插件设置 Tab：新客户端用 Settings，旧客户端用 InterfaceOptions
+if Settings and Settings.RegisterCanvasLayoutCategory then
+    local category = Settings.RegisterCanvasLayoutCategory(optionsPanel, "Azeroth Parallel")
+    Settings.RegisterAddOnCategory(category)
+elseif InterfaceOptions_AddCategory then
+    InterfaceOptions_AddCategory(optionsPanel)
+end
