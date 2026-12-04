@@ -796,6 +796,9 @@ local function PrintDiagnostics()
 end
 
 SLASH_AZEROTHPARALLEL1 = "/AP"
+-- 备选命令：/AP 可能和别的插件撞名，这两个别名不会冲突
+SLASH_AZEROTHPARALLEL2 = "/azerothparallel"
+SLASH_AZEROTHPARALLEL3 = "/平行宇宙"
 SlashCmdList["AZEROTHPARALLEL"] = function(msg)
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
 
@@ -954,4 +957,13 @@ loginFrame:SetScript("OnEvent", function()
     print("|cff00ff00+|r |cffd4af37AP: Azeroth Parallel|r |cff00ff00+|r")
     print("|cff00ff00+|r |cffffcc00Type /AP to open UI|r  |cff00ff00+|r")
     print("|cff00ff00++++++++++++++++++++++++|r")
+
+    -- /AP 可能被别的插件占用：命令最终指向的不是本插件时，提醒玩家用备选命令。
+    -- hash_SlashCmdList 是客户端内部表，键的大小写因客户端而异，这里几种写法都试一遍。
+    local slashHash = hash_SlashCmdList
+    local slashKey = slashHash and (slashHash["/ap"] or slashHash["/AP"]
+        or slashHash["ap"] or slashHash["AP"])
+    if slashKey and slashKey ~= "AZEROTHPARALLEL" then
+        print("|cffffd700[AP]|r /AP 已被其他插件占用，请改用 /azerothparallel 打开本插件。")
+    end
 end)
