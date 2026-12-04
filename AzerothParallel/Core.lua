@@ -967,3 +967,192 @@ loginFrame:SetScript("OnEvent", function()
         print("|cffffd700[AP]|r /AP 已被其他插件占用，请改用 /azerothparallel 打开本插件。")
     end
 end)
+
+-- ==========================================
+-- 小地图图标 + 插件设置面板
+-- ==========================================
+-- 小地图图标：左键打开主界面，右键隐藏；显示状态存 AP_DB.ui.minimapButton。
+local MINIMAP_ICON = MEDIA .. "Minimap_01_Tome_64.tga"
+
+-- 中间垫一个不可见 Frame：按钮仍继承小地图的缩放，尺寸不会变小；
+-- Minimap 的直接子级是 Frame 而不是 Button，MBB / LibDBIcon 不会当成未注册按钮。
+local minimapHost = CreateFrame("Frame", nil, Minimap)
+minimapHost:SetSize(1, 1)
+minimapHost:SetPoint("CENTER", Minimap, "CENTER")
+
+local minimapBtn = CreateFrame("Button", "AP_MinimapButton", minimapHost)
+minimapBtn:SetSize(32, 32)
+minimapBtn:SetFrameStrata("MEDIUM")
+minimapBtn:SetFrameLevel(Minimap:GetFrameLevel() + 8)
+
+local minimapIcon = minimapBtn:CreateTexture(nil, "BACKGROUND")
+minimapIcon:SetTexture(MINIMAP_ICON)
+minimapIcon:SetSize(28, 28)
+minimapIcon:SetPoint("CENTER")
+minimapIcon:SetTexCoord(0.04, 0.96, 0.04, 0.96)
+
+-- 银色细圆框：把小方形图标包成小地图按钮的样子。
+-- 用动作条的圆形高亮贴图，圆环居中，不会像 TrackingBorder 那样偏到角落。
+local minimapRing = minimapBtn:CreateTexture(nil, "OVERLAY")
+minimapRing:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+minimapRing:SetSize(46, 46)
+minimapRing:SetPoint("CENTER", minimapBtn, "CENTER", 0, 0)
+minimapRing:SetVertexColor(0.78, 0.80, 0.86, 1)
+
+local minimapHL = minimapBtn:CreateTexture(nil, "HIGHLIGHT")
+minimapHL:SetTexture("Interface\\Buttons\\WHITE8x8")
+minimapHL:SetAllPoints()
+minimapHL:SetVertexColor(1, 1, 1, 0.18)
+
+-- 按住 Shift 可以绕着小地图拖动，角度存 AP_DB.ui.minimapAngle
+local function UpdateMinimapButtonPosition()
+    AP_DB.ui = AP_DB.ui or {}
+    local angle = AP_DB.ui.minimapAngle or 135
+    local radius = (Minimap:GetWidth() or 140) / 2 + 8
+    local rad = math.rad(angle)
+    minimapBtn:ClearAllPoints()
+    minimapBtn:SetPoint("CENTER", minimapHost, "CENTER",
+        math.cos(rad) * radius, math.sin(rad) * radius)
+end
+UpdateMinimapButtonPosition()
+
+local lastDragEnd = 0
+minimapBtn:RegisterForDrag("LeftButton")
+minimapBtn:SetMovable(true)
+minimapBtn:SetScript("OnDragStart", function(self)
+    if not IsShiftKeyDown() then return end
+    self:SetScript("OnUpdate", function()
+        local mx, my = GetCursorPosition()
+        local scale = Minimap:GetEffectiveScale()
+        mx, my = mx / scale, my / scale
+        local cx, cy = Minimap:GetCenter()
+        if not cx or not cy then return end
+        local angle = math.deg(math.atan2(my - cy, mx - cx))
+        AP_DB.ui = AP_DB.ui or {}
+        AP_DB.ui.minimapAngle = angle
+        UpdateMinimapButtonPosition()
+    end)
+end)
+minimapBtn:SetScript("OnDragStop", function(self)
+    self:SetScript("OnUpdate", nil)
+    lastDragEnd = GetTime()
+end)
+
+local function SyncMinimapButton()
+    AP_DB.ui = AP_DB.ui or {}
+    if AP_DB.ui.minimapButton == nil then AP_DB.ui.minimapButton = true end
+    if AP_DB.ui.minimapButton then
+        minimapBtn:Show()
+    else
+        minimapBtn:Hide()
+    end
+    if AP_OptionsMinimapCheck then
+        AP_OptionsMinimapCheck:SetChecked(AP_DB.ui.minimapButton and true or false)
+    end
+end
+
+minimapBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+minimapBtn:SetScript("OnClick", function(self, button)
+    -- 刚结束 Shift 拖动时不要误触打开/关闭
+    if GetTime() - lastDragEnd < 0.2 then return end
+    if button == "LeftButton" then
+        -- 和 /AP 无参数一致：打开时回到设定页，再点一次关闭
+        if AP_MainFrame and AP_MainFrame:IsShown() then
+            AP_MainFrame:Hide()
+        else
+            SelectTab(1)
+            if AP_MainFrame then AP_MainFrame:Show() end
+        end
+    elseif button == "RightButton" then
+        AP_DB.ui = AP_DB.ui or {}
+        AP_DB.ui.minimapButton = false
+        self:Hide()
+        if AP_OptionsMinimapCheck then
+            AP_OptionsMinimapCheck:SetChecked(false)
+        end
+    end
+end)
+minimapBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:AddLine("艾泽拉斯平行宇宙", 1, 0.82, 0.25)
+    GameTooltip:AddLine("左键：打开 /AP 或 /平行宇宙", 1, 1, 1)
+    GameTooltip:AddLine("右键：关闭小地图图标", 0.9, 0.9, 0.9)
+    GameTooltip:AddLine("可以在 插件设置 里重新开启", 0.7, 0.7, 0.7)
+    GameTooltip:Show()
+end)
+minimapBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+SyncMinimapButton()
+
+-- 登录后再同步一次：SavedVariables 可能在文件执行完之后才注入
+local minimapLogin = CreateFrame("Frame")
+minimapLogin:RegisterEvent("PLAYER_LOGIN")
+minimapLogin:SetScript("OnEvent", function()
+    SyncMinimapButton()
+    UpdateMinimapButtonPosition()
+end)
+
+-- 插件设置面板：注册到「界面 → 插件」
+local optionsPanel = CreateFrame("Frame", "AP_OptionsPanel")
+optionsPanel.name = "Azeroth Parallel"
+optionsPanel:SetSize(560, 420)
+
+local optionsTitle = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+optionsTitle:SetPoint("TOPLEFT", 16, -16)
+optionsTitle:SetText("Azeroth Parallel · 艾泽拉斯平行宇宙")
+
+local optionsIntro = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+optionsIntro:SetPoint("TOPLEFT", optionsTitle, "BOTTOMLEFT", 0, -10)
+optionsIntro:SetWidth(520)
+optionsIntro:SetJustifyH("LEFT")
+optionsIntro:SetText("左键点击小地图图标，或使用下面的命令打开插件主界面。")
+
+local optionsCommands = {
+    { "/AP", "打开主界面" },
+    { "/azerothparallel", "/AP 与其他插件冲突时使用" },
+    { "/平行宇宙", "中文备用命令" },
+    { "/ape", "开关表情动作卡片" },
+    { "/AP diag", "遇到报错时执行，把输出发给作者" },
+}
+local optionsY = -64
+for _, item in ipairs(optionsCommands) do
+    local cmd = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    cmd:SetPoint("TOPLEFT", 24, optionsY)
+    cmd:SetFont(cmd:GetFont(), 13, "")
+    cmd:SetText(item[1])
+    local desc = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    desc:SetPoint("LEFT", cmd, "RIGHT", 14, 0)
+    desc:SetText(item[2])
+    optionsY = optionsY - 24
+end
+
+-- 报错反馈说明
+local optionsHelp = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+optionsHelp:SetPoint("TOPLEFT", 24, optionsY - 6)
+optionsHelp:SetWidth(500)
+optionsHelp:SetJustifyH("LEFT")
+optionsHelp:SetText("如果遇到报错或界面异常，请执行 /AP diag，把整段输出复制后发给作者。联系方式见设定页。")
+
+local minimapCheck = CreateFrame("CheckButton", "AP_OptionsMinimapCheck", optionsPanel, "InterfaceOptionsCheckButtonTemplate")
+minimapCheck:SetPoint("TOPLEFT", 16, optionsY - 52)
+local minimapCheckText = _G[minimapCheck:GetName() .. "Text"]
+if minimapCheckText then
+    minimapCheckText:SetText("在小地图显示悬浮图标")
+end
+AP_OptionsMinimapCheck = minimapCheck
+minimapCheck:SetScript("OnClick", function(self)
+    AP_DB.ui = AP_DB.ui or {}
+    AP_DB.ui.minimapButton = self:GetChecked() and true or false
+    if AP_DB.ui.minimapButton then minimapBtn:Show() else minimapBtn:Hide() end
+end)
+minimapCheck:SetChecked((AP_DB.ui and AP_DB.ui.minimapButton ~= false) and true or false)
+
+optionsPanel:SetScript("OnShow", SyncMinimapButton)
+
+-- 注册到插件设置 Tab：新客户端用 Settings，旧客户端用 InterfaceOptions
+if Settings and Settings.RegisterCanvasLayoutCategory then
+    local category = Settings.RegisterCanvasLayoutCategory(optionsPanel, "Azeroth Parallel")
+    Settings.RegisterAddOnCategory(category)
+elseif InterfaceOptions_AddCategory then
+    InterfaceOptions_AddCategory(optionsPanel)
+end
