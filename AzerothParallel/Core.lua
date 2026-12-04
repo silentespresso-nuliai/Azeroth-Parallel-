@@ -352,7 +352,7 @@ local BRAND = {
     xhs = "https://xhslink.cn/o/6OToP5OQrkn",
 }
 local BRAND_SALT = "AP-nuliai-2026"
-local BRAND_SIGNATURE = "47482a99"
+local BRAND_SIGNATURE = "7d18a050"
 
 local function BrandHash(text)
     local h = 5381
