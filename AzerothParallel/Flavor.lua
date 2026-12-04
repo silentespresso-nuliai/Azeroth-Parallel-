@@ -1987,14 +1987,32 @@ local function RefreshFactionTabs(previewData, previewClassData)
 
     -- 动态渲染 Tab (复用按钮池，宽度按流派数量自适应，保证不超出容器)
     if previewClassData and previewClassData.factions then
-        local count = #previewClassData.factions
+        -- 顶部流派 Tab 一律按「联盟 → 部落 → 中立」排序；
+        -- 同一阵营内部保持 Data.lua 里的原始顺序（用原索引做次排序键）。
+        local function SortWeight(f)
+            if f.reqFaction == "Alliance" then return 1 end
+            if f.reqFaction == "Horde" then return 2 end
+            return 3
+        end
+        local sorted = {}
+        for i, faction in ipairs(previewClassData.factions) do
+            sorted[#sorted + 1] = { faction = faction, index = i }
+        end
+        table.sort(sorted, function(a, b)
+            local wa, wb = SortWeight(a.faction), SortWeight(b.faction)
+            if wa ~= wb then return wa < wb end
+            return a.index < b.index
+        end)
+
+        local count = #sorted
         local selectedID = previewData and previewData.id or AP_DB.flavor.previewFaction
         local containerWidth = factionTabContainer:GetWidth()
         local avail = containerWidth - TAB_GAP * (count - 1)
 
         -- 第一遍：按文字实际宽度算出每个按钮需要多宽（"月之女祭司"这类长名字不会再被截断）
         local widths, textWidths, sum = {}, {}, 0
-        for i, faction in ipairs(previewClassData.factions) do
+        for i = 1, count do
+            local faction = sorted[i].faction
             local tab = AcquireTab(i)
             local fs = tab:GetFontString()
             if fs and tab.apFontPath then
@@ -2022,7 +2040,8 @@ local function RefreshFactionTabs(previewData, previewClassData)
         local x = (containerWidth - total) / 2 -- 整行在容器内居中
 
         -- 第二遍：定位、上色、绑定点击
-        for i, faction in ipairs(previewClassData.factions) do
+        for i = 1, count do
+            local faction = sorted[i].faction
             local tab = tabPool[i]
             tab:SetWidth(widths[i])
             local fs = tab:GetFontString()

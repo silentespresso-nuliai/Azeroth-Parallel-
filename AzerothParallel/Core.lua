@@ -213,6 +213,15 @@ local function SelectTab(index)
             print("|cffffd700[AP]|r 第五年（5 级）才能选择职业流派。")
             return
         end
+
+        -- 每次进入职业流派页都回到自己的主流派，不保留上次预览。
+        -- 页内的流派预览按钮仍然有效，只有重新进入这一页时才重置。
+        if AP_DB and AP_DB.flavor
+            and AP_DB.flavor.currentClass and AP_DB.flavor.currentFaction then
+            AP_DB.flavor.previewClass = AP_DB.flavor.currentClass
+            AP_DB.flavor.previewFaction = AP_DB.flavor.currentFaction
+            if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+        end
     end
 
     -- 核心培养书签第十五年才解锁；未解锁时照常进入并显示占位，
