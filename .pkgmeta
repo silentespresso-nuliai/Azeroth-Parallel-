@@ -9,4 +9,6 @@ ignore:
   - README.md
   - .gitignore
   - "**/*.md"
+  - "*.md"
+  - CHANGELOG.md
   - "Media/sounds/cat2.ogg"
