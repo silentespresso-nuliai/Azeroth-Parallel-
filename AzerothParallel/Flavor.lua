@@ -1404,7 +1404,8 @@ newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning,
         newUI.boostRep:Hide()
         newUI.boostCore:Hide()
         newUI.boostHit:Hide()
-    elseif AP_GetFateBoostDetail then
+    elseif AP_GetFateBoostDetail and isOwn then
+        -- 只有自己的主流派才显示这两行，预览/兼修/叛逃时隐藏
         local boost = AP_GetFateBoostDetail()
         local hasRep = boost.rep.total ~= 0
         local hasCore = boost.core.total ~= 0

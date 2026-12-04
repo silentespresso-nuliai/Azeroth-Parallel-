@@ -4721,7 +4721,8 @@ local function NewFateRow(index, color)
         edgeSize = 8,
         insets = { left = 2, right = 2, top = 2, bottom = 2 },
     })
-    row:SetBackdropColor(0, 0, 0, 0) -- 不要背景
+    -- 五个条目统一用和左侧雷达图一致的米白底
+    row:SetBackdropColor(0.96, 0.88, 0.66, 0.95)
     row:SetBackdropBorderColor(color[1], color[2], color[3], 1)
     row.color = color
     return row
@@ -4808,7 +4809,10 @@ function AP_RefreshBirthTraitBox()
         traitHalo:Show()
         traitPulse:Show()
     end
-    local w = math.min(ROW_W, math.max(70, traitText:GetStringWidth() + 8))
+    -- 按字数给框宽：每个字 16px + 内边距，避免 2 字和 4 字被压成同样宽
+    local displayName = trait and trait.name or "命中注定"
+    local charCount = math.max(1, math.ceil(#displayName / 3))
+    local w = math.min(ROW_W, 14 + charCount * 16)
     traitRow:SetWidth(w)
 end
 AP_RefreshBirthTraitBox()
