@@ -347,12 +347,12 @@ local aboutPage = AP_Panels[1].LeftPage
 -- 如果以后自己改了下面 BRAND 里的内容，用 /AP brand 取新签名，替换 BRAND_SIGNATURE。
 local BRAND = {
     author = "怒里哀",
-    statement = "原创声明：本插件为「怒里哀」原创作品，仅供角色扮演娱乐使用。未经作者许可请勿用于商业售卖或付费整合包。",
+    statement = "原创声明：本插件为「怒里哀」原创作品，仅供角色扮演娱乐使用。未经作者许可请勿用于商业售卖或付费整合包",
     nga = "https://bbs.nga.cn/read.php?tid=47965408",
     xhs = "https://xhslink.cn/o/6OToP5OQrkn",
 }
 local BRAND_SALT = "AP-nuliai-2026"
-local BRAND_SIGNATURE = "7d18a050"
+local BRAND_SIGNATURE = "3825f805"
 
 local function BrandHash(text)
     local h = 5381
