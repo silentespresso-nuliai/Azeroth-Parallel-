@@ -1298,6 +1298,59 @@ newUI.rightDivider:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -68)
 newUI.rightDivider:SetVertexColor(THEME.line[1], THEME.line[2], THEME.line[3], 0.8)
 newUI.rightDivider:Hide()
 
+-- 分割线下面两行：流派声望 / 核心修炼的速度加成（原本在灵魂武器页显示）
+newUI.boostRep = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+newUI.boostRep:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -76)
+newUI.boostRep:SetFont(newUI.boostRep:GetFont(), 13, "")
+newUI.boostRep:SetTextColor(0.85, 0.65, 0.15)
+newUI.boostRep:Hide()
+
+newUI.boostCore = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+newUI.boostCore:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -94)
+newUI.boostCore:SetFont(newUI.boostCore:GetFont(), 13, "")
+newUI.boostCore:SetTextColor(0.85, 0.65, 0.15)
+newUI.boostCore:Hide()
+
+-- 两行加成的鼠标提示区域：悬停时拆成「天赋 / 抉择」显示
+local function BoostPercent(v)
+    return math.floor(v * 100 + 0.5) .. "%"
+end
+local function BoostSigned(v)
+    return (v > 0 and "+" or "") .. BoostPercent(v)
+end
+
+newUI.boostHit = CreateFrame("Frame", nil, RightPage)
+newUI.boostHit:SetSize(240, 42)
+newUI.boostHit:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 28, -72)
+newUI.boostHit:EnableMouse(true)
+newUI.boostHit:Hide()
+newUI.boostHit:SetScript("OnEnter", function(self)
+    if not AP_GetFateBoostDetail then return end
+    local d = AP_GetFateBoostDetail()
+    local trait = AP_GetBirthTrait and AP_GetBirthTrait()
+    local traitName = (trait and trait.name) or "天赋"
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("命运加速", 0.85, 0.65, 0.15)
+    GameTooltip:AddLine("流派声望 " .. BoostSigned(d.rep.total), 0.85, 0.65, 0.15, true)
+    if d.rep.talent ~= 0 then
+        GameTooltip:AddLine("  天赋·" .. traitName .. " " .. BoostSigned(d.rep.talent), 0.92, 0.86, 0.72, true)
+    end
+    if d.rep.fate ~= 0 then
+        GameTooltip:AddLine("  抉择与奇遇 " .. BoostSigned(d.rep.fate), 0.92, 0.86, 0.72, true)
+    end
+    GameTooltip:AddLine("核心修炼 " .. BoostSigned(d.core.total), 0.85, 0.65, 0.15, true)
+    if d.core.talent ~= 0 then
+        GameTooltip:AddLine("  天赋·" .. traitName .. " " .. BoostSigned(d.core.talent), 0.92, 0.86, 0.72, true)
+    end
+    if d.core.fate ~= 0 then
+        GameTooltip:AddLine("  抉择与奇遇 " .. BoostSigned(d.core.fate), 0.92, 0.86, 0.72, true)
+    end
+    GameTooltip:Show()
+end)
+newUI.boostHit:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
 -- 新布局统一取色：有流派主题色就用主题色（目前只有德鲁伊配了），
 -- 没有就用职业色，并压暗一点，保证在米色书页上看得清。
 newUI.GetAccent = function(previewData, previewClassData)
@@ -1345,6 +1398,38 @@ newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning,
         newUI.rightState:SetText("（预览中）")
     end
     newUI.rightState:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
+
+    -- 分割线下面两行：声望 / 修炼速度加成（含命中注定的天赋加成）
+    if showingSpellBook then
+        newUI.boostRep:Hide()
+        newUI.boostCore:Hide()
+        newUI.boostHit:Hide()
+    elseif AP_GetFateBoostDetail then
+        local boost = AP_GetFateBoostDetail()
+        local hasRep = boost.rep.total ~= 0
+        local hasCore = boost.core.total ~= 0
+        if hasRep then
+            newUI.boostRep:SetText("流派声望 " .. BoostSigned(boost.rep.total))
+            newUI.boostRep:Show()
+        else
+            newUI.boostRep:Hide()
+        end
+        if hasCore then
+            newUI.boostCore:SetText("核心修炼 " .. BoostSigned(boost.core.total))
+            newUI.boostCore:Show()
+        else
+            newUI.boostCore:Hide()
+        end
+        if hasRep or hasCore then
+            newUI.boostHit:Show()
+        else
+            newUI.boostHit:Hide()
+        end
+    else
+        newUI.boostRep:Hide()
+        newUI.boostCore:Hide()
+        newUI.boostHit:Hide()
+    end
 
     -- 左页大标题：已加入才显示；预览未加入的流派不写阶位
     if joined then
@@ -2219,8 +2304,9 @@ function UI.Refresh()
             -- 介绍模式：正文从分割线下方开始
             scrollFrame:Show()
             scrollFrame:ClearAllPoints()
-            scrollFrame:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -80)
-            scrollFrame:SetSize(340, 396)
+            -- 分割线下面留出 3 行：第一行声望、第二行修炼、第三行空，再接正文
+            scrollFrame:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -128)
+            scrollFrame:SetSize(340, 348)
             scrollChild:SetWidth(320)
             descText:SetWidth(320)
             spellBookHeader:Hide()
@@ -2235,6 +2321,9 @@ function UI.Refresh()
         factionTabContainer:ClearAllPoints()
         factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -65)
         newUI.rightDivider:Hide()
+        newUI.boostRep:Hide()
+        newUI.boostCore:Hide()
+        newUI.boostHit:Hide()
         newUI.left:Hide()
         newUI.rightTitle:Hide()
         newUI.rightState:Hide()

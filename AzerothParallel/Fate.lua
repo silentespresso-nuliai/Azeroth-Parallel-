@@ -3773,6 +3773,37 @@ local function GetFateBoost()
     core = core - GetDebuff("lethargy") * 0.1
     return rep, core
 end
+-- 职业流派页要复用这个结果显示“流派声望 / 核心修炼”加成
+AP_GetFateBoost = GetFateBoost
+
+-- 流派页显示用：把“抉择/奇遇加速”和“命中注定天赋加速”分开返回。
+-- 声望天赋 = 官迷；修炼天赋 = 卷王之王 / 魔法天才。
+function AP_GetFateBoostDetail()
+    EnsureFateDB()
+    local repChoice, coreChoice = 0, 0
+    for _, lv in ipairs(CHOICE_BOOST_LEVELS) do
+        local c = AP_DB.fate.choices[lv]
+        if c then
+            if c.effect == "rep" then
+                repChoice = repChoice + 0.05
+            elseif c.effect == "core" then
+                coreChoice = coreChoice + 0.05
+            end
+        end
+    end
+    local repFate = repChoice
+        + (AP_DB.fate.opportunityRepBoost or 0)
+        + (AP_DB.fate.extraRepBoost or 0)
+    local coreFate = coreChoice
+        + (AP_DB.fate.extraCoreBoost or 0)
+        - GetDebuff("lethargy") * 0.1
+    local repTalent = (AP_GetBirthTraitRepBonus and AP_GetBirthTraitRepBonus()) or 0
+    local coreTalent = (AP_GetBirthTraitSkillBonus and AP_GetBirthTraitSkillBonus()) or 0
+    return {
+        rep = { talent = repTalent, fate = repFate, total = repTalent + repFate },
+        core = { talent = coreTalent, fate = coreFate, total = coreTalent + coreFate },
+    }
+end
 
 -- 种族初始属性：只用于设定页「命运抉择」的四属性框，不参与灵魂武器和危机判定。
 -- 键用 UnitRace 的英文 token；找不到时再按本地化种族名兜底。
@@ -3811,7 +3842,7 @@ end
 -- 命运抉择属性总值的统一计算。
 -- includeBase=false 时保持灵魂武器原来的“只算抉择加成”行为；
 -- includeBase=true 时额外加上种族初始值，供设定页四属性框使用。
-function AP_GetFateAttributeTotals(includeBase)
+function AP_GetFateAttributeTotals(includeBase, weaponOnly)
     EnsureFateDB()
     local totals, order, isMain = {}, {}, {}
     local mainPicks = {}
@@ -3820,11 +3851,15 @@ function AP_GetFateAttributeTotals(includeBase)
         local c = AP_DB.fate.choices[lv]
         if c and c.attributeName and (c.bonus or 0) > 0 then
             local name = c.attributeName
-            if not totals[name] then
-                totals[name] = 0
-                table.insert(order, name)
+            -- 8、9 级主属性属于人物本身，雷达图已经显示；
+            -- 灵魂武器只统计武器解锁（10 级）之后的加点，weaponOnly 时不重复加。
+            if not weaponOnly then
+                if not totals[name] then
+                    totals[name] = 0
+                    table.insert(order, name)
+                end
+                totals[name] = totals[name] + c.bonus
             end
-            totals[name] = totals[name] + c.bonus
             isMain[name] = true
             table.insert(mainPicks, name)
         end
@@ -3844,6 +3879,11 @@ function AP_GetFateAttributeTotals(includeBase)
 
     if AP_DB.fate.choices[20] then
         for _, name in ipairs(mainPicks) do
+            -- weaponOnly 时主属性可能还没进 totals（8、9 级没算），这里补一个 0 条目
+            if not totals[name] then
+                totals[name] = 0
+                table.insert(order, name)
+            end
             totals[name] = totals[name] + 5
         end
         for name, value in pairs(totals) do
@@ -3919,7 +3959,9 @@ function AP_GetFateAttributeTotals(includeBase)
 end
 
 local function GetWeaponAttributeLines()
-    local totals, order = AP_GetFateAttributeTotals(false)
+    -- 灵魂武器只显示武器解锁（10 级）之后通过命运抉择加的点数；
+    -- 8、9 级主属性归人物的雷达图，不重复加到武器上。
+    local totals, order = AP_GetFateAttributeTotals(false, true)
 
     -- 第 1、2 条属性跟随品质；第 3 条浮动属性绿色；第 4 条起白色
     local qualityColor
@@ -4342,25 +4384,9 @@ local function RefreshWeaponPage()
 
     weaponDescText:SetText(w.desc or "")
 
-    -- 21~24、26~29 的声望/修炼速度加成
-    local repBoost, coreBoost = GetFateBoost()
-    local boostParts = {}
-    if repBoost ~= 0 then
-        table.insert(boostParts, "声望 " .. (repBoost > 0 and "+" or "") ..
-            math.floor(repBoost * 100 + 0.5) .. "%")
-    end
-    if coreBoost ~= 0 then
-        table.insert(boostParts, "修炼 +" .. math.floor(coreBoost * 100 + 0.5) .. "%")
-    end
-    local hasBoost = #boostParts > 0
-    if hasBoost then
-        weaponBoostText:SetText(table.concat(boostParts, "　"))
-        weaponBoostText:ClearAllPoints()
-        weaponBoostText:SetPoint("TOP", weaponDescText, "BOTTOM", 0, -6)
-        weaponBoostText:Show()
-    else
-        weaponBoostText:Hide()
-    end
+    -- 声望/修炼速度加成已经移到职业流派页的分割线下面，武器页不再重复显示。
+    weaponBoostText:Hide()
+    local hasBoost = false
 
     -- 描述长了就把提示框往下让一点，并把框拉高到页面底部
     local descHeight = weaponDescText:GetStringHeight()
@@ -5036,12 +5062,8 @@ local function RefreshChoiceBoxes()
     f4:SetSize(math.max(1, left), math.max(1, top))
     f4:SetTexCoord(1, 0, 1, 0)
 
-    -- 依次连线，形成深红描边
-    for i = 1, 4 do
-        local a = points[i]
-        local b = points[i % 4 + 1]
-        SetRadarLine(radarLines[i], a[1], a[2], b[1], b[2])
-    end
+    -- 不再画深红描边：这条四边形边线在雷达图里看起来像红色相交线，已经去掉。
+    -- 属性形状仍由半透明红色填充、顶点星星和标签表示。
 
     -- 四个顶点星星
     for i = 1, 4 do
