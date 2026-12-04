@@ -637,6 +637,13 @@ local function UpdateReputationFrame()
     end
     level = math.max(1, math.min(10, level))
 
+    -- 职业流派页 → 德鲁伊新布局里的「隐藏头衔框边」：
+    -- 勾选后一律退回 1 级最素外框，不显示光晕和高阶装饰。
+    -- 存档字段由 Flavor.lua 的复选框写入；读不到就按正常等级显示。
+    if AP_DB and AP_DB.emote and AP_DB.emote.hideRankFrame then
+        level = 1
+    end
+
     if level == repFrameLevel then return end
     repFrameLevel = level
 
