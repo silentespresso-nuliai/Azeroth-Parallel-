@@ -91,12 +91,12 @@ local MEDIA = "Interface\\AddOns\\AzerothParallel\\Media\\"
 -- 别的模块（弹幕、社交、高光）想和书页统一，直接读这张表就行
 -- ------------------------------------------
 AP_Theme = {
-    media    = MEDIA,
-    ink      = { 0.20, 0.13, 0.06 },   -- 正文墨水（柔和深棕，避免发黑）
-    inkSoft  = { 0.34, 0.24, 0.13 },   -- 次要文字
-    accent   = { 0.55, 0.15, 0.10 },   -- 强调色（暗红，用于标题、选中）
-    cream    = { 1.00, 0.95, 0.82 },   -- 深色底上的浅色字
-    line     = { 0.24, 0.15, 0.07 },   -- 分割线、描边
+    media   = MEDIA,
+    ink     = { 0.20, 0.13, 0.06 },  -- 正文墨水（柔和深棕，避免发黑）
+    inkSoft = { 0.34, 0.24, 0.13 },  -- 次要文字
+    accent  = { 0.55, 0.15, 0.10 },  -- 强调色（暗红，用于标题、选中）
+    cream   = { 1.00, 0.95, 0.82 },  -- 深色底上的浅色字
+    line    = { 0.24, 0.15, 0.07 },  -- 分割线、描边
 }
 -- 方便给文字上色：AP_Theme.Paint(fontString, "ink" | "inkSoft" | "accent" | "cream")
 function AP_Theme.Paint(fs, key)
@@ -108,7 +108,7 @@ end
 -- 主窗口：一本书
 -- ------------------------------------------
 local BOOK_W, BOOK_H = 900, 650
-local TEX_SIZE = 1024   -- Book.tga 的画布大小（书在左上角 900x650）
+local TEX_SIZE = 1024 -- Book.tga 的画布大小（书在左上角 900x650）
 
 AP_MainFrame = CreateFrame("Frame", "AP_MainFrame", UIParent)
 AP_MainFrame:SetSize(BOOK_W, BOOK_H)
@@ -160,14 +160,14 @@ AP_Tabs = {}
 AP_Panels = {}
 -- 视觉顺序 → 实际面板号：核心培养（面板 4）排第三，灵魂武器（面板 3）排最后
 local tabPage = { 1, 2, 4, 3 }
-local tabNames = { "设定", "职业流派", "灵魂武器", "核心奥义" }          -- 按面板号命名
+local tabNames = { "设定", "职业流派", "灵魂武器", "核心奥义" } -- 按面板号命名
 local tabLabels = { "设定", "职业\n流派", "核心\n培养", "灵魂\n武器" } -- 按视觉顺序
 -- 颜色/花纹仍按面板号：设定 / 职业流派 / 预留 / 核心奥义
 local tabColors = {
-    { 0.70, 0.17, 0.15 },   -- 红：设定（龙纹）
-    { 0.27, 0.58, 0.34 },   -- 绿：职业流派（藤蔓）
-    { 0.48, 0.28, 0.66 },   -- 紫：灵魂武器（巴洛克卷叶）
-    { 0.56, 0.56, 0.60 },   -- 蓝灰：核心奥义 / 核心培养（星芒）
+    { 0.70, 0.17, 0.15 }, -- 红：设定（龙纹）
+    { 0.27, 0.58, 0.34 }, -- 绿：职业流派（藤蔓）
+    { 0.48, 0.28, 0.66 }, -- 紫：灵魂武器（巴洛克卷叶）
+    { 0.56, 0.56, 0.60 }, -- 蓝灰：核心奥义 / 核心培养（星芒）
 }
 
 -- 页签花纹：按用户指定的 Deco_1..4 对应关系
@@ -179,8 +179,8 @@ local tabDeco = {
 }
 
 local TAB_W, TAB_H = 46, 104
-local TAB_TUCK = 16            -- 丝带缝进书里的长度
-local TAB_POP_SELECTED = 12    -- 选中的丝带多垂下多少
+local TAB_TUCK = 16         -- 丝带缝进书里的长度
+local TAB_POP_SELECTED = 12 -- 选中的丝带多垂下多少
 local TAB_POP_HOVER = 6
 local TAB_X0, TAB_STEP = 110, 54
 
@@ -311,8 +311,12 @@ for i = 1, 4 do
     label:SetTextColor(1, 0.96, 0.86)
     tab.label = label
 
-    tab:SetScript("OnEnter", function(self) self.isHover = true; ApplyTabLayout(self) end)
-    tab:SetScript("OnLeave", function(self) self.isHover = false; ApplyTabLayout(self) end)
+    tab:SetScript("OnEnter", function(self)
+        self.isHover = true; ApplyTabLayout(self)
+    end)
+    tab:SetScript("OnLeave", function(self)
+        self.isHover = false; ApplyTabLayout(self)
+    end)
     tab:SetScript("OnClick", function() SelectTab(pageIndex) end)
     AP_Tabs[i] = tab
     ApplyTabLayout(tab)
@@ -343,7 +347,7 @@ local aboutPage = AP_Panels[1].LeftPage
 -- 如果以后自己改了下面 BRAND 里的内容，用 /AP brand 取新签名，替换 BRAND_SIGNATURE。
 local BRAND = {
     author = "怒里哀",
-    statement = "原创声明：本插件为「怒里哀」原创作品，仅供角色扮演娱乐使用。未经作者许可，请勿用于商业售卖或付费整合包。",
+    statement = "原创声明：本插件为「怒里哀」原创作品，仅供角色扮演娱乐使用。未经作者许可请勿用于商业售卖或付费整合包。",
     nga = "https://bbs.nga.cn/read.php?tid=47965408",
     xhs = "https://xhslink.cn/o/6OToP5OQrkn",
 }
@@ -393,7 +397,8 @@ aboutIntro:SetWidth(330)
 aboutIntro:SetJustifyH("LEFT")
 aboutIntro:SetSpacing(3)
 aboutIntro:SetFont(aboutIntro:GetFont(), 14, "")
-aboutIntro:SetText("一套面向角色扮演的界面扩展：把职业、天赋与技能的官方称呼，换成符合角色种族与流派背景的说法；并提供聊天弹幕、称谓典籍、表情动作、同好名录与高光特写。\n\n所有改动只发生在本地界面，不修改服务器数据。RP 名称与流派简称只通过插件消息，在同队/同团/同会且双方都安装插件的人之间共享；可在设定页的「奇遇社交」分页关闭。")
+aboutIntro:SetText(
+"一套面向角色扮演的界面扩展：把职业、天赋与技能的官方称呼，换成符合角色种族与流派背景的说法；并提供聊天弹幕、称谓典籍、表情动作、同好名录与高光特写。\n\n所有改动只发生在本地界面，不修改服务器数据。RP 名称与流派简称只通过插件消息，在同队/同团/同会且双方都安装插件的人之间共享；可在设定页的「奇遇社交」分页关闭。")
 AP_Theme.Paint(aboutIntro, "ink")
 
 -- 表情动作卡总开关：从右页「表情动作」分页移到这里，居左
@@ -619,6 +624,7 @@ function AP_RefreshFlavorTabLock()
     -- 核心页不拦入口，未解锁时由 Fate.lua 在页面上铺“尚未解锁”占位
     if AP_RefreshCoreLock then AP_RefreshCoreLock() end
 end
+
 AP_RefreshFlavorTabLock()
 
 -- ------------------------------------------
@@ -859,8 +865,11 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
     if cmd == "net" then
         if AP_Network and AP_Network.SetEnabled then
             local value
-            if arg == "on" then value = true
-            elseif arg == "off" then value = false end
+            if arg == "on" then
+                value = true
+            elseif arg == "off" then
+                value = false
+            end
             AP_Network.SetEnabled(value)
         else
             print("|cffffd700[AP]|r 网络模块未加载。")
