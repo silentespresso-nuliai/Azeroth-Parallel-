@@ -438,7 +438,7 @@ aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 
 -- 版本号优先从 toc 读取，读不到就用当前版本兜底
-local addonVersion = "1.0.0-beta.11-debug3"
+local addonVersion = "1.0.0-beta.12"
 if C_AddOns and C_AddOns.GetAddOnMetadata then
     local ok, v = pcall(C_AddOns.GetAddOnMetadata, "AzerothParallel", "Version")
     if ok and v then addonVersion = v end
