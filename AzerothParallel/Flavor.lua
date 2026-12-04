@@ -1323,8 +1323,17 @@ newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning,
 
     local joined = (isOwn or isLearning or isLearned) and tier ~= nil
 
-    -- 右页标题：流派名 + 状态后缀
-    newUI.rightTitle:SetText(previewData.name or "")
+    -- 右页标题：流派名 + 状态后缀。
+    -- 长名字（提里斯法守护者）会自动缩小字号，避免和右边的转投按钮挤在一起。
+    local displayName = previewData.name or ""
+    local titleSize = 24
+    if #displayName >= 21 then
+        titleSize = 19
+    elseif #displayName >= 18 then
+        titleSize = 21
+    end
+    newUI.rightTitle:SetFont(newUI.rightTitle:GetFont(), titleSize, "")
+    newUI.rightTitle:SetText(displayName)
     newUI.rightTitle:SetTextColor(cr, cg, cb)
     if isOwn then
         newUI.rightState:SetText("")
@@ -1993,7 +2002,7 @@ local function RefreshFactionTabs(previewData, previewClassData)
                 fs:SetFont(tab.apFontPath, TAB_FONT_SIZE, "")
                 fs:SetWidth(0)
             end
-            tab:SetText(faction.name)
+            tab:SetText(faction.shortName or faction.name)
             textWidths[i] = fs and fs:GetStringWidth() or 60
             widths[i] = textWidths[i] + TAB_PADDING
             sum = sum + widths[i]
@@ -2033,7 +2042,7 @@ local function RefreshFactionTabs(previewData, previewClassData)
             x = x + widths[i] + TAB_GAP
 
             -- 选中 = 流派/职业色底 + 米色字；未选 = 半透明羊皮纸底 + 墨水字
-            tab:SetText(faction.name)
+            tab:SetText(faction.shortName or faction.name)
             local ar, ag, ab = newUI.GetAccent(previewData, previewClassData)
             StyleTab(tab, selectedID == faction.id, ar, ag, ab)
 
