@@ -3839,6 +3839,177 @@ function AP_GetRaceBaseAttributes()
         { ["幸运"] = 2, ["魅力"] = 3, ["勇猛"] = 3, ["狡诈"] = 2 }
 end
 
+-- ==========================================
+-- D&D 九宫格阵营：流派默认四维加成 + 阵营判定
+-- ==========================================
+-- 这里的加成只是“流派给人的第一印象”，只进设定页雷达图；
+-- 灵魂武器、危机判定、武器属性行都不读取它。
+-- 兼修不叠加：只按当前主流派 currentFaction / 第五年记录的 faction 取一份。
+local FATE_FACTION_ATTR_BONUS = {
+    -- 德鲁伊
+    Cenarius      = { ["魅力"] = 2, ["勇猛"] = 1, ["幸运"] = 1 },
+    Runetotem     = { ["勇猛"] = 2, ["魅力"] = 1, ["幸运"] = 1 },
+    Loa           = { ["幸运"] = 2, ["狡诈"] = 1, ["勇猛"] = 1 },
+    Nightclaw     = { ["幸运"] = 2, ["勇猛"] = 1, ["魅力"] = 1 },
+    -- 圣骑士
+    SilverHand    = { ["勇猛"] = 2, ["魅力"] = 2 },
+    Sunwalker     = { ["勇猛"] = 2, ["魅力"] = 1, ["幸运"] = 1 },
+    UndeadPaladin = { ["勇猛"] = 3, ["狡诈"] = 1 },
+    LoneOath      = { ["幸运"] = 2, ["勇猛"] = 1, ["魅力"] = 1 },
+    -- 牧师
+    HolyChurch    = { ["魅力"] = 3, ["勇猛"] = 1 },
+    MoonPriestess = { ["魅力"] = 2, ["勇猛"] = 2 },
+    ShadowPriest  = { ["狡诈"] = 4, ["勇猛"] = 2 },
+    VoodooPriest  = { ["狡诈"] = 3, ["幸运"] = 1 },
+    -- 术士
+    StandardWarlock = { ["狡诈"] = 2, ["魅力"] = 1, ["幸运"] = 1 },
+    Necromancer     = { ["狡诈"] = 4, ["勇猛"] = 2 },
+    ShadowCouncil   = { ["狡诈"] = 3, ["勇猛"] = 1 },
+    SuccubusFan     = { ["狡诈"] = 4, ["勇猛"] = 2 },
+    LegionCultist   = { ["狡诈"] = 4, ["勇猛"] = 2 },
+    -- 法师
+    StandardMage     = { ["勇猛"] = 3, ["狡诈"] = 1 },
+    VioletEye        = { ["幸运"] = 1, ["魅力"] = 1, ["勇猛"] = 1, ["狡诈"] = 1 },
+    TirisfalGuardian = { ["魅力"] = 3, ["勇猛"] = 1 },
+    Magister         = { ["魅力"] = 2, ["狡诈"] = 1, ["勇猛"] = 1 },
+    WildMage         = { ["幸运"] = 3, ["狡诈"] = 1 },
+    MercenaryMage    = { ["幸运"] = 1, ["魅力"] = 1, ["勇猛"] = 1, ["狡诈"] = 1 },
+    -- 战士
+    StandardWarrior  = { ["勇猛"] = 2, ["魅力"] = 1, ["幸运"] = 1 },
+    HordeWarrior     = { ["勇猛"] = 3, ["狡诈"] = 1 },
+    MercenaryWarrior = { ["幸运"] = 1, ["魅力"] = 1, ["勇猛"] = 1, ["狡诈"] = 1 },
+    TavernBrawler    = { ["幸运"] = 2, ["勇猛"] = 2, ["狡诈"] = 1 },
+    -- 潜行者
+    SI7         = { ["勇猛"] = 3, ["狡诈"] = 1 },
+    Uncrowned   = { ["狡诈"] = 2, ["幸运"] = 2 },
+    Pirate      = { ["幸运"] = 3, ["狡诈"] = 1 },
+    Scoundrel   = { ["狡诈"] = 3, ["幸运"] = 1 },
+    -- 猎人
+    Ranger      = { ["幸运"] = 2, ["勇猛"] = 1, ["魅力"] = 1 },
+    Rifleman    = { ["勇猛"] = 3, ["狡诈"] = 1 },
+    ShadowHunter = { ["幸运"] = 2, ["狡诈"] = 1, ["勇猛"] = 1 },
+    WildHunter  = { ["幸运"] = 1, ["勇猛"] = 2, ["魅力"] = 1 },
+    Sentinel    = { ["勇猛"] = 2, ["魅力"] = 1, ["幸运"] = 1 },
+    -- 萨满祭司
+    StandardShaman = { ["魅力"] = 2, ["勇猛"] = 1, ["幸运"] = 1 },
+    EarthenRing    = { ["幸运"] = 1, ["魅力"] = 1, ["勇猛"] = 1, ["狡诈"] = 1 },
+    SpiritWalker   = { ["魅力"] = 2, ["勇猛"] = 1, ["幸运"] = 1 },
+    ShamanPriest   = { ["勇猛"] = 3, ["狡诈"] = 1 },
+    WitchDoctor    = { ["狡诈"] = 2, ["幸运"] = 1, ["魅力"] = 1 },
+    Wildhammer     = { ["勇猛"] = 2, ["幸运"] = 1, ["魅力"] = 1 },
+    Windspeaker    = { ["幸运"] = 2, ["魅力"] = 1, ["狡诈"] = 1 },
+}
+
+-- 隐藏秩序标签：只参与“守序 / 混乱”判定，不显示在雷达图上。
+-- 正数 = 天生更守序；负数 = 天生更混乱。
+local FATE_FACTION_ORDER_TAG = {
+    SilverHand = 8, Sunwalker = 8, UndeadPaladin = 8,
+    MoonPriestess = 8, StandardMage = 8, StandardWarrior = 8,
+    HordeWarrior = 8, SI7 = 8, Rifleman = 8, Sentinel = 8,
+    ShamanPriest = 8, ShadowCouncil = 8, LegionCultist = 8,
+    LoneOath = -4, VoodooPriest = -4, WildMage = -4, TavernBrawler = -4,
+    Uncrowned = -4, Pirate = -4, Scoundrel = -4, Ranger = -4,
+    WildHunter = -4, WitchDoctor = -4, Wildhammer = -4,
+}
+
+-- 九宫格文案：name 是阵营全名，title 是框里显示的短称号。
+-- color 同时用于框体描边和文字；desc 是鼠标提示里的解释，rp 是举例。
+local FATE_ALIGNMENTS = {
+    LG = { name = "守序善良", title = "正道的光",
+           color = { 0.72, 0.55, 0.16 },
+           desc = "你相信荣誉、誓言与秩序能让世界变好。保护弱者在你眼里是义务，不是可选项。",
+           rp = "圣武士、白银之手、烈日行者" },
+    NG = { name = "中立善良", title = "和平主义者",
+           color = { 0.28, 0.55, 0.28 },
+           desc = "你愿意帮人，但不想被规矩或阵营绑住。尽力而为，也量力而行。",
+           rp = "好医生、向导、圣光牧师、塞纳里奥" },
+    CG = { name = "混乱善良", title = "侠盗",
+           color = { 0.20, 0.52, 0.42 },
+           desc = "你乐于助人，却从不按套路出牌。规矩只守你心里那一条。",
+           rp = "游侠、独行誓者、夜爪德鲁伊" },
+    LN = { name = "守序中立", title = "规则机器",
+           color = { 0.26, 0.42, 0.70 },
+           desc = "你只认合同、军规和流程。对错先放一边，程序必须走完。",
+           rp = "军情七处、肯瑞托学者、哨兵" },
+    NN = { name = "绝对中立", title = "乐子人",
+           color = { 0.42, 0.40, 0.36 },
+           desc = "四维越平衡，你越懒得站队。事不关己，高高挂起；打工而已，别太认真。",
+           rp = "大地之环、自由佣兵、雇佣兵法师" },
+    CN = { name = "混乱中立", title = "海盗",
+           color = { 0.52, 0.35, 0.68 },
+           desc = "运气和狡诈是你的航海图。天下越乱，你越有活路。",
+           rp = "血帆海盗、酒馆打手、流浪奥术师" },
+    LE = { name = "守序邪恶", title = "有纪律的坏",
+           color = { 0.52, 0.12, 0.10 },
+           desc = "你坏得很有条理：有编制、有章程、有自己的规矩。为了力量，灵魂也可以开发票。",
+           rp = "暗影议会、军团信徒" },
+    NE = { name = "中立邪恶", title = "自私自利",
+           color = { 0.42, 0.16, 0.40 },
+           desc = "你没有立场，只有报价。钱给够，什么都干；良心？那是什么价位？",
+           rp = "死灵法师、魅魔常客、遗忘之影" },
+    CE = { name = "混乱邪恶", title = "纯粹的疯子",
+           color = { 0.62, 0.08, 0.08 },
+           desc = "规则、承诺、人命，在你眼里都不值一提。你不是不在乎后果，你根本不等后果。",
+           rp = "无耻混蛋、巫毒祭司" },
+}
+
+-- 阵营判定：返回 LG / NG / CG / LN / NN / CN / LE / NE / CE。
+-- 思路沿用“占比”判定：
+--   道德轴：善良方 = 魅力 + 勇猛，邪恶方 = 狡诈；
+--   秩序轴：守序方 = 勇猛 + 流派隐藏标签，混乱方 = 幸运 + 狡诈。
+-- 阈值给善良方留了余量，因为善良方天然有两项属性、邪恶方只有一项。
+local function GetFateAlignment(totals)
+    local luck    = math.max(0, totals["幸运"] or 0)
+    local charm   = math.max(0, totals["魅力"] or 0)
+    local bravery = math.max(0, totals["勇猛"] or 0)
+    local cunning = math.max(0, totals["狡诈"] or 0)
+    local total = luck + charm + bravery + cunning
+
+    -- 天残 / 四维全 0：直接绝对中立。
+    if total < 1 then return "NN" end
+
+    -- 四维极度平衡（最高和最低相差不超过 1）：也是绝对中立。
+    local hi = math.max(luck, charm, bravery, cunning)
+    local lo = math.min(luck, charm, bravery, cunning)
+    if hi - lo <= 1 then return "NN" end
+
+    -- 道德轴：只在“善良方 vs 邪恶方”之间算占比。
+    local moralTotal = charm + bravery + cunning
+    local goodRatio = moralTotal > 0 and (charm + bravery) / moralTotal or 0.5
+    local moral
+    if goodRatio >= 0.75 then
+        moral = "G"
+    elseif goodRatio <= 0.55 then
+        moral = "E"
+    else
+        moral = "N"
+    end
+
+    -- 秩序轴：守序方 vs 混乱方。
+    local fate = AP_DB and AP_DB.fate
+    local factionID = (fate and fate.choices and fate.choices[5] and fate.choices[5].faction)
+        or (AP_DB and AP_DB.flavor and AP_DB.flavor.currentFaction)
+    local orderTag = factionID and FATE_FACTION_ORDER_TAG[factionID] or 0
+    local lawful = math.max(0, bravery + orderTag)
+    local chaotic = luck + cunning
+    local orderTotal = lawful + chaotic
+    local order
+    if orderTotal <= 0 then
+        order = "N"
+    else
+        local lawfulRatio = lawful / orderTotal
+        if lawfulRatio >= 0.54 then
+            order = "L"
+        elseif lawfulRatio <= 0.30 then
+            order = "C"
+        else
+            order = "N"
+        end
+    end
+
+    return order .. moral
+end
+
 -- 命运抉择属性总值的统一计算。
 -- includeBase=false 时保持灵魂武器原来的“只算抉择加成”行为；
 -- includeBase=true 时额外加上种族初始值，供设定页四属性框使用。
@@ -3953,6 +4124,17 @@ function AP_GetFateAttributeTotals(includeBase, weaponOnly)
 
         for name, value in pairs(base) do
             totals[name] = (totals[name] or 0) + value
+        end
+
+        -- 流派默认加成：只进设定页雷达图，不参与灵魂武器和危机判定。
+        -- 兼修不叠加，只取当前主流派（第五年记录优先，其次 currentFaction）。
+        local factionID = (AP_DB.fate.choices[5] and AP_DB.fate.choices[5].faction)
+            or (AP_DB.flavor and AP_DB.flavor.currentFaction)
+        local factionBonus = factionID and FATE_FACTION_ATTR_BONUS[factionID]
+        if factionBonus then
+            for name, value in pairs(factionBonus) do
+                totals[name] = (totals[name] or 0) + value
+            end
         end
     end
     return totals, order, base
@@ -4900,6 +5082,32 @@ end)
 mainRow:SetScript("OnLeave", function() GameTooltip:Hide() end)
 fateRows[5] = mainRow
 
+-- 第六行：D&D 九宫格阵营（30 级起才显示，之前整行隐藏）
+-- 框内显示短称号（如“纯粹的疯子”），鼠标提示显示阵营全名和解释。
+local alignRow = NewFateRow(6, { 0.42, 0.40, 0.36 })
+local alignTitle = alignRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+alignTitle:SetPoint("LEFT", 4, 0)
+alignTitle:SetFont(alignTitle:GetFont(), 13, "")
+alignTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+alignRow.title = alignTitle
+alignRow:EnableMouse(true)
+alignRow:SetScript("OnEnter", function(self)
+    local info = self.alignInfo
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if info then
+        local c = info.color
+        GameTooltip:AddLine("D&D阵营：" .. info.name, c[1], c[2], c[3])
+        GameTooltip:AddLine(info.desc, 1, 1, 1, true)
+    else
+        GameTooltip:AddLine("阵营", 0.5, 0.5, 0.5)
+        GameTooltip:AddLine("30 级后才会在命运雷达上显现。", 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+end)
+alignRow:SetScript("OnLeave", function() GameTooltip:Hide() end)
+alignRow:Hide()
+fateRows[6] = alignRow
+
 -- ---------- 圆形雷达图 ----------
 local radar = CreateFrame("Frame", nil, rightPage)
 radar:SetSize(RADAR_SIZE, RADAR_SIZE)
@@ -5018,6 +5226,24 @@ local function RefreshChoiceBoxes()
     titleRow.title:SetText(mainAttr and (ATTR_TITLES[mainAttr] or mainAttr) or "尚未选择")
     titleRow.title:SetTextColor(titleColor[1], titleColor[2], titleColor[3])
     titleRow:SetWidth(math.min(ROW_W, math.max(48, titleRow.title:GetStringWidth() + 8)))
+
+    -- 第六行：30 级起显示九宫格阵营；不到 30 级整行隐藏，不占视觉位置。
+    -- 调试身份（/AP admin 开启）不受等级限制，方便低等级直接预览阵营。
+    local alignRow = fateRows[6]
+    local noLevelLock = AP_DB and AP_DB.fate and AP_DB.fate.admin
+    if (UnitLevel("player") or 0) >= 30 or noLevelLock then
+        local alignKey = GetFateAlignment(totals)
+        local info = FATE_ALIGNMENTS[alignKey] or FATE_ALIGNMENTS.NN
+        alignRow.alignInfo = info
+        alignRow.title:SetText(info.title)
+        alignRow.title:SetTextColor(info.color[1], info.color[2], info.color[3])
+        alignRow:SetBackdropBorderColor(info.color[1], info.color[2], info.color[3], 1)
+        alignRow:SetWidth(math.min(ROW_W, math.max(48, alignRow.title:GetStringWidth() + 8)))
+        alignRow:Show()
+    else
+        alignRow.alignInfo = nil
+        alignRow:Hide()
+    end
 
     -- 雷达数值
     local scaleMax = 10
@@ -6587,6 +6813,10 @@ local function NotifyLevelUp()
     if GetPendingLevel() then
         print("|cffffd700[AP]|r 你有一个新的抉择点，打开 /AP 查看。")
     end
+    -- 30 级会多出“阵营”行；面板开着时立即刷新，不用关掉重开。
+    if fateHeader and fateHeader.RefreshChoiceBoxes then
+        fateHeader.RefreshChoiceBoxes()
+    end
     RefreshFateEntries()
 end
 
@@ -6726,6 +6956,17 @@ local function RefreshDebugInfo()
     if forceRaceBtn then
         forceRaceBtn:SetText(debugLabel and "强制为预览流派" or "恢复自动识别")
     end
+
+    -- 九宫格阵营调试：显示当前真实四维和判定结果。
+    -- 这里按“当前主流派”算，不会跟着上面的预览流派按钮变。
+    local totals = AP_GetFateAttributeTotals(true)
+    local alignKey = GetFateAlignment(totals)
+    local alignInfo = FATE_ALIGNMENTS[alignKey] or FATE_ALIGNMENTS.NN
+    text = text .. "　当前阵营：" .. alignInfo.name
+    adminHint:SetText(string.format(
+        "点击等级开抉择；灰色=未实装　幸%d 魅%d 勇%d 狡%d",
+        math.floor(totals["幸运"] or 0), math.floor(totals["魅力"] or 0),
+        math.floor(totals["勇猛"] or 0), math.floor(totals["狡诈"] or 0)))
 end
 
 for i, def in ipairs(DEBUG_FACTIONS) do
@@ -7074,6 +7315,10 @@ AP_Fate = {
     ToggleAdmin = function()
         EnsureFateDB()
         AP_DB.fate.admin = not AP_DB.fate.admin
+        -- 开关调试身份后立刻刷新雷达：低等级也能马上看到阵营行。
+        if fateHeader and fateHeader.RefreshChoiceBoxes then
+            fateHeader.RefreshChoiceBoxes()
+        end
         if AP_DB.fate.admin then
             print("|cffffd700[AP]|r 命运调试身份已开启。输入 /AP fate 打开调试面板。")
         else
@@ -7113,7 +7358,11 @@ AP_Fate = {
         RefreshWeaponPage()
     end,
     IsBroken = IsBroken,
-    ShowAdmin = function() adminPanel:Show() end,
+    ShowAdmin = function()
+        adminPanel:Show()
+        -- 打开时立刻刷新一次，阵营和四维不会停留在上次的旧值。
+        RefreshDebugInfo()
+    end,
     -- 一个抉择完成后，如果还有待选，自动连续弹出下一个
     Continue = function()
         SafeAfter(0.25, function()
