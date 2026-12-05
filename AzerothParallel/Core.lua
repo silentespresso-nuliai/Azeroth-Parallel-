@@ -691,6 +691,19 @@ local function PrintDiagnostics()
         print("[AP diag] " .. tostring(text))
     end
 
+    -- 流派指针按中文名输出，不把内部英文 id 暴露给玩家
+    local function FactionLabel(classToken, factionID)
+        if factionID == true then return "已选择" end
+        if not factionID or factionID == "" then return "无" end
+        local classData = AP_FlavorData and classToken and AP_FlavorData[classToken]
+        if classData and classData.factions then
+            for _, f in ipairs(classData.factions) do
+                if f.id == factionID then return f.name end
+            end
+        end
+        return "未知"
+    end
+
     Line("===== 以下内容可整段复制 =====")
     Line("插件版本：" .. DiagGetVersion())
 
@@ -769,11 +782,11 @@ local function PrintDiagnostics()
     local fateDB = (AP_DB and AP_DB.fate) or {}
     local fate5 = fateDB.choices and fateDB.choices[5]
     Line("流派数据：职业=" .. tostring(flavorDB.currentClass)
-        .. " / 当前=" .. tostring(flavorDB.currentFaction)
+        .. " / 当前=" .. FactionLabel(flavorDB.currentClass, flavorDB.currentFaction)
         .. " / 预览职业=" .. tostring(flavorDB.previewClass)
-        .. " / 预览=" .. tostring(flavorDB.previewFaction))
-    Line("命运第五年：" .. tostring(fate5 and fate5.faction)
-        .. " / factionChosen=" .. tostring(fateDB.factionChosen))
+        .. " / 预览=" .. FactionLabel(flavorDB.previewClass, flavorDB.previewFaction))
+    Line("命运第五年：" .. FactionLabel(flavorDB.currentClass, fate5 and fate5.faction)
+        .. " / 已确定流派=" .. FactionLabel(flavorDB.currentClass, fateDB.factionChosen))
     Line("表情卡：" .. (emoteCardShown and "打开" or "关闭")
         .. " / 3D 正面形象：" .. DiagOnOff(emoteDB.showModel))
     Line("高光总开关：" .. DiagOnOff(spotDB.enabled)

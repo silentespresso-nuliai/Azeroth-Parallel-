@@ -983,7 +983,8 @@ local LEVEL_DATA = {
 --   group    = 1 级“出身”分组。德鲁伊一个流派一组；
 --              圣骑士把白银之手拆成“人类组 / 矮人组”，所以 group 和 faction 分开。
 --   faction  = 5 级真正选择的流派，和 Data.lua 里的 factions[].id 对应。
---   order    = 2 / 5 级弹窗里四张卡的固定排列顺序。
+--   order    = 2 / 5 级弹窗里流派卡的固定排列顺序；
+--              必须按「联盟 → 部落 → 中立」排列，并与 Data.lua 的 factions 顺序一致。
 local CLASS_CONFIGS = {}
 
 CLASS_CONFIGS.DRUID = {
@@ -1297,10 +1298,11 @@ CLASS_CONFIGS.PALADIN = {
 }
 
 -- ==========================================
--- 1.7 牧师：圣光牧师 / 月之女祭司 / 遗忘之影 / 巫毒祭司
+-- 1.7 牧师：圣光牧师 / 月之女祭司 / 遗忘之影 / 巫毒祭司 / 虚空隐修会
 -- ==========================================
 -- 1 级出身按种族拆成六组：人类 / 矮人 / 侏儒 / 暗夜精灵 / 亡灵 / 巨魔。
 -- 人类、矮人、侏儒都属于圣光教会，但传统不同，所以各写一组。
+-- 虚空隐修会是中立流派，1 级不出身，5 级可选。
 local PRIEST_LEVELS = {
     [1] = {
         title = "大战之后 · 第一年",
@@ -1446,6 +1448,12 @@ local PRIEST_LEVELS = {
                 textHome = "你生来便听着洛阿的鼓声长大，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一场风暴把你带到了回音群岛，洛阿的鼓声恰好为你响了一次。",
             },
+            VoidMonastery = {
+                title = "虚空静修堂的灯",
+                icon = "Interface\\Icons\\INV_Misc_Orb_03",
+                textHome = "你生来便相信光与影本是一体，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一次偶然的辩经让你走进了隐修会，那盏不灭的灯恰好为你留着。",
+            },
         },
     },
 
@@ -1478,6 +1486,12 @@ local PRIEST_LEVELS = {
                 text = "你在鼓声里与洛阿签下名字，它们笑了。",
                 alienText = "鼓声乱了半拍，洛阿没有回应。",
             },
+            VoidMonastery = {
+                title = "虚空隐修会",
+                icon = "Interface\\Icons\\INV_Misc_Orb_03",
+                text = "你在光与影的交界处坐下，两边的低语同时安静了。",
+                alienText = "交界处的光暗都绕开了你。",
+            },
         },
     },
 }
@@ -1490,13 +1504,14 @@ for lv = 8, 45 do
 end
 
 CLASS_CONFIGS.PRIEST = {
-    order = { "HolyChurch", "MoonPriestess", "ShadowPriest", "VoodooPriest" },
+    order = { "HolyChurch", "MoonPriestess", "ShadowPriest", "VoodooPriest", "VoidMonastery" },
 
     factionNames = {
         HolyChurch = "圣光牧师",
         MoonPriestess = "月之女祭司",
         ShadowPriest = "遗忘之影",
         VoodooPriest = "巫毒祭司",
+        VoidMonastery = "虚空隐修会",
     },
     -- 1 级出身组名：圣光教会三个种族各一组
     groupNames = {
@@ -1533,12 +1548,15 @@ CLASS_CONFIGS.PRIEST = {
                          desc = "杖尖缠着一段发暗的布，凑近耳边能听见很轻的声音。" },
         VoodooPriest = { name = "洛阿骨匣", type = "副手",
                          desc = "一只用兽骨和藤条编成的小匣，摇起来有细碎的响声。" },
+        VoidMonastery = { name = "共生经文", type = "法书",
+                          desc = "书页一面写圣光祷词，一面写暗影低语；翻到中间时，两边的墨迹会连成一句。" },
     },
     weaponIcons = {
         HolyChurch = "Interface\\Icons\\INV_Hammer_04",
         MoonPriestess = "Interface\\Icons\\INV_Staff_13",
         ShadowPriest = "Interface\\Icons\\INV_Wand_01",
         VoodooPriest = "Interface\\Icons\\INV_Misc_Orb_01",
+        VoidMonastery = "Interface\\Icons\\INV_Misc_Book_07",
     },
     -- 25 级绿字后替换的武器描述
     upgradeDescs = {
@@ -1546,6 +1564,7 @@ CLASS_CONFIGS.PRIEST = {
         MoonPriestess = "月痕的杖头亮起绿光，那块石头像是醒了一下。",
         ShadowPriest = "低语的杖尖浮起一缕绿光，布条里的声音清楚了一点。",
         VoodooPriest = "洛阿骨匣的缝隙里透出绿光，匣子自己响了一声。",
+        VoidMonastery = "共生经文的书页亮起绿光，光与影两面的墨迹同时浮了起来。",
     },
     -- 35 级蓝色品质：武器描述换成更沉重的写法
     legendDescs = {
@@ -1553,6 +1572,7 @@ CLASS_CONFIGS.PRIEST = {
         MoonPriestess = "月痕的绿光沉成深蓝，杖头的石头不再发凉，而是像一小片夜空。",
         ShadowPriest = "低语的绿光沉成深蓝，布条安静下来。你第一次觉得那些低语是在等你回答。",
         VoodooPriest = "洛阿骨匣的绿光沉成深蓝，匣子里的响声停了。洛阿这次没有笑。",
+        VoidMonastery = "共生经文的绿光沉成深蓝，两面的字迹在中间合拢。你合上书时，听见两种祈祷同时停下。",
     },
     -- 35 级蓝色品质：署名换成各流派代表人物的台词
     legendQuotes = {
@@ -1560,6 +1580,7 @@ CLASS_CONFIGS.PRIEST = {
         MoonPriestess = { text = "月亮不催促潮水，它只是每晚都来。", author = "泰兰德·语风" },
         ShadowPriest = { text = "在暗影里，你终于能听清自己。", author = "遗忘之影的影祭司" },
         VoodooPriest = { text = "洛阿在听，但你要先开口。", author = "沃金" },
+        VoidMonastery = { text = "光与影不是敌人，是彼此的影子。", author = "虚空隐修会的第一位修士" },
     },
     -- 第十年的故事模板
     weaponStories = {
@@ -1567,6 +1588,7 @@ CLASS_CONFIGS.PRIEST = {
         MoonPriestess = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧法杖。它不锋利，也不漂亮，只是用得顺手。你随手在杆上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
         ShadowPriest = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧魔杖。它不锋利，也不漂亮，只是用得顺手。你随手在杖上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
         VoodooPriest = "你从第一年那段「%s」的过去一路走来，身边一直带着这只旧骨匣。它不锋利，也不漂亮，只是用得顺手。你随手在匣盖上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        VoidMonastery = "你从第一年那段「%s」的过去一路走来，身边一直带着这本旧经文。它不锋利，也不漂亮，只是翻得顺手。你在扉页上写下「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
     },
     coreStory = CORE_STORY,
     levels = PRIEST_LEVELS,
@@ -1580,31 +1602,50 @@ CLASS_CONFIGS.PRIEST = {
         { label = "月之女祭司", group = "MoonPriestess",    faction = "MoonPriestess" },
         { label = "遗忘之影",   group = "ShadowPriest",     faction = "ShadowPriest" },
         { label = "巫毒祭司",   group = "VoodooPriest",     faction = "VoodooPriest" },
+        { label = "虚空隐修会", group = nil,                faction = "VoidMonastery" },
     },
 }
 
 -- ==========================================
--- 1.8 术士：契约术士 / 死灵法师 / 暗影议会 / 魅魔常客 / 军团信徒
+-- 1.8 术士：暗影密谋者 / 邪能技师 / 契约术士 / 死灵法师 / 暗影议会 / 魅魔常客 / 军团信徒
 -- ==========================================
--- 术士有 5 个流派。1 级只做三个有明确种族归属的出身组：
---   人类/侏儒 → 契约术士，兽人/巨魔 → 暗影议会，亡灵 → 死灵法师。
--- 魅魔常客、军团信徒是中立的“路上遇到”的流派，1 级没有出身组，5 级可选。
+-- 术士有 7 个流派。1 级只做四个有明确种族归属的出身组：
+--   人类 → 暗影密谋者，侏儒 → 邪能技师，兽人/巨魔 → 暗影议会，亡灵 → 死灵法师。
+-- 契约术士、魅魔常客、军团信徒是中立的“路上遇到”的流派，1 级没有出身组，5 级可选。
 local WARLOCK_LEVELS = {
     [1] = {
         title = "大战之后 · 第一年",
         prompt = "你的过去，决定你从何处出发。",
         factions = {
-            -- 人类 / 侏儒：契约术士
-            StandardWarlock = {
+            -- 人类：暗影密谋者（联盟）
+            ShadowCabalist = {
                 {
                     title = "街头的小骗子",
                     icon = "Interface\\Icons\\Spell_Shadow_ShadowBolt",
                     text = "你从小在暴风城的巷子里混，第一次用一张假契约骗到一顿饭，也第一次听见恶魔在背后笑。",
                 },
                 {
+                    title = "教会的叛逆抄写员",
+                    icon = "Interface\\Icons\\INV_Misc_Book_09",
+                    text = "你替教会抄了多年祷词，却在页边记满了那些不许问的问题。",
+                },
+                {
+                    title = "地下酒馆的掮客",
+                    icon = "Interface\\Icons\\INV_Misc_Note_01",
+                    text = "你在酒馆后门替人牵线，知道谁的秘密值多少钱，也知道什么时候该闭嘴。",
+                },
+            },
+            -- 侏儒：邪能技师（联盟）
+            FelTechnician = {
+                {
                     title = "侏儒实验室的助手",
                     icon = "Interface\\Icons\\INV_Misc_Gem_Stone_01",
                     text = "你在诺莫瑞根的实验室里打下手，亲眼见过一次失败的召唤把整间屋子烧成蓝色。",
+                },
+                {
+                    title = "废料场的发明家",
+                    icon = "Interface\\Icons\\INV_Misc_Wrench_01",
+                    text = "你从废料堆里拼出过一台会自己念咒的机器，它只爆炸过七次。",
                 },
                 {
                     title = "走投无路的学者",
@@ -1686,6 +1727,18 @@ local WARLOCK_LEVELS = {
                 textHome = "你生来便相信这世界终将燃烧，这是你无法逃避的宿命。",
                 textOutsider = "你虽然生为（你的种族），但一支军团信徒的布道恰好说中了你心里最暗的那句话。",
             },
+            ShadowCabalist = {
+                title = "地下酒馆的暗门",
+                icon = "Interface\\Icons\\INV_Misc_Note_01",
+                textHome = "你生来便习惯在人群背后交换秘密，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一次交易把你带进了那间没有招牌的酒馆，暗门恰好在你面前打开。",
+            },
+            FelTechnician = {
+                title = "爆炸实验室的火花",
+                icon = "Interface\\Icons\\INV_Misc_Wrench_01",
+                textHome = "你生来便想把所有禁忌拆开看看，这是你无法逃避的宿命。",
+                textOutsider = "你虽然生为（你的种族），但一台失控的召唤机器把你卷进了侏儒的工坊，火花恰好点亮了你的图纸。",
+            },
         },
     },
 
@@ -1724,6 +1777,18 @@ local WARLOCK_LEVELS = {
                 text = "你在火前跪下，火焰弯下腰来碰了碰你的额头。",
                 alienText = "火焰没有认你。",
             },
+            ShadowCabalist = {
+                title = "暗影密谋者",
+                icon = "Interface\\Icons\\INV_Misc_Note_01",
+                text = "你在酒馆后门签下名字，整座城的秘密同时向你低了一次头。",
+                alienText = "暗门在你面前关上了。",
+            },
+            FelTechnician = {
+                title = "邪能技师",
+                icon = "Interface\\Icons\\INV_Misc_Wrench_01",
+                text = "你把最后一颗阀门拧紧，笼子里的恶魔第一次没有挣扎。",
+                alienText = "阀门卡住了，笼子里传来很轻的嘲笑。",
+            },
         },
     },
 }
@@ -1736,37 +1801,46 @@ for lv = 8, 45 do
 end
 
 CLASS_CONFIGS.WARLOCK = {
-    order = { "StandardWarlock", "Necromancer", "ShadowCouncil", "SuccubusFan", "LegionCultist" },
+    order = { "ShadowCabalist", "FelTechnician", "Necromancer", "ShadowCouncil", "StandardWarlock", "SuccubusFan", "LegionCultist" },
 
     factionNames = {
+        ShadowCabalist = "暗影密谋者",
+        FelTechnician = "邪能技师",
         StandardWarlock = "契约术士",
         Necromancer = "死灵法师",
         ShadowCouncil = "暗影议会",
         SuccubusFan = "魅魔常客",
         LegionCultist = "军团信徒",
     },
-    -- 1 级只有三组出身，组名直接沿用流派名
+    -- 1 级出身组：人类 → 暗影密谋者，侏儒 → 邪能技师，兽人/巨魔 → 暗影议会，亡灵 → 死灵法师。
+    -- 契约术士、魅魔常客、军团信徒是中立流派，1 级不出身，5 级可选。
     groupNames = {
+        ShadowCabalist = "暗影密谋者",
+        FelTechnician = "邪能技师",
         StandardWarlock = "契约术士",
         ShadowCouncil = "暗影议会",
         Necromancer = "死灵法师",
     },
 
-    -- 种族 → 出身组：人类/侏儒共用契约术士，兽人/巨魔共用暗影议会，亡灵死灵法师
+    -- 种族 → 出身组
     raceGroups = {
-        { match = { "human", "人类" }, group = "StandardWarlock", faction = "StandardWarlock" },
-        { match = { "gnome", "侏儒" }, group = "StandardWarlock", faction = "StandardWarlock" },
+        { match = { "human", "人类" }, group = "ShadowCabalist", faction = "ShadowCabalist" },
+        { match = { "gnome", "侏儒" }, group = "FelTechnician", faction = "FelTechnician" },
         { match = { "orc", "兽人" }, group = "ShadowCouncil", faction = "ShadowCouncil" },
         { match = { "troll", "巨魔" }, group = "ShadowCouncil", faction = "ShadowCouncil" },
         { match = { "scourge", "undead", "亡灵", "被遗忘者" }, group = "Necromancer", faction = "Necromancer" },
     },
-    fallbackAlliance = "StandardWarlock",
+    fallbackAlliance = "ShadowCabalist",
     fallbackHorde = "ShadowCouncil",
 
     -- 武器类型在同一职业内不重复：
-    --   契约术士 → 法杖，死灵法师 → 匕首，暗影议会 → 单手剑，
-    --   魅魔常客 → 魔杖，军团信徒 → 副手。
+    --   暗影密谋者 → 拳套，邪能技师 → 工程锤，契约术士 → 法杖，死灵法师 → 匕首，
+    --   暗影议会 → 单手剑，魅魔常客 → 魔杖，军团信徒 → 副手。
     weapons = {
+        ShadowCabalist = { name = "暗账", type = "拳套",
+                           desc = "拳套内侧缝着一本薄薄的账册，每解决一个人就划掉一行。" },
+        FelTechnician = { name = "保险丝", type = "工程锤",
+                          desc = "一把缠满铜线和警告标签的扳手，敲下去之前最好先拔掉引信。" },
         StandardWarlock = { name = "契约之杖", type = "法杖",
                             desc = "杖身刻满了小字，最后一行是空的，留给下一次签字。" },
         Necromancer = { name = "剔骨", type = "匕首",
@@ -1779,6 +1853,8 @@ CLASS_CONFIGS.WARLOCK = {
                           desc = "一颗被封在琥珀里的邪能火种，闭上眼也能看见它在烧。" },
     },
     weaponIcons = {
+        ShadowCabalist = "Interface\\Icons\\INV_Misc_Note_01",
+        FelTechnician = "Interface\\Icons\\INV_Misc_Wrench_01",
         StandardWarlock = "Interface\\Icons\\Spell_Shadow_ShadowBolt",
         Necromancer = "Interface\\Icons\\Spell_Shadow_RaiseDead",
         ShadowCouncil = "Interface\\Icons\\Spell_Shadow_DemonicTactics",
@@ -1787,6 +1863,8 @@ CLASS_CONFIGS.WARLOCK = {
     },
     -- 25 级绿字后替换的武器描述
     upgradeDescs = {
+        ShadowCabalist = "暗账的封皮渗出绿光，账册自己翻到了空白的一页。",
+        FelTechnician = "保险丝上的铜线亮起绿光，警告标签被烤得卷了起来。",
         StandardWarlock = "契约之杖上的小字渗出一层绿光，最后一行空着的地方好像多了个名字。",
         Necromancer = "剔骨的刀刃亮起绿光，那点洗不掉的黑变得更深了。",
         ShadowCouncil = "邪誓的剑脊亮起绿光，暗绿色的光开始自己流动。",
@@ -1795,6 +1873,8 @@ CLASS_CONFIGS.WARLOCK = {
     },
     -- 35 级蓝色品质：武器描述换成更沉重的写法
     legendDescs = {
+        ShadowCabalist = "暗账的绿光沉成深蓝，账册上的名字一个接一个淡去，只剩你的笔迹。",
+        FelTechnician = "保险丝的绿光沉成深蓝，扳手不再发烫。你听见笼子里传来一声很轻的认命。",
         StandardWarlock = "契约之杖的绿光沉成深蓝，最后一行空着的地方终于写满了。你握住它时，能听见很多人在很远的地方同时签下名字。",
         Necromancer = "剔骨的绿光沉成深蓝，刀刃上的黑不再像污迹，而像一道睁开的眼缝。",
         ShadowCouncil = "邪誓的绿光沉成深蓝，剑身里那线光安静下来，像古尔丹终于闭上了眼。",
@@ -1803,6 +1883,8 @@ CLASS_CONFIGS.WARLOCK = {
     },
     -- 35 级蓝色品质：署名换成各流派代表人物的台词
     legendQuotes = {
+        ShadowCabalist = { text = "秘密不会消失，只会换个主人。", author = "暗影密谋者的账簿" },
+        FelTechnician = { text = "如果它炸了，说明数据还不够。", author = "邪能技师的实验记录" },
         StandardWarlock = { text = "力量是借来的，债总要还。但你可以先花着。", author = "契约术士的记账人" },
         Necromancer = { text = "死亡不是结束，只是换了一种姿势继续存在。", author = "死灵法师的骨匠" },
         ShadowCouncil = { text = "力量就在眼前，代价由别人来付。", author = "古尔丹" },
@@ -1811,6 +1893,8 @@ CLASS_CONFIGS.WARLOCK = {
     },
     -- 第十年的故事模板
     weaponStories = {
+        ShadowCabalist = "你从第一年那段「%s」的过去一路走来，身边一直带着这只旧拳套。它不锋利，也不漂亮，只是用得顺手。你随手在内侧刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
+        FelTechnician = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧扳手。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
         StandardWarlock = "你从第一年那段「%s」的过去一路走来，身边一直带着这根旧法杖。它不锋利，也不漂亮，只是用得顺手。你随手在杆上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
         Necromancer = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧匕首。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
         ShadowCouncil = "你从第一年那段「%s」的过去一路走来，身边一直带着这把旧剑。它不锋利，也不漂亮，只是用得顺手。你随手在剑脊上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
@@ -1823,11 +1907,13 @@ CLASS_CONFIGS.WARLOCK = {
     legendStory = "绿光没有熄灭，只是慢慢沉了下去，变成一层更深的蓝。你忽然想起一些不属于你的记忆：低语、契约上的墨迹、还有一扇没有窗的门。远处似乎有人看着你，又似乎只是风。你握紧武器——它不再是顺手的东西了。",
 
     debugFactions = {
-        { label = "契约术士", group = "StandardWarlock", faction = "StandardWarlock" },
-        { label = "暗影议会", group = "ShadowCouncil",    faction = "ShadowCouncil" },
-        { label = "死灵法师", group = "Necromancer",      faction = "Necromancer" },
-        { label = "魅魔常客", group = nil,                 faction = "SuccubusFan" },
-        { label = "军团信徒", group = nil,                 faction = "LegionCultist" },
+        { label = "暗影密谋者", group = "ShadowCabalist", faction = "ShadowCabalist" },
+        { label = "邪能技师",   group = "FelTechnician",  faction = "FelTechnician" },
+        { label = "暗影议会",   group = "ShadowCouncil",  faction = "ShadowCouncil" },
+        { label = "死灵法师",   group = "Necromancer",    faction = "Necromancer" },
+        { label = "契约术士",   group = nil,               faction = "StandardWarlock" },
+        { label = "魅魔常客",   group = nil,               faction = "SuccubusFan" },
+        { label = "军团信徒",   group = nil,               faction = "LegionCultist" },
     },
 }
 
@@ -1998,7 +2084,7 @@ end
 
 CLASS_CONFIGS.MAGE = {
     -- 紫罗兰之眼、提里斯法守护者、魔导师放在肯瑞托学者后面
-    order = { "StandardMage", "VioletEye", "TirisfalGuardian", "Magister", "WildMage", "MercenaryMage" },
+    order = { "StandardMage", "VioletEye", "WildMage", "TirisfalGuardian", "Magister", "MercenaryMage" },
 
     factionNames = {
         StandardMage = "肯瑞托学者",
@@ -2735,7 +2821,8 @@ for lv = 8, 45 do
 end
 
 CLASS_CONFIGS.HUNTER = {
-    order = { "Ranger", "Rifleman", "ShadowHunter", "WildHunter", "Sentinel" },
+    -- 游侠已改为中立、哨兵改为联盟，排序按「联盟 → 部落 → 中立」。
+    order = { "Rifleman", "Sentinel", "ShadowHunter", "Ranger", "WildHunter" },
 
     factionNames = {
         Ranger = "游侠",
@@ -2762,7 +2849,8 @@ CLASS_CONFIGS.HUNTER = {
         { match = { "orc", "兽人" }, group = "WildHunter", faction = "WildHunter" },
         { match = { "tauren", "牛头人" }, group = "WildHunter", faction = "WildHunter" },
     },
-    fallbackAlliance = "Ranger",
+    -- 游侠是中立流派，联盟兜底改走哨兵；人类/天裔的 1 级出身仍记录为游侠。
+    fallbackAlliance = "Sentinel",
     fallbackHorde = "WildHunter",
 
     -- 武器类型在同一职业内不重复：
@@ -3048,8 +3136,8 @@ end
 
 CLASS_CONFIGS.SHAMAN = {
     order = {
-        "StandardShaman", "EarthenRing", "SpiritWalker",
-        "ShamanPriest", "WitchDoctor", "Wildhammer", "Windspeaker",
+        "Wildhammer", "StandardShaman", "SpiritWalker",
+        "ShamanPriest", "WitchDoctor", "EarthenRing", "Windspeaker",
     },
 
     factionNames = {
@@ -3861,12 +3949,15 @@ local FATE_FACTION_ATTR_BONUS = {
     MoonPriestess = { ["魅力"] = 2, ["勇猛"] = 2 },
     ShadowPriest  = { ["狡诈"] = 4, ["勇猛"] = 2 },
     VoodooPriest  = { ["狡诈"] = 3, ["幸运"] = 1 },
+    VoidMonastery = { ["幸运"] = 1, ["魅力"] = 1, ["勇猛"] = 1, ["狡诈"] = 1 },
     -- 术士
     StandardWarlock = { ["狡诈"] = 2, ["魅力"] = 1, ["幸运"] = 1 },
     Necromancer     = { ["狡诈"] = 4, ["勇猛"] = 2 },
     ShadowCouncil   = { ["狡诈"] = 3, ["勇猛"] = 1 },
     SuccubusFan     = { ["狡诈"] = 4, ["勇猛"] = 2 },
     LegionCultist   = { ["狡诈"] = 4, ["勇猛"] = 2 },
+    ShadowCabalist  = { ["狡诈"] = 3, ["魅力"] = 2, ["幸运"] = 1 },
+    FelTechnician   = { ["狡诈"] = 2, ["幸运"] = 2, ["勇猛"] = 2 },
     -- 法师
     StandardMage     = { ["勇猛"] = 3, ["狡诈"] = 1 },
     VioletEye        = { ["幸运"] = 1, ["魅力"] = 1, ["勇猛"] = 1, ["狡诈"] = 1 },
@@ -3910,6 +4001,7 @@ local FATE_FACTION_ORDER_TAG = {
     LoneOath = -4, VoodooPriest = -4, WildMage = -4, TavernBrawler = -4,
     Uncrowned = -4, Pirate = -4, Scoundrel = -4, Ranger = -4,
     WildHunter = -4, WitchDoctor = -4, Wildhammer = -4,
+    ShadowCabalist = -4, FelTechnician = -4, VoidMonastery = 4,
 }
 
 -- 九宫格文案：name 是阵营全名，title 是框里显示的短称号。
@@ -4304,7 +4396,7 @@ local function BuildHometownOptions(data)
     return options
 end
 
--- 5 级：四个流派各一张卡。本族默认和第二故乡都正常，其余标记为异类。
+-- 5 级：每个流派各一张卡。本族默认和第二故乡都正常，其余标记为异类。
 local function BuildFactionOptions(data)
     EnsureFateDB()
     local C = GetClassConfig()
@@ -6711,7 +6803,7 @@ local function ShowChoice(level, factionOverride, groupOverride)
     end
 
     -- 1 级按「出身组」取三条渊源（人类 / 矮人 / 亡灵 / 兜底）；
-    -- 2、5 级按「流派」动态生成四张卡。
+    -- 2、5 级按「流派」动态生成对应数量的流派卡。
     local faction
     if level == 1 then
         faction = groupOverride or (GetPlayerRaceInfo())

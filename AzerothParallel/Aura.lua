@@ -43,8 +43,11 @@ local THEMES = {
         MoonPriestess = { name = "月华", color = { 0.65, 0.8, 1 }, styles = { "fall", "orbit" } },
         ShadowPriest = { name = "暗影", color = { 0.45, 0.2, 0.65 }, styles = { "orbit", "fall" } },
         VoodooPriest = { name = "巫毒", color = { 0.45, 0.8, 0.35 }, styles = { "rise", "orbit" } },
+        VoidMonastery = { name = "光影共生", color = { 0.72, 0.68, 0.92 }, styles = { "orbit", "fall" } },
     },
     WARLOCK = {
+        ShadowCabalist = { name = "密谋", color = { 0.5, 0.24, 0.42 }, styles = { "orbit", "pulse" } },
+        FelTechnician = { name = "邪能机械", color = { 0.55, 0.95, 0.3 }, styles = { "rise", "pulse" } },
         StandardWarlock = { name = "邪能", color = { 0.5, 0.9, 0.25 }, styles = { "rise", "orbit" } },
         Necromancer = { name = "亡骨", color = { 0.75, 0.85, 0.7 }, styles = { "fall", "rise" } },
         ShadowCouncil = { name = "暗影", color = { 0.4, 0.2, 0.6 }, styles = { "orbit", "pulse" } },
