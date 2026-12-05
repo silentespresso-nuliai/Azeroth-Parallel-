@@ -577,13 +577,17 @@ leftContent:SetPoint("TOP", LeftPage, "TOP", 0, 0)
 
 -- 角色名牌已经搬到「设定 → 命运抉择」页顶部，职业流派左页这里不再显示名字。
 
-local factionTabContainer = CreateFrame("Frame", nil, leftContent)
-factionTabContainer:SetSize(CONTENT_WIDTH, 35)
-factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -65)
-
 -- ★ 流派 Tab 按钮池：按钮只创建一次，之后每次 Refresh 复用
+-- 固定预留两行高度：一行放得下时第二行空着，所有职业的排版高度保持一致。
 local TAB_MAX_WIDTH, TAB_HEIGHT, TAB_GAP, TAB_PADDING = 110, 26, 4, 14
 local TAB_FONT_SIZE, TAB_MIN_FONT_SIZE = 13, 9
+local TAB_ROW_GAP = 4
+local TAB_ROWS = 2
+
+local factionTabContainer = CreateFrame("Frame", nil, leftContent)
+factionTabContainer:SetSize(CONTENT_WIDTH, TAB_HEIGHT * TAB_ROWS + TAB_ROW_GAP)
+factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -65)
+
 local tabPool = {}
 
 -- 选中 / 未选中的样式：选中 = 暗红底 + 米色字；未选 = 半透明羊皮纸底 + 墨水字
@@ -1155,13 +1159,36 @@ end
 -- 不会触发 Lua 5.1「单个函数最多 60 个 upvalue」的限制。
 local newUI = {}
 
+-- 流派阵营徽记：按 reqFaction 自动分配；中立里的跨阵营合作组织用「共击」。
+-- 以后新增流派不需要额外配置，除非它属于「联盟 + 部落携手」这一类。
+newUI.emblemTexture = {
+    Alliance = "Interface\\AddOns\\AzerothParallel\\Media\\class\\emblem_lm.tga",
+    Horde    = "Interface\\AddOns\\AzerothParallel\\Media\\class\\emblem_bl.tga",
+    Neutral  = "Interface\\AddOns\\AzerothParallel\\Media\\class\\emblem_neutral.tga",
+    Together = "Interface\\AddOns\\AzerothParallel\\Media\\class\\emblem_together.tga",
+}
+newUI.togetherIDs = {
+    EarthenRing = true,      -- 大地之环：跨阵营萨满组织
+    TirisfalGuardian = true, -- 提里斯法守护者：跨种族秘密组织
+    VoidMonastery = true,    -- 虚空隐修会：收留所有信仰与派系
+}
+
 -- ---------- 左页：阶位时间线 ----------
 -- 容器挂在流派 Tab 下方；Tab 本身不在这里，仍然复用上面那一排。
 newUI.left = CreateFrame("Frame", nil, LeftPage)
 newUI.left:SetSize(CONTENT_WIDTH, 440)
--- 上移到流派 Tab 下方：让“已加入”和“预览”两种状态的第一个阶位都在同一高度
-newUI.left:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -52)
+-- 挂在两行流派 Tab 下方：Tab 固定占两行，所以阶位区整体下移一行。
+-- 让“已加入”和“预览”两种状态的第一个阶位都在同一高度。
+newUI.left:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -82)
 newUI.left:Hide()
+
+-- 阵营徽记贴在右页右下角，作为底纹；正文文字在它上面，不影响阅读。
+-- 主流派与兼修流派不显示（在 UI.Refresh 里控制）。
+newUI.factionEmblem = RightPage:CreateTexture(nil, "ARTWORK")
+newUI.factionEmblem:SetSize(200, 200)
+newUI.factionEmblem:SetPoint("BOTTOMRIGHT", RightPage, "BOTTOMRIGHT", -8, 8)
+newUI.factionEmblem:SetAlpha(0.55)
+newUI.factionEmblem:Hide()
 
 newUI.tierCaption = newUI.left:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 newUI.tierCaption:SetPoint("TOPLEFT", 0, 0)
@@ -2093,10 +2120,9 @@ local function RefreshFactionTabs(previewData, previewClassData)
         local count = #sorted
         local selectedID = previewData and previewData.id or AP_DB.flavor.previewFaction
         local containerWidth = factionTabContainer:GetWidth()
-        local avail = containerWidth - TAB_GAP * (count - 1)
 
-        -- 第一遍：按文字实际宽度算出每个按钮需要多宽（"月之女祭司"这类长名字不会再被截断）
-        local widths, textWidths, sum = {}, {}, 0
+        -- 第一遍：一律用流派全名量宽度，不再用 shortName 截短。
+        local widths, textWidths = {}, {}
         for i = 1, count do
             local faction = sorted[i].faction
             local tab = AcquireTab(i)
@@ -2106,57 +2132,88 @@ local function RefreshFactionTabs(previewData, previewClassData)
                 fs:SetFont(tab.apFontPath, TAB_FONT_SIZE, "")
                 fs:SetWidth(0)
             end
-            tab:SetText(faction.shortName or faction.name)
+            tab:SetText(faction.name)
             textWidths[i] = fs and fs:GetStringWidth() or 60
             widths[i] = textWidths[i] + TAB_PADDING
-            sum = sum + widths[i]
         end
 
-        -- 放不下就等比缩小；有富余就平均加宽（单个按钮不超过 TAB_MAX_WIDTH）
-        if sum > avail then
-            local scale = avail / sum
-            for i = 1, count do widths[i] = widths[i] * scale end
-        else
-            local extra = (avail - sum) / count
-            for i = 1, count do widths[i] = math.min(TAB_MAX_WIDTH, widths[i] + extra) end
+        -- 第 from~to 个按钮排成一行的总宽度（含按钮间距）
+        local function RowWidth(from, to)
+            local width = 0
+            for i = from, to do width = width + widths[i] end
+            return width + TAB_GAP * math.max(0, to - from)
         end
 
-        local total = TAB_GAP * (count - 1)
-        for i = 1, count do total = total + widths[i] end
-        local x = (containerWidth - total) / 2 -- 整行在容器内居中
-
-        -- 第二遍：定位、上色、绑定点击
-        for i = 1, count do
-            local faction = sorted[i].faction
-            local tab = tabPool[i]
-            tab:SetWidth(widths[i])
-            local fs = tab:GetFontString()
-            if fs then
-                -- 按钮被压窄、放不下标准字号时，自动缩小字号（最小 TAB_MIN_FONT_SIZE），不再出现 "..."
-                local space = widths[i] - 6
-                local size = TAB_FONT_SIZE
-                if textWidths[i] > space then
-                    size = math.max(TAB_MIN_FONT_SIZE, math.floor(TAB_FONT_SIZE * space / textWidths[i]))
+        -- 分行规则：
+        --   1. 一行放得下 → 全部放在第一行，第二行留空；
+        --   2. 一行放不下 → 在顺序不变的前提下，找一个左右最平衡的切分点分两行；
+        --   3. 两行都还放不下 → 整体等比缩小（字号跟着缩），保证全名不被截断。
+        -- 容器高度固定为两行，第二行空着也保留，所以所有职业的排版高度一致。
+        local split = count
+        if count > 1 and RowWidth(1, count) > containerWidth then
+            local bestMax = math.huge
+            for k = 1, count - 1 do
+                local rowMax = math.max(RowWidth(1, k), RowWidth(k + 1, count))
+                if rowMax < bestMax then
+                    bestMax = rowMax
+                    split = k
                 end
-                if tab.apFontPath then fs:SetFont(tab.apFontPath, size, "") end
-                fs:SetWidth(widths[i] - 2)
+            end
+            if bestMax > containerWidth then
+                local scale = containerWidth / bestMax
+                for i = 1, count do widths[i] = widths[i] * scale end
+            end
+        end
+
+        -- 第二遍：逐行居中定位、上色、绑定点击
+        local rowY = 0
+        for row = 1, TAB_ROWS do
+            local from, to
+            if row == 1 then
+                from, to = 1, split
+            else
+                from, to = split + 1, count
             end
 
-            tab:ClearAllPoints()
-            tab:SetPoint("TOPLEFT", factionTabContainer, "TOPLEFT", x, 0)
-            x = x + widths[i] + TAB_GAP
+            local rowWidth = 0
+            for i = from, to do rowWidth = rowWidth + widths[i] end
+            rowWidth = rowWidth + TAB_GAP * math.max(0, to - from)
+            local x = (containerWidth - rowWidth) / 2 -- 每行单独在容器内居中
 
-            -- 选中 = 流派/职业色底 + 米色字；未选 = 半透明羊皮纸底 + 墨水字
-            tab:SetText(faction.shortName or faction.name)
-            local ar, ag, ab = newUI.GetAccent(previewData, previewClassData)
-            StyleTab(tab, selectedID == faction.id, ar, ag, ab)
+            for i = from, to do
+                local faction = sorted[i].faction
+                local tab = tabPool[i]
+                tab:SetWidth(widths[i])
+                local fs = tab:GetFontString()
+                if fs then
+                    -- 按钮被压窄时自动缩小字号（最小 TAB_MIN_FONT_SIZE），文字本身不截断
+                    local space = widths[i] - 6
+                    local size = TAB_FONT_SIZE
+                    if textWidths[i] > space then
+                        size = math.max(TAB_MIN_FONT_SIZE, math.floor(TAB_FONT_SIZE * space / textWidths[i]))
+                    end
+                    if tab.apFontPath then fs:SetFont(tab.apFontPath, size, "") end
+                    fs:SetWidth(widths[i] - 2)
+                end
 
-            tab:SetScript("OnClick", function()
-                AP_DB.flavor.previewFaction = faction.id
-                UI.Refresh()
-            end)
+                tab:ClearAllPoints()
+                tab:SetPoint("TOPLEFT", factionTabContainer, "TOPLEFT", x, rowY)
+                x = x + widths[i] + TAB_GAP
 
-            tab:Show()
+                -- 选中 = 流派/职业色底 + 米色字；未选 = 半透明羊皮纸底 + 墨水字
+                tab:SetText(faction.name)
+                local ar, ag, ab = newUI.GetAccent(previewData, previewClassData)
+                StyleTab(tab, selectedID == faction.id, ar, ag, ab)
+
+                tab:SetScript("OnClick", function()
+                    AP_DB.flavor.previewFaction = faction.id
+                    UI.Refresh()
+                end)
+
+                tab:Show()
+            end
+
+            rowY = rowY - (TAB_HEIGHT + TAB_ROW_GAP)
         end
     end
 end
@@ -2239,6 +2296,24 @@ function UI.Refresh()
         spellBookBtn:Hide()
         auraPreviewBtn:Hide()
         newUI.left:Show()
+
+        -- 阵营徽记：主流派和兼修流派不显示，预览其他流派时按阵营显示。
+        local emblemFaction = previewData.reqFaction
+        if emblemFaction == "Neutral" and newUI.togetherIDs[previewData.id] then
+            emblemFaction = "Together"
+        end
+        local isOwnFaction = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+            and previewData.id == AP_DB.flavor.currentFaction)
+        local isLearnedFaction = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+            and (AP_DB.flavor.learnFaction == previewData.id
+                or (AP_DB.flavor.learnedFactions and AP_DB.flavor.learnedFactions[previewData.id])))
+        if showingSpellBook or isOwnFaction or isLearnedFaction then
+            newUI.factionEmblem:Hide()
+        else
+            newUI.factionEmblem:SetTexture(newUI.emblemTexture[emblemFaction]
+                or newUI.emblemTexture.Neutral)
+            newUI.factionEmblem:Show()
+        end
 
         -- 流派 Tab 抬到和右页标题同一水平
         factionTabContainer:ClearAllPoints()
