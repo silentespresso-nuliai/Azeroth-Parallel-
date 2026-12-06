@@ -188,19 +188,28 @@ function AP_GetBirthTrait()
     return id and AP_BirthTraits[id] or nil
 end
 
+-- 第二命中注定：第 40 年抉择完成后翻开的天赋
+function AP_GetSecondBirthTrait()
+    local id = AP_DB and AP_DB.fate and AP_DB.fate.secondBirthTrait
+    return id and AP_BirthTraits[id] or nil
+end
+
 function AP_GetBirthTraitSkillBonus()
     local t = AP_GetBirthTrait()
-    return t and t.skill or 0
+    local s = AP_GetSecondBirthTrait()
+    return (t and t.skill or 0) + (s and s.skill or 0)
 end
 
 function AP_GetBirthTraitRepBonus()
     local t = AP_GetBirthTrait()
-    return t and t.rep or 0
+    local s = AP_GetSecondBirthTrait()
+    return (t and t.rep or 0) + (s and s.rep or 0)
 end
 
 function AP_GetBirthTraitDurabilityBonus()
     local t = AP_GetBirthTrait()
-    return t and t.durability or 0
+    local s = AP_GetSecondBirthTrait()
+    return (t and t.durability or 0) + (s and s.durability or 0)
 end
 
 function AP_IsCrippledTrait()
@@ -268,6 +277,35 @@ function AP_EnsureBirthTrait()
             AP_DB.fate.durability = 10 + trait.durability
         end
     end
+    return chosen
+end
+
+-- 第二命中注定：同一池子随机，排除 1 级已抽；天残/大器晚成不进入第二池。
+function AP_EnsureSecondBirthTrait()
+    EnsureFateDB()
+    local existing = AP_DB.fate.secondBirthTrait
+    if existing and AP_BirthTraits[existing] then return existing end
+
+    local classToken = (AP_DB.flavor and AP_DB.flavor.currentClass)
+        or select(2, UnitClass("player"))
+    local firstID = AP_DB.fate.birthTrait
+    local pool = {}
+    for _, id in ipairs(AP_BirthTraitUniversal) do
+        if id ~= "crippled" and id ~= "latebloom" and id ~= firstID then
+            pool[#pool + 1] = id
+        end
+    end
+    local extra = classToken and AP_BirthTraitByClass[classToken]
+    if extra then
+        for _, id in ipairs(extra) do
+            if id ~= firstID then pool[#pool + 1] = id end
+        end
+    end
+    if #pool == 0 then pool = { "favored" } end
+
+    local chosen = pool[math.random(#pool)]
+    AP_DB.fate.secondBirthTrait = chosen
+    AP_DB.fate.secondBirthTraitRevealed = true
     return chosen
 end
 
@@ -4329,6 +4367,14 @@ function AP_GetFateAttributeTotals(includeBase, weaponOnly)
             end
         end
 
+        -- 第二命中注定的四维加成
+        local secondTrait = AP_GetSecondBirthTrait and AP_GetSecondBirthTrait()
+        if secondTrait and secondTrait.attr then
+            for name, value in pairs(secondTrait.attr) do
+                totals[name] = (totals[name] or 0) + value
+            end
+        end
+
         -- 大器晚成：初始为 0，每升一级四维各 +1（1 级时为 0）
         if trait and trait.latebloom then
             local growth = math.max(0, (UnitLevel("player") or 1) - 1)
@@ -5284,11 +5330,8 @@ function AP_RefreshBirthTraitBox()
         traitHalo:Show()
         traitPulse:Show()
     end
-    -- 按字数给框宽：每个字 16px + 内边距，避免 2 字和 4 字被压成同样宽
-    local displayName = trait and trait.name or "命中注定"
-    local charCount = math.max(1, math.ceil(#displayName / 3))
-    local w = math.min(ROW_W, 14 + charCount * 16)
-    traitRow:SetWidth(w)
+    -- 所有资质/条目框统一宽度，避免长短不一
+    traitRow:SetWidth(ROW_W)
 end
 AP_RefreshBirthTraitBox()
 
@@ -5401,6 +5444,83 @@ alignRow:SetScript("OnLeave", function() GameTooltip:Hide() end)
 alignRow:Hide()
 fateRows[6] = alignRow
 
+-- 第七行：第二次命中注定（第 40 年抉择完成后出现）
+local secondTraitRow = NewFateRow(7, TRAIT_GOLD)
+local secondTraitText = secondTraitRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+secondTraitText:SetPoint("LEFT", 4, 0)
+secondTraitText:SetFont(secondTraitText:GetFont(), 13, "")
+secondTraitRow.title = secondTraitText
+secondTraitText:SetText("逆天改命")
+secondTraitRow:Hide()
+
+-- 未翻开时的金色脉动，和 1 级的「命中注定」保持一致
+local secondTraitGlow = secondTraitRow:CreateTexture(nil, "BACKGROUND")
+secondTraitGlow:SetTexture("Interface\\Buttons\\WHITE8x8")
+secondTraitGlow:SetAllPoints()
+secondTraitGlow:SetBlendMode("ADD")
+secondTraitGlow:SetVertexColor(1, 0.90, 0.32, 1)
+secondTraitGlow:Hide()
+
+local secondTraitPulse = CreateFrame("Frame", nil, secondTraitRow)
+secondTraitPulse:SetScript("OnUpdate", function()
+    local t = GetTime()
+    local wave = 0.5 + 0.5 * math.sin(t * (2 * math.pi / 1.1))
+    secondTraitGlow:SetAlpha(0.25 + 0.35 * wave)
+end)
+secondTraitPulse:Hide()
+
+function AP_RefreshSecondTraitBox()
+    local unlocked = AP_DB and AP_DB.fate and AP_DB.fate.choices
+        and AP_DB.fate.choices[40]
+    if not unlocked then
+        secondTraitRow:Hide()
+        secondTraitPulse:Hide()
+        return
+    end
+    secondTraitRow:Show()
+    local trait = AP_GetSecondBirthTrait and AP_GetSecondBirthTrait()
+    if trait then
+        local c = { 0.78, 0.58, 0.14 }
+        secondTraitText:SetText(trait.name)
+        secondTraitText:SetTextColor(c[1], c[2], c[3])
+        secondTraitRow:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+        secondTraitRow:SetWidth(ROW_W)
+        secondTraitGlow:Hide()
+        secondTraitPulse:Hide()
+    else
+        secondTraitText:SetText("逆天改命")
+        secondTraitText:SetTextColor(TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3])
+        secondTraitRow:SetBackdropBorderColor(TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3], 1)
+        secondTraitRow:SetWidth(ROW_W)
+        secondTraitGlow:Show()
+        secondTraitPulse:Show()
+    end
+end
+
+secondTraitRow:EnableMouse(true)
+secondTraitRow:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("逆天改命", TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3])
+    local trait = AP_GetSecondBirthTrait and AP_GetSecondBirthTrait()
+    if trait then
+        GameTooltip:AddLine("【" .. trait.name .. "】", 1, 0.9, 0.3)
+        GameTooltip:AddLine("效果：" .. trait.effect, 1, 1, 1, true)
+        GameTooltip:AddLine(trait.text, 0.88, 0.84, 0.75, true)
+    else
+        GameTooltip:AddLine("第四十年，命运又写下了一行字。", 1, 1, 1, true)
+        GameTooltip:AddLine("点击后翻开。", 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+end)
+secondTraitRow:SetScript("OnLeave", function() GameTooltip:Hide() end)
+secondTraitRow:SetScript("OnMouseUp", function(self, button)
+    if button == "LeftButton" and AP_ShowSecondTraitCard then
+        GameTooltip:Hide()
+        AP_ShowSecondTraitCard()
+    end
+end)
+AP_RefreshSecondTraitBox()
+
 -- ---------- 圆形雷达图 ----------
 local radar = CreateFrame("Frame", nil, rightPage)
 radar:SetSize(RADAR_SIZE, RADAR_SIZE)
@@ -5506,7 +5626,7 @@ local function RefreshChoiceBoxes()
     for i = 1, 3 do
         local row = fateRows[i + 1]
         row.value:SetText(ChoiceBoxValue(AP_DB.fate.choices[rowLevels[i]]))
-        row:SetWidth(math.min(ROW_W, math.max(48, row.value:GetStringWidth() + 8)))
+        row:SetWidth(ROW_W)
     end
 
     -- 第五行：第一主属性（第八年选择）的称号
@@ -5518,7 +5638,7 @@ local function RefreshChoiceBoxes()
     titleRow:SetBackdropBorderColor(titleColor[1], titleColor[2], titleColor[3], 1)
     titleRow.title:SetText(mainAttr and (ATTR_TITLES[mainAttr] or mainAttr) or "尚未选择")
     titleRow.title:SetTextColor(titleColor[1], titleColor[2], titleColor[3])
-    titleRow:SetWidth(math.min(ROW_W, math.max(48, titleRow.title:GetStringWidth() + 8)))
+    titleRow:SetWidth(ROW_W)
 
     -- 第六行：完成 30 级奇遇后才显示九宫格阵营；清空抉择后会重新隐藏。
     -- 调试身份（/AP admin 开启）不受等级限制，但仍要求 30 级记录存在。
@@ -5533,7 +5653,7 @@ local function RefreshChoiceBoxes()
         alignRow.title:SetText(info.title)
         alignRow.title:SetTextColor(info.color[1], info.color[2], info.color[3])
         alignRow:SetBackdropBorderColor(info.color[1], info.color[2], info.color[3], 1)
-        alignRow:SetWidth(math.min(ROW_W, math.max(48, alignRow.title:GetStringWidth() + 8)))
+        alignRow:SetWidth(ROW_W)
         if historyMode then alignRow:Hide() else alignRow:Show() end
     else
         alignRow.alignInfo = nil
@@ -5595,6 +5715,9 @@ local function RefreshChoiceBoxes()
         radarDots[i]:ClearAllPoints()
         radarDots[i]:SetPoint("CENTER", radar, "TOPLEFT", points[i][1], -points[i][2])
     end
+
+    -- 第二命中注定框：第 40 年抉择完成后才出现
+    if AP_RefreshSecondTraitBox then AP_RefreshSecondTraitBox() end
 end
 
 RefreshChoiceBoxes()
@@ -5630,6 +5753,7 @@ local function SetHistoryMode(on)
         for i = 1, 6 do
             if fateRows[i] then fateRows[i]:Hide() end
         end
+        if secondTraitRow then secondTraitRow:Hide() end
         backToPanelBtn:Show()
         historyScroll:Show()
         AlignHistoryScroll()
@@ -7719,6 +7843,8 @@ clearBtn:SetScript("OnClick", function()
     -- 调试清空连出生资质一起重置，回到「命中注定」重新算命
     AP_DB.fate.birthTrait = nil
     AP_DB.fate.birthTraitRevealed = nil
+    AP_DB.fate.secondBirthTrait = nil
+    AP_DB.fate.secondBirthTraitRevealed = nil
     AP_DB.fate.choices = {}
     AP_DB.fate.conversions = {}
     AP_DB.fate.eventRolls = {}
@@ -7758,6 +7884,7 @@ clearBtn:SetScript("OnClick", function()
     RefreshPendingEntry()
     RefreshHistory()
     if AP_RefreshBirthTraitBox then AP_RefreshBirthTraitBox() end
+    if AP_RefreshSecondTraitBox then AP_RefreshSecondTraitBox() end
     -- 清空后立刻刷新书签、核心页锁层和人物卡小图标，不用重载界面
     if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
     if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
@@ -7870,6 +7997,7 @@ birthConfirm:SetPoint("BOTTOM", birthCard, "BOTTOM", 0, 18)
 
 local birthBookWasShown = false
 local birthPhase = "ask"
+local birthMode = "first" -- first=出生资质，second=第 40 年的第二命中注定
 
 local function SetBirthTitle(rolling)
     birthTitle:ClearAllPoints()
@@ -7896,7 +8024,7 @@ local function RenderBirthAsk()
     birthResult:Hide()
     birthEffect:Hide()
     birthFlavor:Hide()
-    birthConfirm:SetText("算命")
+    birthConfirm:SetText(birthMode == "second" and "逆天改命" or "算命")
     birthConfirm:Show()
     birthPhase = "ask"
 end
@@ -7912,10 +8040,19 @@ birthConfirm:SetScript("OnClick", function()
     end
     if birthPhase ~= "ask" then return end
 
-    local trait = AP_GetBirthTrait and AP_GetBirthTrait()
-    if not trait then
-        AP_EnsureBirthTrait()
-        trait = AP_GetBirthTrait()
+    local trait
+    if birthMode == "second" then
+        trait = AP_GetSecondBirthTrait and AP_GetSecondBirthTrait()
+        if not trait then
+            AP_EnsureSecondBirthTrait()
+            trait = AP_GetSecondBirthTrait()
+        end
+    else
+        trait = AP_GetBirthTrait and AP_GetBirthTrait()
+        if not trait then
+            AP_EnsureBirthTrait()
+            trait = AP_GetBirthTrait()
+        end
     end
     if not trait then return end
 
@@ -7932,7 +8069,11 @@ birthConfirm:SetScript("OnClick", function()
     local function Reveal()
         if not trait then return end
         RenderBirthTrait(trait)
-        if AP_RefreshBirthTraitBox then AP_RefreshBirthTraitBox() end
+        if birthMode == "second" then
+            if AP_RefreshSecondTraitBox then AP_RefreshSecondTraitBox() end
+        else
+            if AP_RefreshBirthTraitBox then AP_RefreshBirthTraitBox() end
+        end
         if fateHeader and fateHeader.RefreshChoiceBoxes then fateHeader.RefreshChoiceBoxes() end
         RefreshWeaponPage()
     end
@@ -7948,8 +8089,18 @@ birthOverlay:SetScript("OnHide", function()
     birthBookWasShown = false
 end)
 
-function AP_ShowBirthTraitCard()
-    local trait = AP_GetBirthTrait and AP_GetBirthTrait()
+function AP_ShowBirthTraitCard(mode)
+    birthMode = mode or "first"
+    local trait
+    if birthMode == "second" then
+        trait = AP_GetSecondBirthTrait and AP_GetSecondBirthTrait()
+        birthTitle:SetText("逆天改命")
+        birthIntro:SetText("第四十年，命运又写下了一行字。\n这一次，它会把你带向哪里？")
+    else
+        trait = AP_GetBirthTrait and AP_GetBirthTrait()
+        birthTitle:SetText("命中注定")
+        birthIntro:SetText("你降生在艾泽拉斯，有些东西自你出生起便已注定。\n命运的骰子已经掷下，不可撤销，无法重来。")
+    end
     if trait then
         RenderBirthTrait(trait)
     else
@@ -7958,6 +8109,10 @@ function AP_ShowBirthTraitCard()
     birthBookWasShown = (AP_MainFrame and AP_MainFrame:IsShown()) and true or false
     if birthBookWasShown and AP_MainFrame then AP_MainFrame:Hide() end
     birthOverlay:Show()
+end
+
+function AP_ShowSecondTraitCard()
+    AP_ShowBirthTraitCard("second")
 end
 end)()
 
