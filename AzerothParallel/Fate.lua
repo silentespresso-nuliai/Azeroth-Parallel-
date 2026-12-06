@@ -3497,6 +3497,31 @@ local ENCOUNTER_NAMES = {
 }
 local ENCOUNTER_ORDER = { "dice", "panda", "weapon", "ambush", "crisis" }
 
+-- 奇遇属性统一用中文键（和雷达 totals 一致）。
+-- 旧存档可能只有英文键，或只有 6610 写入的中文键；这里统一迁移并补齐，
+-- 避免 attrs.luck 为 nil 时做算术报错。
+local function NormalizeOpportunityAttrs()
+    EnsureFateDB()
+    local attrs = AP_DB.fate.opportunityAttrs
+    if not attrs then attrs = {} end
+    if attrs.luck or attrs.charm or attrs.bravery or attrs.cunning then
+        attrs["幸运"] = (attrs["幸运"] or 0) + (attrs.luck or 0)
+        attrs["魅力"] = (attrs["魅力"] or 0) + (attrs.charm or 0)
+        attrs["勇猛"] = (attrs["勇猛"] or 0) + (attrs.bravery or 0)
+        attrs["狡诈"] = (attrs["狡诈"] or 0) + (attrs.cunning or 0)
+        attrs.luck = nil
+        attrs.charm = nil
+        attrs.bravery = nil
+        attrs.cunning = nil
+    end
+    attrs["幸运"] = attrs["幸运"] or 0
+    attrs["魅力"] = attrs["魅力"] or 0
+    attrs["勇猛"] = attrs["勇猛"] or 0
+    attrs["狡诈"] = attrs["狡诈"] or 0
+    AP_DB.fate.opportunityAttrs = attrs
+    return attrs
+end
+
 local function RunEncounter()
     EnsureFateDB()
     -- “武器消耗”只在耐久解锁后进入奇遇池
@@ -3505,27 +3530,24 @@ local function RunEncounter()
     local pool = { "dice", "panda", "ambush", "crisis" }
     if durabilityEnabled then table.insert(pool, "weapon") end
     local kind = pool[math.random(#pool)]
-    local attrs = AP_DB.fate.opportunityAttrs
-    if not attrs then
-        attrs = { luck = 0, charm = 0, bravery = 0, cunning = 0 }
-    end
+    local attrs = NormalizeOpportunityAttrs()
     local repBoost = AP_DB.fate.opportunityRepBoost or 0
     local text
 
     if kind == "dice" then
         if math.random() < 0.5 then
-            attrs.luck = attrs.luck + 1
+            attrs["幸运"] = attrs["幸运"] + 1
             text = "你在酒馆和地精玩骰子，猜单双。你赢了，幸运跟着你回来了。"
         else
-            attrs.charm = attrs.charm - 1
+            attrs["魅力"] = attrs["魅力"] - 1
             text = "你在酒馆和地精玩骰子，猜单双。你输了，魅力被地精笑了好一阵。"
         end
     elseif kind == "panda" then
         if math.random() < 0.5 then
-            attrs.luck = attrs.luck + 1
-            attrs.charm = attrs.charm + 1
-            attrs.bravery = attrs.bravery + 1
-            attrs.cunning = attrs.cunning + 1
+            attrs["幸运"] = attrs["幸运"] + 1
+            attrs["魅力"] = attrs["魅力"] + 1
+            attrs["勇猛"] = attrs["勇猛"] + 1
+            attrs["狡诈"] = attrs["狡诈"] + 1
             text = "一个胖胖的熊猫人旅者请你喝茶，说你的某项特质不错。他点了点头，你觉得自己整个人都轻了一点。"
         else
             text = "一个胖胖的熊猫人旅者请你喝茶。他摇了摇头，说时机还没到。"
@@ -3705,30 +3727,27 @@ end
 
 local function ApplyEncounter(kind)
     EnsureFateDB()
-    local attrs = AP_DB.fate.opportunityAttrs
-    if not attrs then
-        attrs = { luck = 0, charm = 0, bravery = 0, cunning = 0 }
-    end
+    local attrs = NormalizeOpportunityAttrs()
     local repBoost = AP_DB.fate.opportunityRepBoost or 0
     local text
     local changes = {}
 
     if kind == "dice" then
         if math.random() < 0.5 then
-            attrs.luck = attrs.luck + 1
+            attrs["幸运"] = attrs["幸运"] + 1
             text = "你猜对了，幸运跟着你回来了。"
             changes[1] = { text = "幸运 +1", negative = false }
         else
-            attrs.charm = attrs.charm - 1
+            attrs["魅力"] = attrs["魅力"] - 1
             text = "你猜错了，魅力被地精笑了好一阵。"
             changes[1] = { text = "魅力 -1", negative = true }
         end
     elseif kind == "panda" then
         if math.random() < 0.5 then
-            attrs.luck = attrs.luck + 1
-            attrs.charm = attrs.charm + 1
-            attrs.bravery = attrs.bravery + 1
-            attrs.cunning = attrs.cunning + 1
+            attrs["幸运"] = attrs["幸运"] + 1
+            attrs["魅力"] = attrs["魅力"] + 1
+            attrs["勇猛"] = attrs["勇猛"] + 1
+            attrs["狡诈"] = attrs["狡诈"] + 1
             text = "他点了点头，你觉得自己整个人都轻了一点。"
             changes[1] = { text = "全属性 +1", negative = false }
         else
@@ -3876,10 +3895,8 @@ local function GetHighestAttribute()
     if AP_DB.fate.choices[25] then
         for name, v in pairs(totals) do totals[name] = v + 1 end
     end
-    local opp = AP_DB.fate.opportunityAttrs
-    if opp then
-        for name, v in pairs(totals) do totals[name] = v + (opp[name] or 0) end
-    end
+    local opp = NormalizeOpportunityAttrs()
+    for name, v in pairs(totals) do totals[name] = v + (opp[name] or 0) end
     if GetDebuff("heresy") > 0 then
         totals["魅力"] = totals["魅力"] - GetDebuff("heresy")
     end
@@ -4228,13 +4245,11 @@ function AP_GetFateAttributeTotals(includeBase, weaponOnly)
     end
 
     -- 30 级奇遇带来的属性修正（可能为负）
-    local opp = AP_DB.fate.opportunityAttrs
-    if opp then
-        for _, name in ipairs(order) do
-            local delta = opp[name] or 0
-            if delta ~= 0 then
-                totals[name] = totals[name] + delta
-            end
+    local opp = NormalizeOpportunityAttrs()
+    for _, name in ipairs(order) do
+        local delta = opp[name] or 0
+        if delta ~= 0 then
+            totals[name] = totals[name] + delta
         end
     end
 
