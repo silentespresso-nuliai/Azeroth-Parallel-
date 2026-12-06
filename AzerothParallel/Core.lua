@@ -814,9 +814,8 @@ local function PrintDiagnostics()
 end
 
 SLASH_AZEROTHPARALLEL1 = "/AP"
--- 备选命令：/AP 可能和别的插件撞名，这两个别名不会冲突
-SLASH_AZEROTHPARALLEL2 = "/azerothparallel"
-SLASH_AZEROTHPARALLEL3 = "/平行宇宙"
+-- 中文备用命令：/AP 可能和别的插件撞名，这个别名不会冲突
+SLASH_AZEROTHPARALLEL2 = "/平行宇宙"
 SlashCmdList["AZEROTHPARALLEL"] = function(msg)
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
 
@@ -973,16 +972,16 @@ loginFrame:SetScript("OnEvent", function()
 
     print("|cff00ff00++++++++++++++++++++++++|r")
     print("|cff00ff00+|r |cffd4af37AP: Azeroth Parallel|r |cff00ff00+|r")
-    print("|cff00ff00+|r |cffffcc00Type /AP to open UI|r  |cff00ff00+|r")
+    print("|cff00ff00+|r |cffffcc00点击人物卡或小地图上的插件图标开启|r  |cff00ff00+|r")
     print("|cff00ff00++++++++++++++++++++++++|r")
 
-    -- /AP 可能被别的插件占用：命令最终指向的不是本插件时，提醒玩家用备选命令。
+    -- /AP 可能被别的插件占用：命令最终指向的不是本插件时，提醒玩家用图标打开。
     -- hash_SlashCmdList 是客户端内部表，键的大小写因客户端而异，这里几种写法都试一遍。
     local slashHash = hash_SlashCmdList
     local slashKey = slashHash and (slashHash["/ap"] or slashHash["/AP"]
         or slashHash["ap"] or slashHash["AP"])
     if slashKey and slashKey ~= "AZEROTHPARALLEL" then
-        print("|cffffd700[AP]|r /AP 已被其他插件占用，请改用 /azerothparallel 打开本插件。")
+        print("|cffffd700[AP]|r /AP 已被其他插件占用，玩家可以通过点击人物卡或小地图上的插件图标开启。")
     end
 end)
 
@@ -1093,7 +1092,7 @@ end)
 minimapBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:AddLine("艾泽拉斯平行宇宙", 1, 0.82, 0.25)
-    GameTooltip:AddLine("左键：打开 /AP 或 /平行宇宙", 1, 1, 1)
+    GameTooltip:AddLine("左键：打开主界面", 1, 1, 1)
     GameTooltip:AddLine("右键：关闭小地图图标", 0.9, 0.9, 0.9)
     GameTooltip:AddLine("可以在 插件设置 里重新开启", 0.7, 0.7, 0.7)
     GameTooltip:Show()
@@ -1123,11 +1122,10 @@ local optionsIntro = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHigh
 optionsIntro:SetPoint("TOPLEFT", optionsTitle, "BOTTOMLEFT", 0, -10)
 optionsIntro:SetWidth(520)
 optionsIntro:SetJustifyH("LEFT")
-optionsIntro:SetText("左键点击小地图图标，或使用下面的命令打开插件主界面。")
+optionsIntro:SetText("点击人物卡或小地图上的插件图标，即可打开插件主界面。")
 
 local optionsCommands = {
     { "/AP", "打开主界面" },
-    { "/azerothparallel", "/AP 与其他插件冲突时使用" },
     { "/平行宇宙", "中文备用命令" },
     { "/ape", "开关表情动作卡片" },
     { "/AP diag", "遇到报错时执行，把输出发给作者" },

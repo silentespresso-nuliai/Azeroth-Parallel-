@@ -5681,8 +5681,8 @@ local encounterCard
 -- 从调试面板打开的奇遇/危机，结算后回到调试面板
 local debugReturnToAdmin = false
 
-local function CloseFateOverlay()
-    overlay:Hide()
+-- 关闭弹窗后的统一收尾：隐藏危机/奇遇卡，必要时把书还回去。
+local function RestoreAfterFateOverlay()
     if crisisCard then crisisCard:Hide() end
     if encounterCard then encounterCard:Hide() end
     if bookWasShownBeforeChoice and AP_MainFrame then
@@ -5690,6 +5690,18 @@ local function CloseFateOverlay()
     end
     bookWasShownBeforeChoice = false
 end
+
+local function CloseFateOverlay()
+    if overlay:IsShown() then
+        overlay:Hide() -- 触发 OnHide，由它统一收尾
+    else
+        RestoreAfterFateOverlay()
+    end
+end
+
+-- 按 ESC 也能关闭命运抉择：加入 UISpecialFrames 后，ESC 会直接隐藏这个窗口。
+overlay:SetScript("OnHide", RestoreAfterFateOverlay)
+tinsert(UISpecialFrames, "AP_FateOverlay")
 
 -- 不压暗整屏，也不放外层大卡片：三个选项框独立悬浮，
 -- 框与框之间直接露出游戏画面。
