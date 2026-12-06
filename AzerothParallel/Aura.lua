@@ -275,10 +275,11 @@ local function CurrentClass()
     return AP_DB.flavor and AP_DB.flavor.currentClass
 end
 
-local function Trigger(classToken, factionID, preview, previewDuration, respectLock)
+local function Trigger(classToken, factionID, preview, previewDuration, respectLock, skipHeadAura)
     -- 50 级头顶特效独立叠加，不覆盖 40 级环绕
     -- respectLock：试放时只展示当前等级已解锁的特效
-    if AP_HeadAura and AP_HeadAura.Trigger then
+    -- skipHeadAura：流派特效预览不带头顶特效（头顶特效只属于核心培养）
+    if not skipHeadAura and AP_HeadAura and AP_HeadAura.Trigger then
         AP_HeadAura.Trigger(classToken, factionID, preview, previewDuration, respectLock)
     end
     EnsureDB()
@@ -360,7 +361,9 @@ AP_Aura = {
             classToken or CurrentClass(),
             factionID or (AP_DB.flavor and AP_DB.flavor.currentFaction),
             true,
-            duration
+            duration,
+            nil,
+            true -- 流派特效预览不触发 50 级头顶特效
         )
     end,
 }
