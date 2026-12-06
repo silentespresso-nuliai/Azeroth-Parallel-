@@ -630,6 +630,19 @@ AP_Terms["PRIEST"] = {
         { category = "技能", official = "心灵震爆", alias = "鼓震" },
         { category = "技能", official = "暗言术：痛", alias = "巫毒咒痛" },
     },
+
+    ["VoidMonastery"] = {
+        { category = "技能", official = "治疗术", alias = "共生治愈" },
+        { category = "技能", official = "恢复", alias = "光影平衡" },
+        { category = "技能", official = "真言术：盾", alias = "共生护罩" },
+        { category = "技能", official = "神圣新星", alias = "光影震荡" },
+        { category = "技能", official = "光明之泉", alias = "共生之泉" },
+        { category = "技能", official = "复活术", alias = "归返仪式" },
+        { category = "技能", official = "神圣赞美诗", alias = "虚空颂歌" },
+        { category = "技能", official = "暗言术：痛", alias = "影之刻" },
+        { category = "技能", official = "精神鞭笞", alias = "平衡鞭笞" },
+        { category = "技能", official = "暗影形态", alias = "虚空形态" },
+    },
 }
 
 -- ============================================================
@@ -916,6 +929,29 @@ AP_Terms["WARLOCK"] = {
         { category = "技能", official = "恶魔变形", alias = "军团化身" },
         { category = "技能", official = "召唤恶魔卫士", alias = "军团卫士" },
         { category = "技能", official = "吸取灵魂", alias = "献祭灵魂" },
+    },
+
+    ["ShadowCabalist"] = {
+        { category = "技能", official = "暗影箭", alias = "密约之箭" },
+        { category = "技能", official = "腐蚀术", alias = "渗透" },
+        { category = "技能", official = "痛苦诅咒", alias = "把柄" },
+        { category = "技能", official = "恐惧", alias = "灭口威胁" },
+        { category = "技能", official = "生命分流", alias = "筹码交换" },
+        { category = "技能", official = "召唤虚空行者", alias = "暗门哨探" },
+        { category = "技能", official = "暗影灼烧", alias = "暗巷之火" },
+        { category = "技能", official = "制造灵魂石", alias = "保命契约" },
+    },
+
+    ["FelTechnician"] = {
+        { category = "技能", official = "暗影箭", alias = "邪能弹" },
+        { category = "技能", official = "献祭", alias = "过载焚化" },
+        { category = "技能", official = "生命分流", alias = "燃料转换" },
+        { category = "技能", official = "召唤小鬼", alias = "试验助手" },
+        { category = "技能", official = "召唤地狱猎犬", alias = "看门机犬" },
+        { category = "技能", official = "暗影灼烧", alias = "焊枪灼烧" },
+        { category = "技能", official = "灵魂之火", alias = "反应炉点火" },
+        { category = "技能", official = "制造治疗石", alias = "应急电池" },
+        { category = "技能", official = "恐惧", alias = "漏电惊吓" },
     },
 }
 

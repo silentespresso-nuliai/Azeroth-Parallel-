@@ -43,8 +43,11 @@ local THEMES = {
         MoonPriestess = { name = "月华", color = { 0.65, 0.8, 1 }, styles = { "fall", "orbit" } },
         ShadowPriest = { name = "暗影", color = { 0.45, 0.2, 0.65 }, styles = { "orbit", "fall" } },
         VoodooPriest = { name = "巫毒", color = { 0.45, 0.8, 0.35 }, styles = { "rise", "orbit" } },
+        VoidMonastery = { name = "光影共生", color = { 0.72, 0.68, 0.92 }, styles = { "orbit", "fall" } },
     },
     WARLOCK = {
+        ShadowCabalist = { name = "密谋", color = { 0.5, 0.24, 0.42 }, styles = { "orbit", "pulse" } },
+        FelTechnician = { name = "邪能机械", color = { 0.55, 0.95, 0.3 }, styles = { "rise", "pulse" } },
         StandardWarlock = { name = "邪能", color = { 0.5, 0.9, 0.25 }, styles = { "rise", "orbit" } },
         Necromancer = { name = "亡骨", color = { 0.75, 0.85, 0.7 }, styles = { "fall", "rise" } },
         ShadowCouncil = { name = "暗影", color = { 0.4, 0.2, 0.6 }, styles = { "orbit", "pulse" } },
@@ -272,10 +275,11 @@ local function CurrentClass()
     return AP_DB.flavor and AP_DB.flavor.currentClass
 end
 
-local function Trigger(classToken, factionID, preview, previewDuration, respectLock)
+local function Trigger(classToken, factionID, preview, previewDuration, respectLock, skipHeadAura)
     -- 50 级头顶特效独立叠加，不覆盖 40 级环绕
     -- respectLock：试放时只展示当前等级已解锁的特效
-    if AP_HeadAura and AP_HeadAura.Trigger then
+    -- skipHeadAura：流派特效预览不带头顶特效（头顶特效只属于核心培养）
+    if not skipHeadAura and AP_HeadAura and AP_HeadAura.Trigger then
         AP_HeadAura.Trigger(classToken, factionID, preview, previewDuration, respectLock)
     end
     EnsureDB()
@@ -357,7 +361,9 @@ AP_Aura = {
             classToken or CurrentClass(),
             factionID or (AP_DB.flavor and AP_DB.flavor.currentFaction),
             true,
-            duration
+            duration,
+            nil,
+            true -- 流派特效预览不触发 50 级头顶特效
         )
     end,
 }

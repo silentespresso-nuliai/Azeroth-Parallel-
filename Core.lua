@@ -220,7 +220,12 @@ local function SelectTab(index)
             and AP_DB.flavor.currentClass and AP_DB.flavor.currentFaction then
             AP_DB.flavor.previewClass = AP_DB.flavor.currentClass
             AP_DB.flavor.previewFaction = AP_DB.flavor.currentFaction
-            if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+            -- 进入职业流派页时，主流派默认显示技能熟练度（称谓典籍）
+            if AP_FlavorUI and AP_FlavorUI.EnterPage then
+                AP_FlavorUI.EnterPage()
+            elseif AP_FlavorUI and AP_FlavorUI.Refresh then
+                AP_FlavorUI.Refresh()
+            end
         end
     end
 
@@ -452,7 +457,7 @@ aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 
 -- 版本号优先从 toc 读取，读不到就用当前版本兜底
-local addonVersion = "1.0.0-beta.12"
+local addonVersion = "1.0.0-beta.14"
 if C_AddOns and C_AddOns.GetAddOnMetadata then
     local ok, v = pcall(C_AddOns.GetAddOnMetadata, "AzerothParallel", "Version")
     if ok and v then addonVersion = v end
@@ -605,7 +610,10 @@ SelectTab(((UnitLevel and UnitLevel("player")) or 1) >= 5 and 2 or 1)
 -- 书签解锁状态：流派 5 级解锁，核心技能等第十五年命运抉择
 function AP_RefreshFlavorTabLock()
     local level = (UnitLevel and UnitLevel("player")) or 1
-    local flavorLocked = level < 5
+    -- 5 级之后还要真的选过第五年流派；清空全部抉择后会重新淡化。
+    local hasFactionChoice = AP_DB and AP_DB.fate and (AP_DB.fate.factionChosen
+        or (AP_DB.fate.choices and AP_DB.fate.choices[5]))
+    local flavorLocked = level < 5 or not hasFactionChoice
     -- 灵魂武器：第十年拿到武器才算解锁
     local weaponUnlocked = AP_DB.fate and AP_DB.fate.weapon
     local coreUnlocked = level >= 15
@@ -691,6 +699,19 @@ local function PrintDiagnostics()
         print("[AP diag] " .. tostring(text))
     end
 
+    -- 流派指针按中文名输出，不把内部英文 id 暴露给玩家
+    local function FactionLabel(classToken, factionID)
+        if factionID == true then return "已选择" end
+        if not factionID or factionID == "" then return "无" end
+        local classData = AP_FlavorData and classToken and AP_FlavorData[classToken]
+        if classData and classData.factions then
+            for _, f in ipairs(classData.factions) do
+                if f.id == factionID then return f.name end
+            end
+        end
+        return "未知"
+    end
+
     Line("===== 以下内容可整段复制 =====")
     Line("插件版本：" .. DiagGetVersion())
 
@@ -769,11 +790,11 @@ local function PrintDiagnostics()
     local fateDB = (AP_DB and AP_DB.fate) or {}
     local fate5 = fateDB.choices and fateDB.choices[5]
     Line("流派数据：职业=" .. tostring(flavorDB.currentClass)
-        .. " / 当前=" .. tostring(flavorDB.currentFaction)
+        .. " / 当前=" .. FactionLabel(flavorDB.currentClass, flavorDB.currentFaction)
         .. " / 预览职业=" .. tostring(flavorDB.previewClass)
-        .. " / 预览=" .. tostring(flavorDB.previewFaction))
-    Line("命运第五年：" .. tostring(fate5 and fate5.faction)
-        .. " / factionChosen=" .. tostring(fateDB.factionChosen))
+        .. " / 预览=" .. FactionLabel(flavorDB.previewClass, flavorDB.previewFaction))
+    Line("命运第五年：" .. FactionLabel(flavorDB.currentClass, fate5 and fate5.faction)
+        .. " / 已确定流派=" .. FactionLabel(flavorDB.currentClass, fateDB.factionChosen))
     Line("表情卡：" .. (emoteCardShown and "打开" or "关闭")
         .. " / 3D 正面形象：" .. DiagOnOff(emoteDB.showModel))
     Line("高光总开关：" .. DiagOnOff(spotDB.enabled)
@@ -796,9 +817,8 @@ local function PrintDiagnostics()
 end
 
 SLASH_AZEROTHPARALLEL1 = "/AP"
--- 备选命令：/AP 可能和别的插件撞名，这两个别名不会冲突
-SLASH_AZEROTHPARALLEL2 = "/azerothparallel"
-SLASH_AZEROTHPARALLEL3 = "/平行宇宙"
+-- 中文备用命令：/AP 可能和别的插件撞名，这个别名不会冲突
+SLASH_AZEROTHPARALLEL2 = "/平行宇宙"
 SlashCmdList["AZEROTHPARALLEL"] = function(msg)
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
 
@@ -955,16 +975,16 @@ loginFrame:SetScript("OnEvent", function()
 
     print("|cff00ff00++++++++++++++++++++++++|r")
     print("|cff00ff00+|r |cffd4af37AP: Azeroth Parallel|r |cff00ff00+|r")
-    print("|cff00ff00+|r |cffffcc00Type /AP to open UI|r  |cff00ff00+|r")
+    print("|cff00ff00+|r |cffffcc00点击人物卡或小地图上的插件图标开启|r  |cff00ff00+|r")
     print("|cff00ff00++++++++++++++++++++++++|r")
 
-    -- /AP 可能被别的插件占用：命令最终指向的不是本插件时，提醒玩家用备选命令。
+    -- /AP 可能被别的插件占用：命令最终指向的不是本插件时，提醒玩家用图标打开。
     -- hash_SlashCmdList 是客户端内部表，键的大小写因客户端而异，这里几种写法都试一遍。
     local slashHash = hash_SlashCmdList
     local slashKey = slashHash and (slashHash["/ap"] or slashHash["/AP"]
         or slashHash["ap"] or slashHash["AP"])
     if slashKey and slashKey ~= "AZEROTHPARALLEL" then
-        print("|cffffd700[AP]|r /AP 已被其他插件占用，请改用 /azerothparallel 打开本插件。")
+        print("|cffffd700[AP]|r /AP 已被其他插件占用，玩家可以通过点击人物卡或小地图上的插件图标开启。")
     end
 end)
 
@@ -1075,7 +1095,7 @@ end)
 minimapBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:AddLine("艾泽拉斯平行宇宙", 1, 0.82, 0.25)
-    GameTooltip:AddLine("左键：打开 /AP 或 /平行宇宙", 1, 1, 1)
+    GameTooltip:AddLine("左键：打开主界面", 1, 1, 1)
     GameTooltip:AddLine("右键：关闭小地图图标", 0.9, 0.9, 0.9)
     GameTooltip:AddLine("可以在 插件设置 里重新开启", 0.7, 0.7, 0.7)
     GameTooltip:Show()
@@ -1105,11 +1125,10 @@ local optionsIntro = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHigh
 optionsIntro:SetPoint("TOPLEFT", optionsTitle, "BOTTOMLEFT", 0, -10)
 optionsIntro:SetWidth(520)
 optionsIntro:SetJustifyH("LEFT")
-optionsIntro:SetText("左键点击小地图图标，或使用下面的命令打开插件主界面。")
+optionsIntro:SetText("点击人物卡或小地图上的插件图标，即可打开插件主界面。")
 
 local optionsCommands = {
     { "/AP", "打开主界面" },
-    { "/azerothparallel", "/AP 与其他插件冲突时使用" },
     { "/平行宇宙", "中文备用命令" },
     { "/ape", "开关表情动作卡片" },
     { "/AP diag", "遇到报错时执行，把输出发给作者" },

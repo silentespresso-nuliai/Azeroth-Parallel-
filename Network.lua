@@ -26,8 +26,8 @@ EnsureDB()
 local FACTION_SHORT = {
     DRUID = { Cenarius = "塞纳里奥", Runetotem = "符文图腾", Loa = "洛阿德鲁伊", Nightclaw = "夜爪" },
     PALADIN = { SilverHand = "白银之手", Sunwalker = "烈日行者", UndeadPaladin = "灰烬誓约", LoneOath = "独行誓者" },
-    PRIEST = { HolyChurch = "圣光", MoonPriestess = "月神", ShadowPriest = "遗忘", VoodooPriest = "巫毒" },
-    WARLOCK = { StandardWarlock = "契约", Necromancer = "死灵", ShadowCouncil = "暗影议会", SuccubusFan = "魅魔", LegionCultist = "军团" },
+    PRIEST = { HolyChurch = "圣光", MoonPriestess = "月神", ShadowPriest = "遗忘", VoodooPriest = "巫毒", VoidMonastery = "隐修会" },
+    WARLOCK = { ShadowCabalist = "密谋", FelTechnician = "邪能技师", StandardWarlock = "契约", Necromancer = "死灵", ShadowCouncil = "暗影议会", SuccubusFan = "魅魔", LegionCultist = "军团" },
     MAGE = { StandardMage = "肯瑞托", WildMage = "流浪", MercenaryMage = "佣兵" },
     WARRIOR = { StandardWarrior = "狮盾", HordeWarrior = "血旗", MercenaryWarrior = "佣兵", TavernBrawler = "酒馆" },
     ROGUE = { SI7 = "军情", Uncrowned = "无冕者", Pirate = "血帆", Scoundrel = "混蛋" },
