@@ -1008,6 +1008,28 @@ local LEVEL_DATA = {
               text = "你沿着当年那条路又走了一次。" },
         },
     },
+    [40] = {
+        title = "大战之后 · 第四十年",
+        prompt = "第四十年，你在一个没有任务的清晨醒来，第一次认真回想自己走过的路。",
+        options = {
+            { title = "人比路重要", attribute = "charm", bonus = 2,
+              effect = "rep10", hint = "魅力 +2 / 流派声望 +10%",
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你想起那些在路上遇见又走散的人。路还会继续，但你已经学会先停下来看看身边的人。" },
+            { title = "路还长", attribute = "bravery", bonus = 2,
+              effect = "core10", hint = "勇猛 +2 / 核心修炼 +10%",
+              icon = "Interface\\Icons\\INV_Sword_04",
+              text = "你没有停在原地。每一次挥动武器，都像是替过去的自己再往前迈一步。" },
+            { title = "命里有时", attribute = "luck", bonus = 2,
+              effect = "core", hint = "幸运 +2 / 核心修炼 +5%",
+              icon = "Interface\\Icons\\INV_Misc_Dice_02",
+              text = "你终于承认，有些事不是靠努力就能改变的。该来的会来，该走的留不住。" },
+            { title = "人总得留一手", attribute = "cunning", bonus = 2,
+              effect = "rep15", hint = "狡诈 +2 / 流派声望 +15%",
+              icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
+              text = "你不再把所有的底牌都摊在桌上。不是变坏了，只是终于懂得给自己留一条退路。" },
+        },
+    },
     [41] = {
         title = "大战之后 · 第四十一年",
         prompt = "你回到部族，发现火塘边多了一些新面孔。",
@@ -3359,7 +3381,6 @@ do
         AP_DB.fate.birthTraitRevealed = nil
         AP_DB.fate.debuffs = {}
         AP_DB.fate.durability = 10
-        AP_DB.fate.repairQuestCount = 0
         AP_DB.fate.opportunityAttrs = {}
         AP_DB.fate.opportunityRepBoost = 0
         AP_DB.fate.extraRepBoost = 0
@@ -3916,7 +3937,7 @@ end
 
 -- 26~39 里的三选一（声望/修炼）都会带来对应加速；21~24 只加属性。
 local CHOICE_BOOST_LEVELS = {
-    26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 38, 39,
+    26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 38, 39, 40,
     41, 42, 43, 44, 45,
 }
 
@@ -3930,6 +3951,12 @@ local function GetFateBoost()
                 rep = rep + 0.05
             elseif c.effect == "core" then
                 core = core + 0.05
+            elseif c.effect == "rep10" then
+                rep = rep + 0.10
+            elseif c.effect == "core10" then
+                core = core + 0.10
+            elseif c.effect == "rep15" then
+                rep = rep + 0.15
             end
         end
     end
@@ -3957,6 +3984,12 @@ function AP_GetFateBoostDetail()
                 repChoice = repChoice + 0.05
             elseif c.effect == "core" then
                 coreChoice = coreChoice + 0.05
+            elseif c.effect == "rep10" then
+                repChoice = repChoice + 0.10
+            elseif c.effect == "core10" then
+                coreChoice = coreChoice + 0.10
+            elseif c.effect == "rep15" then
+                repChoice = repChoice + 0.15
             end
         end
     end
@@ -4244,6 +4277,17 @@ function AP_GetFateAttributeTotals(includeBase, weaponOnly)
         end
     end
 
+    -- 武器觉醒四选一带来的额外属性（+2）
+    local awaken = AP_DB.fate.weaponAwaken
+    if awaken and awaken.stage == "done" and awaken.awaken and awaken.awaken.attribute then
+        local name = ATTRIBUTE_NAMES[awaken.awaken.attribute] or awaken.awaken.attribute
+        if not totals[name] then
+            totals[name] = 0
+            table.insert(order, name)
+        end
+        totals[name] = totals[name] + (awaken.awaken.bonus or 2)
+    end
+
     -- 30 级奇遇带来的属性修正（可能为负）
     local opp = NormalizeOpportunityAttrs()
     for _, name in ipairs(order) do
@@ -4359,6 +4403,16 @@ local function GetWeaponAttributeLines()
         end
         table.insert(lines, "")
         table.insert(lines, "|cffff8000核心·" .. coreName .. " +1|r")
+        -- 第 40 年抉择完成后：核心行下一行居左显示一个空心星（升星）。
+        if AP_DB.fate.choices and AP_DB.fate.choices[40] then
+            table.insert(lines, "☆")
+        end
+    end
+
+    -- 武器觉醒后的词条
+    local awaken = AP_DB.fate.weaponAwaken
+    if awaken and awaken.stage == "done" and awaken.awaken and awaken.awaken.text then
+        table.insert(lines, "|cff4fa3ff" .. awaken.awaken.text .. "|r")
     end
 
     return lines
@@ -4534,6 +4588,63 @@ local function NewPageBody(page, text, y)
 end
 
 NewPageTitle(leftPage, "武器")
+
+-- 灵魂武器右页：武器觉醒任务进度（默认隐藏）
+-- 整块包进 IIFE，避免 Fate.lua 主函数超过 Lua 5.1 的 200 个 local。
+;(function()
+local weaponQuestPage = panel.RightPage
+local weaponQuestPageTitle = weaponQuestPage:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+weaponQuestPageTitle:SetPoint("TOP", weaponQuestPage, "TOP", 0, -28)
+weaponQuestPageTitle:SetFont(weaponQuestPageTitle:GetFont(), 22, "OUTLINE")
+AP_Theme.Paint(weaponQuestPageTitle, "accent")
+weaponQuestPageTitle:SetText("武器觉醒")
+weaponQuestPageTitle:Hide()
+
+local weaponQuestPageStage = weaponQuestPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponQuestPageStage:SetPoint("TOP", weaponQuestPageTitle, "BOTTOM", 0, -26)
+weaponQuestPageStage:SetWidth(320)
+weaponQuestPageStage:SetJustifyH("CENTER")
+weaponQuestPageStage:SetSpacing(5)
+weaponQuestPageStage:SetFont(weaponQuestPageStage:GetFont(), 16, "")
+AP_Theme.Paint(weaponQuestPageStage, "ink")
+weaponQuestPageStage:Hide()
+
+local weaponQuestPageHint = weaponQuestPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+weaponQuestPageHint:SetPoint("TOP", weaponQuestPageStage, "BOTTOM", 0, -18)
+weaponQuestPageHint:SetWidth(320)
+weaponQuestPageHint:SetJustifyH("CENTER")
+weaponQuestPageHint:SetSpacing(4)
+weaponQuestPageHint:SetFont(weaponQuestPageHint:GetFont(), 14, "")
+AP_Theme.Paint(weaponQuestPageHint, "inkSoft")
+weaponQuestPageHint:Hide()
+
+function AP_RefreshWeaponQuestPanel()
+    local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
+    if not wa or wa.stage == "done" then
+        weaponQuestPageTitle:Hide()
+        weaponQuestPageStage:Hide()
+        weaponQuestPageHint:Hide()
+        return
+    end
+    local kills = wa.kills or 0
+    local needed = wa.needed or 100
+    weaponQuestPageTitle:Show()
+    weaponQuestPageStage:Show()
+    weaponQuestPageHint:Hide()
+    if wa.stage == "deliver" or kills >= needed then
+        weaponQuestPageStage:SetText("你已经听见武器的回应。")
+    else
+        weaponQuestPageStage:SetText(string.format("击杀 %d / %d", kills, needed))
+    end
+end
+
+if panel.RightPage then
+    panel.RightPage:HookScript("OnShow", function()
+        if AP_RefreshWeaponQuestPanel then AP_RefreshWeaponQuestPanel() end
+    end)
+end
+AP_RefreshWeaponQuestPanel()
+end)()
 
 local weaponEmptyText = leftPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 weaponEmptyText:SetPoint("TOP", leftPage, "TOP", 0, -80)
@@ -4722,7 +4833,8 @@ local function RefreshWeaponPage()
 
     weaponEmptyText:Hide()
     weaponIconTex:SetTexture(w.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-    weaponIconRing:Show()
+    -- 只显示武器图标本身，不再套 UI-Quickslot2 的小外框
+    weaponIconRing:Hide()
     weaponIconTex:Show()
     -- 25 级绿光，35 级深蓝光
     if AP_DB.fate.choices[35] then
@@ -4982,6 +5094,11 @@ portraitBtn:SetScript("OnClick", function()
 end)
 portraitBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    -- 武器觉醒任务可交付时，最上面先提醒一句
+    local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
+    if wa and wa.stage == "deliver" then
+        GameTooltip:AddLine("你已经可以交付武器觉醒任务", 1, 0.82, 0.25, true)
+    end
     GameTooltip:AddLine("命运抉择", 1, 0.82, 0.25)
     if portraitHasPending then
         GameTooltip:AddLine("左键：你有尚未抉择的命运点数", 1, 1, 1, true)
@@ -5403,11 +5520,13 @@ local function RefreshChoiceBoxes()
     titleRow.title:SetTextColor(titleColor[1], titleColor[2], titleColor[3])
     titleRow:SetWidth(math.min(ROW_W, math.max(48, titleRow.title:GetStringWidth() + 8)))
 
-    -- 第六行：30 级起显示九宫格阵营；不到 30 级整行隐藏，不占视觉位置。
-    -- 调试身份（/AP admin 开启）不受等级限制，方便低等级直接预览阵营。
+    -- 第六行：完成 30 级奇遇后才显示九宫格阵营；清空抉择后会重新隐藏。
+    -- 调试身份（/AP admin 开启）不受等级限制，但仍要求 30 级记录存在。
     local alignRow = fateRows[6]
     local noLevelLock = AP_DB and AP_DB.fate and AP_DB.fate.admin
-    if (UnitLevel("player") or 0) >= 30 or noLevelLock then
+    local hasAlignChoice = AP_DB and AP_DB.fate and AP_DB.fate.choices
+        and AP_DB.fate.choices[30] ~= nil
+    if hasAlignChoice and ((UnitLevel("player") or 0) >= 30 or noLevelLock) then
         local alignKey = GetFateAlignment(totals)
         local info = FATE_ALIGNMENTS[alignKey] or FATE_ALIGNMENTS.NN
         alignRow.alignInfo = info
@@ -5661,6 +5780,12 @@ local function RefreshHistory()
                 table.insert(body, "|cffffd700流派声望 +5%|r")
             elseif c.effect == "core" then
                 table.insert(body, "|cffffd700核心修炼 +5%|r")
+            elseif c.effect == "rep10" then
+                table.insert(body, "|cffffd700流派声望 +10%|r")
+            elseif c.effect == "core10" then
+                table.insert(body, "|cffffd700核心修炼 +10%|r")
+            elseif c.effect == "rep15" then
+                table.insert(body, "|cffffd700流派声望 +15%|r")
             elseif c.effect == "crisis" and c.result then
                 table.insert(body, "|cffff8000" .. c.result .. "|r")
             end
@@ -5743,8 +5868,29 @@ if fateHeader.portraitBtn then
         if button == "RightButton" then
             fateHeader.SetHistoryMode(true)
             RefreshHistory()
-        elseif originalPortraitClick then
-            originalPortraitClick(self, button)
+            return
+        end
+
+        -- 有未选抉择时，左键保持原来的“打开抉择”
+        if GetPendingLevel() then
+            if originalPortraitClick then originalPortraitClick(self, button) end
+            return
+        end
+
+        -- 没有待选抉择时：只有灵魂之躯、且武器任务可交付，才能交付。
+        local isDead = UnitIsDead("player") or UnitIsGhost("player")
+        local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
+        if isDead and wa and wa.stage == "deliver" then
+            if AP_ShowWeaponAwakenCard then
+                AP_ShowWeaponAwakenCard()
+            elseif AP_ShowWeaponQuestCard then
+                AP_ShowWeaponQuestCard()
+            end
+            return
+        end
+
+        if UIErrorsFrame then
+            UIErrorsFrame:AddMessage("你的武器并没有响应尘世间的你。", 1, 0.1, 0.1)
         end
     end)
 end
@@ -6055,6 +6201,20 @@ local function CommitChoice(level)
     CloseFateOverlay()
     RefreshPendingEntry()
     RefreshHistory()
+
+    -- 第 40 年选完：人生感悟的加成照常生效，同时开启武器觉醒任务。
+    if level == 40 then
+        EnsureFateDB()
+        local wa = AP_DB.fate.weaponAwaken
+        if not wa or wa.stage ~= "done" then
+            wa = wa or {}
+            wa.stage = wa.stage or "kill"
+            wa.kills = wa.kills or 0
+            wa.needed = 100
+            AP_DB.fate.weaponAwaken = wa
+            if AP_ShowWeaponQuestCard then AP_ShowWeaponQuestCard() end
+        end
+    end
 
     -- 只有重要抉择点才在聊天框提示；普通抉择、奇遇、危机只写右页历史
     if (level == 1 or level == 2 or level == 5 or level == 30)
@@ -6515,6 +6675,255 @@ acceptUpgradeBtn:SetScript("OnClick", function()
     RefreshHistory()
     if AP_Fate and AP_Fate.Continue then AP_Fate.Continue() end
 end)
+
+-- ==========================================
+-- 第 40 年武器觉醒任务卡（深色蓝边）
+-- 选完第 40 年后弹出，后续击杀进度和交任务都在这里刷新。
+-- 整块包进 IIFE，避免主函数 local 超限。
+-- ==========================================
+;(function()
+local weaponQuestCard = CreateFrame("Frame", "AP_WeaponQuestCard", UIParent, "BackdropTemplate")
+weaponQuestCard:SetSize(360, 420)
+weaponQuestCard:SetPoint("CENTER")
+weaponQuestCard:SetFrameStrata("DIALOG")
+weaponQuestCard:SetFrameLevel(260)
+weaponQuestCard:EnableMouse(true)
+weaponQuestCard:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 2,
+})
+weaponQuestCard:SetBackdropColor(0.07, 0.08, 0.11, 0.98)
+weaponQuestCard:SetBackdropBorderColor(0.22, 0.48, 0.85, 1)
+weaponQuestCard:Hide()
+
+local weaponQuestTitle = weaponQuestCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+weaponQuestTitle:SetPoint("TOP", weaponQuestCard, "TOP", 0, -22)
+weaponQuestTitle:SetFont(weaponQuestTitle:GetFont(), 24, "OUTLINE")
+weaponQuestTitle:SetTextColor(0.55, 0.75, 1)
+weaponQuestTitle:SetText("武器觉醒")
+
+local weaponQuestIconRing = weaponQuestCard:CreateTexture(nil, "ARTWORK")
+weaponQuestIconRing:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+weaponQuestIconRing:SetSize(84, 84)
+weaponQuestIconRing:SetPoint("TOP", weaponQuestCard, "TOP", 0, -62)
+weaponQuestIconRing:SetVertexColor(0.35, 0.55, 0.85)
+
+local weaponQuestIcon = weaponQuestCard:CreateTexture(nil, "ARTWORK")
+weaponQuestIcon:SetSize(48, 48)
+weaponQuestIcon:SetPoint("CENTER", weaponQuestIconRing, "CENTER")
+weaponQuestIcon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+
+local weaponQuestName = weaponQuestCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponQuestName:SetPoint("TOP", weaponQuestCard, "TOP", 0, -154)
+weaponQuestName:SetFont(weaponQuestName:GetFont(), 16, "")
+weaponQuestName:SetTextColor(0.75, 0.85, 1)
+
+local weaponQuestText = weaponQuestCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponQuestText:SetPoint("TOP", weaponQuestCard, "TOP", 0, -184)
+weaponQuestText:SetWidth(300)
+weaponQuestText:SetJustifyH("CENTER")
+weaponQuestText:SetSpacing(5)
+weaponQuestText:SetFont(weaponQuestText:GetFont(), 14, "")
+weaponQuestText:SetTextColor(0.86, 0.88, 0.92)
+weaponQuestText:SetText("你的武器在第四十年开始回应你。\n\n它不急着说话，只在你挥动时轻轻震一下。\n\n它需要一场足够长的战斗。")
+
+local weaponQuestGoal = weaponQuestCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponQuestGoal:SetPoint("TOP", weaponQuestText, "BOTTOM", 0, -18)
+weaponQuestGoal:SetWidth(300)
+weaponQuestGoal:SetJustifyH("CENTER")
+weaponQuestGoal:SetSpacing(4)
+weaponQuestGoal:SetFont(weaponQuestGoal:GetFont(), 14, "")
+weaponQuestGoal:SetTextColor(1, 0.82, 0.3)
+
+local weaponQuestClose = CreateFrame("Button", nil, weaponQuestCard, "UIPanelButtonTemplate")
+weaponQuestClose:SetSize(140, 28)
+weaponQuestClose:SetPoint("BOTTOM", weaponQuestCard, "BOTTOM", 0, 22)
+weaponQuestClose:SetText("知道了")
+weaponQuestClose:SetScript("OnClick", function() weaponQuestCard:Hide() end)
+
+function AP_ShowWeaponQuestCard()
+    local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
+    if not wa or wa.stage == "done" then return end
+    local w = AP_DB.fate.weapon
+    weaponQuestIcon:SetTexture((w and w.icon) or "Interface\\Icons\\INV_Sword_04")
+    weaponQuestName:SetText((w and w.name) or "你的武器")
+    local kills = wa.kills or 0
+    local needed = wa.needed or 100
+    weaponQuestGoal:SetText(string.format(
+        "击杀 %d / %d（绿色难度以上）\n\n灵魂之躯交付任务。", kills, needed))
+    weaponQuestCard:Show()
+end
+
+-- 灵魂状态交付后：武器觉醒卡与四选一
+local weaponAwakenCard = CreateFrame("Frame", "AP_WeaponAwakenCard", UIParent, "BackdropTemplate")
+weaponAwakenCard:SetSize(420, 540)
+weaponAwakenCard:SetPoint("CENTER")
+weaponAwakenCard:SetFrameStrata("DIALOG")
+weaponAwakenCard:SetFrameLevel(270)
+weaponAwakenCard:EnableMouse(true)
+weaponAwakenCard:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 2,
+})
+weaponAwakenCard:SetBackdropColor(0.07, 0.08, 0.11, 0.98)
+weaponAwakenCard:SetBackdropBorderColor(0.22, 0.48, 0.85, 1)
+weaponAwakenCard:Hide()
+
+local weaponAwakenTitle = weaponAwakenCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+weaponAwakenTitle:SetPoint("TOP", weaponAwakenCard, "TOP", 0, -22)
+weaponAwakenTitle:SetFont(weaponAwakenTitle:GetFont(), 24, "OUTLINE")
+weaponAwakenTitle:SetTextColor(0.55, 0.75, 1)
+weaponAwakenTitle:SetText("武器觉醒")
+
+local weaponAwakenIconRing = weaponAwakenCard:CreateTexture(nil, "ARTWORK")
+weaponAwakenIconRing:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+weaponAwakenIconRing:SetSize(84, 84)
+weaponAwakenIconRing:SetPoint("TOP", weaponAwakenCard, "TOP", 0, -62)
+weaponAwakenIconRing:SetVertexColor(0.35, 0.55, 0.85)
+
+local weaponAwakenIcon = weaponAwakenCard:CreateTexture(nil, "ARTWORK")
+weaponAwakenIcon:SetSize(48, 48)
+weaponAwakenIcon:SetPoint("CENTER", weaponAwakenIconRing, "CENTER")
+weaponAwakenIcon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+
+local weaponAwakenName = weaponAwakenCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponAwakenName:SetPoint("TOP", weaponAwakenCard, "TOP", 0, -154)
+weaponAwakenName:SetWidth(360)
+weaponAwakenName:SetJustifyH("CENTER")
+weaponAwakenName:SetFont(weaponAwakenName:GetFont(), 18, "OUTLINE")
+weaponAwakenName:SetTextColor(0.75, 0.85, 1)
+
+local weaponAwakenStory = weaponAwakenCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponAwakenStory:SetPoint("TOP", weaponAwakenCard, "TOP", 0, -188)
+weaponAwakenStory:SetWidth(340)
+weaponAwakenStory:SetJustifyH("CENTER")
+weaponAwakenStory:SetSpacing(5)
+weaponAwakenStory:SetFont(weaponAwakenStory:GetFont(), 14, "")
+weaponAwakenStory:SetTextColor(0.86, 0.88, 0.92)
+weaponAwakenStory:SetText("它已经等得够久了。\n\n把你的意志刻进它的名字里。")
+
+local weaponAwakenChoices = {
+    { id = "hunt", title = "猎杀", attribute = "bravery", prefix = "猎杀",
+      text = "猎杀：武器记住了敌人的要害。" },
+    { id = "remember", title = "铭记", attribute = "charm", prefix = "铭记",
+      text = "铭记：武器记住了每一个名字。" },
+    { id = "fate", title = "天命", attribute = "luck", prefix = "天命",
+      text = "天命：武器会在关键时刻替你偏一点。" },
+    { id = "shadow", title = "影匿", attribute = "cunning", prefix = "影匿",
+      text = "影匿：武器替你藏住最后一手。" },
+}
+local weaponAwakenOptionBtns = {}
+
+local function CompleteWeaponAwaken(opt)
+    local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
+    if not wa or wa.stage ~= "deliver" then return end
+    wa.stage = "done"
+    wa.awaken = {
+        id = opt.id,
+        title = opt.title,
+        attribute = opt.attribute,
+        bonus = 2,
+        prefix = opt.prefix,
+        text = opt.text,
+    }
+    local w = AP_DB.fate.weapon
+    if w then
+        local base = w.name or "武器"
+        local prefixWithDot = opt.prefix .. "·"
+        if base:sub(1, #prefixWithDot) ~= prefixWithDot then
+            w.name = prefixWithDot .. base
+        end
+    end
+    weaponAwakenCard:Hide()
+    weaponQuestCard:Hide()
+    if AP_RefreshWeaponQuestPanel then AP_RefreshWeaponQuestPanel() end
+    RefreshWeaponPage()
+    if fateHeader and fateHeader.RefreshChoiceBoxes then
+        fateHeader.RefreshChoiceBoxes()
+    end
+    if UIErrorsFrame then
+        UIErrorsFrame:AddMessage("武器觉醒：" .. ((w and w.name) or opt.title), 0.35, 0.75, 1)
+    end
+end
+
+local weaponAwakenBtn = CreateFrame("Button", nil, weaponAwakenCard, "UIPanelButtonTemplate")
+weaponAwakenBtn:SetSize(160, 32)
+weaponAwakenBtn:SetPoint("BOTTOM", weaponAwakenCard, "BOTTOM", 0, 24)
+weaponAwakenBtn:SetText("觉醒")
+weaponAwakenBtn:SetScript("OnClick", function()
+    weaponAwakenBtn:Hide()
+    for _, btn in ipairs(weaponAwakenOptionBtns) do btn:Show() end
+end)
+
+for i, opt in ipairs(weaponAwakenChoices) do
+    local btn = CreateFrame("Button", nil, weaponAwakenCard, "UIPanelButtonTemplate")
+    btn:SetSize(300, 34)
+    btn:SetPoint("TOP", weaponAwakenCard, "TOP", 0, -300 - (i - 1) * 44)
+    btn:SetText(opt.title .. "（" .. (ATTRIBUTE_NAMES[opt.attribute] or opt.attribute) .. " +2）")
+    btn:SetScript("OnClick", function() CompleteWeaponAwaken(opt) end)
+    btn:Hide()
+    weaponAwakenOptionBtns[i] = btn
+end
+
+local weaponAwakenClose = CreateFrame("Button", nil, weaponAwakenCard, "UIPanelCloseButton")
+weaponAwakenClose:SetPoint("TOPRIGHT", weaponAwakenCard, "TOPRIGHT", -4, -4)
+
+function AP_ShowWeaponAwakenCard()
+    local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
+    if not wa or wa.stage ~= "deliver" then return end
+    local w = AP_DB.fate.weapon
+    if not w then
+        if UIErrorsFrame then
+            UIErrorsFrame:AddMessage("你还没有一件属于自己的武器。", 1, 0.2, 0.2)
+        end
+        return
+    end
+    weaponAwakenIcon:SetTexture(w.icon or "Interface\\Icons\\INV_Sword_04")
+    weaponAwakenName:SetText(w.name or "你的武器")
+    weaponAwakenBtn:Show()
+    for _, btn in ipairs(weaponAwakenOptionBtns) do btn:Hide() end
+    weaponAwakenCard:Show()
+end
+
+-- 清空抉择时把两张任务卡一起收起来
+function AP_HideWeaponQuestCards()
+    if weaponQuestCard then weaponQuestCard:Hide() end
+    if weaponAwakenCard then weaponAwakenCard:Hide() end
+end
+
+-- 武器觉醒任务：击杀计数。
+-- 不使用 COMBAT_LOG_EVENT_UNFILTERED：部分客户端会拦截插件读战斗日志，
+-- 登录时弹“该功能只对暴雪UI开放”。改用获得经验事件（灰色怪不给经验）。
+local function AddWeaponQuestKill()
+    local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
+    if not wa or wa.stage ~= "kill" then return end
+    wa.kills = (wa.kills or 0) + 1
+    local needed = wa.needed or 100
+    if wa.kills >= needed then
+        wa.kills = needed
+        wa.stage = "deliver"
+        if UIErrorsFrame then
+            UIErrorsFrame:AddMessage("武器觉醒：你听见了武器的回应，可以交付了。", 1, 0.82, 0.2)
+        end
+    elseif wa.kills % 10 == 0 and UIErrorsFrame then
+        UIErrorsFrame:AddMessage(string.format("武器觉醒：击杀 %d / %d", wa.kills, needed), 0.8, 0.9, 1)
+    end
+    if AP_RefreshWeaponQuestPanel then AP_RefreshWeaponQuestPanel() end
+    if weaponQuestCard and weaponQuestCard:IsShown() and AP_ShowWeaponQuestCard then
+        AP_ShowWeaponQuestCard()
+    end
+end
+
+local weaponQuestKillFrame = CreateFrame("Frame")
+weaponQuestKillFrame:RegisterEvent("CHAT_MSG_COMBAT_XP_GAIN")
+weaponQuestKillFrame:SetScript("OnEvent", function()
+    -- 交任务也会给经验；只在当前目标是尸体时算击杀。
+    if not (UnitExists("target") and UnitIsDead("target")) then return end
+    AddWeaponQuestKill()
+end)
+end)()
 
 -- ==========================================
 -- 危机战斗卡（暗红边框）
@@ -7092,24 +7501,11 @@ eventFrame:SetScript("OnEvent", function(_, event)
             end
         end)
     else
+        -- 升级时把武器耐久恢复到上限（替代原来的“做任务修复”）
+        EnsureFateDB()
+        AP_DB.fate.durability = GetDurabilityMax()
+        if AP_DB.fate.weapon then RefreshWeaponPage() end
         SafeAfter(0.6, NotifyLevelUp)
-    end
-end)
-
--- 神器破碎后，完成 10 个任务恢复耐久
-local repairFrame = CreateFrame("Frame")
-repairFrame:RegisterEvent("QUEST_TURNED_IN")
-repairFrame:SetScript("OnEvent", function()
-    if not IsBroken() then return end
-    EnsureFateDB()
-    AP_DB.fate.repairQuestCount = (AP_DB.fate.repairQuestCount or 0) + 1
-    if AP_DB.fate.repairQuestCount >= 10 then
-        AP_DB.fate.repairQuestCount = 0
-        AP_DB.fate.durability = 10 + ((AP_GetBirthTraitDurabilityBonus and AP_GetBirthTraitDurabilityBonus()) or 0)
-        RefreshWeaponPage()
-        print("|cffffd700[AP]|r 神器修复完成，耐久恢复 " .. GetDurabilityMax() .. " 点。")
-    else
-        print("|cffffd700[AP]|r 修复进度 " .. AP_DB.fate.repairQuestCount .. "/10。")
     end
 end)
 
@@ -7328,26 +7724,37 @@ clearBtn:SetScript("OnClick", function()
     AP_DB.fate.eventRolls = {}
     -- 旧武器和异类记录也一起清掉，否则人物卡第二个图标仍会亮
     AP_DB.fate.weapon = nil
+    AP_DB.fate.weaponAwaken = nil
     AP_DB.fate.factionChosen = nil
     AP_DB.fate.alienFaction = nil
 
     -- 调试产生的 Debuff、耐久、速度修正也一起重置
     AP_DB.fate.debuffs = {}
     AP_DB.fate.durability = 10 + ((AP_GetBirthTraitDurabilityBonus and AP_GetBirthTraitDurabilityBonus()) or 0)
-    AP_DB.fate.repairQuestCount = 0
     AP_DB.fate.opportunityAttrs = {}
     AP_DB.fate.opportunityRepBoost = 0
     AP_DB.fate.extraRepBoost = 0
     AP_DB.fate.extraCoreBoost = 0
 
-    -- 职业流派数据也一起归零：声望、称谓/技能熟练度、履历
+    -- 职业流派数据也一起归零：声望、称谓/技能熟练度、履历、兼修和当前流派
     if AP_DB.flavor then
         AP_DB.flavor.rep = {}
         AP_DB.flavor.skillProf = {}
         AP_DB.flavor.history = {}
+        AP_DB.flavor.learnedFactions = {}
+        AP_DB.flavor.learnFaction = nil
+        local classToken = AP_DB.flavor.currentClass
+        local classData = classToken and AP_FlavorData and AP_FlavorData[classToken]
+        if classData and classData.factions and classData.factions[1] then
+            AP_DB.flavor.currentFaction = classData.factions[1].id
+            AP_DB.flavor.previewClass = classToken
+            AP_DB.flavor.previewFaction = classData.factions[1].id
+        end
     end
 
     RefreshWeaponPage()
+    if AP_RefreshWeaponQuestPanel then AP_RefreshWeaponQuestPanel() end
+    if AP_HideWeaponQuestCards then AP_HideWeaponQuestCards() end
     RefreshPendingEntry()
     RefreshHistory()
     if AP_RefreshBirthTraitBox then AP_RefreshBirthTraitBox() end

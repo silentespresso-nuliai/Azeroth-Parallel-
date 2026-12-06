@@ -610,7 +610,10 @@ SelectTab(((UnitLevel and UnitLevel("player")) or 1) >= 5 and 2 or 1)
 -- 书签解锁状态：流派 5 级解锁，核心技能等第十五年命运抉择
 function AP_RefreshFlavorTabLock()
     local level = (UnitLevel and UnitLevel("player")) or 1
-    local flavorLocked = level < 5
+    -- 5 级之后还要真的选过第五年流派；清空全部抉择后会重新淡化。
+    local hasFactionChoice = AP_DB and AP_DB.fate and (AP_DB.fate.factionChosen
+        or (AP_DB.fate.choices and AP_DB.fate.choices[5]))
+    local flavorLocked = level < 5 or not hasFactionChoice
     -- 灵魂武器：第十年拿到武器才算解锁
     local weaponUnlocked = AP_DB.fate and AP_DB.fate.weapon
     local coreUnlocked = level >= 15
