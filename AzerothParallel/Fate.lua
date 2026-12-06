@@ -4905,10 +4905,11 @@ portraitBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine("命运抉择", 1, 0.82, 0.25)
     if portraitHasPending then
-        GameTooltip:AddLine("有未点的命运抉择，点击头像直接开启。", 1, 1, 1, true)
+        GameTooltip:AddLine("左键：你有尚未抉择的命运点数", 1, 1, 1, true)
     else
-        GameTooltip:AddLine("当前没有待选的抉择。", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine("当前没有待选的命运点数", 0.7, 0.7, 0.7, true)
     end
+    GameTooltip:AddLine("右键：显示你的命运抉择履历", 1, 1, 1, true)
     GameTooltip:Show()
 end)
 portraitBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -4972,6 +4973,10 @@ local ATTR_FLAVOR = {
     ["勇猛"] = "你敢迎难而上，山挡在面前也得让路。",
     ["狡诈"] = "你总能留后手，别人还在数数你已经赢了。",
 }
+
+-- 命运抉择右页当前显示模式：false=人物面板，true=整页抉择履历。
+-- 提前声明：RefreshChoiceBoxes 也要用它决定 D&D 阵营框是否显示。
+local historyMode = false
 
 local ROW_W, ROW_H, ROW_GAP = 126, 26, 6
 local ROW_X, ROW_Y = 244, -68
@@ -5331,7 +5336,7 @@ local function RefreshChoiceBoxes()
         alignRow.title:SetTextColor(info.color[1], info.color[2], info.color[3])
         alignRow:SetBackdropBorderColor(info.color[1], info.color[2], info.color[3], 1)
         alignRow:SetWidth(math.min(ROW_W, math.max(48, alignRow.title:GetStringWidth() + 8)))
-        alignRow:Show()
+        if historyMode then alignRow:Hide() else alignRow:Show() end
     else
         alignRow.alignInfo = nil
         alignRow:Hide()
@@ -5396,8 +5401,10 @@ end
 
 RefreshChoiceBoxes()
 
--- 历史记录滚动框：顶部压在雷达/五个条目下方，底边仍和左页 XHS 链接底边对齐
+-- 历史记录滚动框：默认隐藏；右键头像后整页显示。
+-- 普通模式顶部在雷达/条目下方；历史模式顶部移到分割线下方（给「回到人物面板」留一行）。
 local HISTORY_TOP = ROW_Y - RADAR_SIZE - 12
+local HISTORY_TOP_FULL = -96
 local historyScroll = CreateFrame("ScrollFrame", "AP_FateHistoryScroll", rightPage, "UIPanelScrollFrameTemplate")
 local function AlignHistoryScroll()
     local xhs = AP_AboutXhsLink
@@ -5405,7 +5412,8 @@ local function AlignHistoryScroll()
     local pageBottom = rightPage:GetBottom()
     historyScroll:ClearAllPoints()
     -- 左边缘对齐角色名（名字牌从页左 30 开始，名字本身再 +2）
-    historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 32, HISTORY_TOP)
+    historyScroll:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 32,
+        historyMode and HISTORY_TOP_FULL or HISTORY_TOP)
     if xhsBottom and pageBottom then
         historyScroll:SetPoint("BOTTOMRIGHT", rightPage, "BOTTOMRIGHT", -35, xhsBottom - pageBottom)
     else
@@ -5414,18 +5422,52 @@ local function AlignHistoryScroll()
 end
 AlignHistoryScroll()
 
+-- 「回到人物面板」：历史模式下显示在分割线下方第一行、靠右。
+-- 先声明，SetHistoryMode 里要用到。
+local backToPanelBtn
+local function SetHistoryMode(on)
+    historyMode = on and true or false
+    if historyMode then
+        radar:Hide()
+        for i = 1, 6 do
+            if fateRows[i] then fateRows[i]:Hide() end
+        end
+        backToPanelBtn:Show()
+        historyScroll:Show()
+        AlignHistoryScroll()
+    else
+        radar:Show()
+        for i = 1, 5 do
+            if fateRows[i] then fateRows[i]:Show() end
+        end
+        RefreshChoiceBoxes() -- 第 6 行（30 级后的阵营）由它决定显示与否
+        backToPanelBtn:Hide()
+        historyScroll:Hide()
+    end
+end
+
+backToPanelBtn = CreateFrame("Button", nil, rightPage, "UIPanelButtonTemplate")
+backToPanelBtn:SetSize(130, 24)
+backToPanelBtn:SetPoint("TOPRIGHT", rightPage, "TOPRIGHT", -32, -64)
+backToPanelBtn:SetText("回到人物面板")
+backToPanelBtn:SetScript("OnClick", function() SetHistoryMode(false) end)
+backToPanelBtn:Hide()
+
+-- 默认不显示抉择历史；右键头像后再整页展开。
+historyScroll:Hide()
+
 -- 每次切回这一页：名字、三个框、滚动区都重新对齐/刷新一次
 rightPage:HookScript("OnShow", function()
     RefreshNameDisplay()
     AP_RefreshBirthTraitBox()
-    RefreshChoiceBoxes()
+    SetHistoryMode(false) -- 每次回到这一页，先显示人物面板
     AlignHistoryScroll()
 end)
 if AP_MainFrame then
     AP_MainFrame:HookScript("OnShow", function()
         RefreshNameDisplay()
         AP_RefreshBirthTraitBox()
-        RefreshChoiceBoxes()
+        SetHistoryMode(false)
         AlignHistoryScroll()
     end)
 end
@@ -5445,6 +5487,8 @@ end)
 return {
     historyScroll = historyScroll,
     RefreshChoiceBoxes = RefreshChoiceBoxes,
+    SetHistoryMode = SetHistoryMode,
+    portraitBtn = portraitBtn,
 }
 end)()
 
@@ -5609,6 +5653,22 @@ end
 RefreshPendingEntry()
 RefreshHistory()
 RefreshWeaponPage()
+
+-- 右键设定页中间的头像：右页整页换成命运抉择履历。
+-- 左键保留原来的「打开待选抉择」行为。
+if fateHeader.portraitBtn then
+    local portraitBtn = fateHeader.portraitBtn
+    local originalPortraitClick = portraitBtn:GetScript("OnClick")
+    portraitBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    portraitBtn:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then
+            fateHeader.SetHistoryMode(true)
+            RefreshHistory()
+        elseif originalPortraitClick then
+            originalPortraitClick(self, button)
+        end
+    end)
+end
 
 -- ==========================================
 -- 核心培养页的「尚未解锁」占位
