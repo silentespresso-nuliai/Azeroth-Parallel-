@@ -220,7 +220,12 @@ local function SelectTab(index)
             and AP_DB.flavor.currentClass and AP_DB.flavor.currentFaction then
             AP_DB.flavor.previewClass = AP_DB.flavor.currentClass
             AP_DB.flavor.previewFaction = AP_DB.flavor.currentFaction
-            if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+            -- 进入职业流派页时，主流派默认显示技能熟练度（称谓典籍）
+            if AP_FlavorUI and AP_FlavorUI.EnterPage then
+                AP_FlavorUI.EnterPage()
+            elseif AP_FlavorUI and AP_FlavorUI.Refresh then
+                AP_FlavorUI.Refresh()
+            end
         end
     end
 

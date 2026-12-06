@@ -720,6 +720,7 @@ end)
 -- ★ 称谓典籍按钮：点一下，右页从“流派介绍”切换成“技能/天赋称呼对照表”
 -- 这个开关只是本插件内部的一页，不会改动游戏里的任何技能名，别人完全看不到。
 local showingSpellBook = false
+local lastSpellBookPreview = nil -- 上次预览的 职业:流派，用于判断是否要重置右页默认内容
 local spellBookBtn = CreateFrame("Button", nil, leftContent, "UIPanelButtonTemplate")
 spellBookBtn:SetSize(180, 30)
 spellBookBtn:SetPoint("TOP", leftContent, "TOP", 0, -368)
@@ -741,6 +742,14 @@ badgeIcon:SetAllPoints()
 local scrollFrame = CreateFrame("ScrollFrame", nil, RightPage, "UIPanelScrollFrameTemplate")
 scrollFrame:SetSize(310, 400)
 scrollFrame:SetPoint("TOPLEFT", 55, -120)
+-- 描述区支持鼠标滚轮；滚动条由 UIPanelScrollFrameTemplate 自带。
+scrollFrame:EnableMouseWheel(true)
+scrollFrame:SetScript("OnMouseWheel", function(self, delta)
+    local bar = self.ScrollBar
+    if not bar then return end
+    local minValue, maxValue = bar:GetMinMaxValues()
+    bar:SetValue(math.max(minValue, math.min(maxValue, bar:GetValue() - delta * 40)))
+end)
 local scrollChild = CreateFrame("Frame", nil, scrollFrame)
 scrollFrame:SetScrollChild(scrollChild)
 scrollChild:SetWidth(280)
@@ -2222,10 +2231,7 @@ function UI.Refresh()
     -- 所有职业统一使用新布局；下面的旧布局分支保留作回退，当前不会进入
     local useNewLayout = true
 
-    -- 旧按钮控件保留（新布局下隐藏），文字仍按原逻辑维护
-    spellBookBtn:SetText(showingSpellBook and "返回流派介绍" or "称谓典籍")
-    -- 所有职业统一：典籍按钮固定文字，再点一次自己切回
-    newUI.spellBookBtn:SetText("称谓典籍")
+    -- 典籍 / 流派介绍按钮的文字，等拿到 previewData 后再统一设置。
 
     -- 自己的职业没有数据时，右页底部显示“撰写中”提示
     if classNotice then
@@ -2238,6 +2244,19 @@ function UI.Refresh()
 
     UI.RefreshRibbons() -- 选中的职业书签向外拉出一截
     local previewData, previewClassData = FlavorManager.GetPreviewFactionData()
+
+    -- 主流派默认打开技能熟练度（称谓典籍）；其他流派、兼修流派默认流派介绍。
+    -- 只在预览对象变化时重置，避免声望/熟练度刷新把玩家手动切换的页又翻回去。
+    local previewKey = tostring(AP_DB.flavor.previewClass) .. ":" .. tostring(previewData and previewData.id)
+    if previewKey ~= lastSpellBookPreview then
+        lastSpellBookPreview = previewKey
+        showingSpellBook = (previewData ~= nil
+            and AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+            and previewData.id == AP_DB.flavor.currentFaction)
+    end
+    local spellBookText = showingSpellBook and "流派介绍" or "称谓典籍"
+    spellBookBtn:SetText(spellBookText)
+    newUI.spellBookBtn:SetText(spellBookText)
 
     RefreshFactionTabs(previewData, previewClassData)
 
@@ -2383,8 +2402,8 @@ function UI.Refresh()
             -- 分割线下面留出 3 行：第一行声望、第二行修炼、第三行空，再接正文
             scrollFrame:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -128)
             scrollFrame:SetSize(340, 348)
-            scrollChild:SetWidth(320)
-            descText:SetWidth(320)
+            scrollChild:SetWidth(300)
+            descText:SetWidth(300)
             spellBookHeader:Hide()
             spellScrollFrame:Hide()
             detailCard:Hide()
@@ -2600,6 +2619,13 @@ end)
 
 UI.RefreshHistory()
 UI.Refresh()
+
+-- 对外接口：从书签进入职业流派页时调用。
+-- Core 会先把预览重置为主流派；这里清掉缓存，让右页按主流派默认显示技能熟练度。
+function UI.EnterPage()
+    lastSpellBookPreview = nil
+    UI.Refresh()
+end
 
 -- ==========================================
 -- 对外接口：从其他模块直接打开「技能典籍（熟练度）」页
