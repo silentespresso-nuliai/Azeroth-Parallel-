@@ -439,6 +439,38 @@ local LEVEL_DATA = {
         },
     },
 
+    -- 第三、四年：各职业共通的家庭与战友态度。选项顺序固定，选完只加四维。
+    [3] = {
+        title = "大战之后 · 第三年",
+        prompt = "战火暂歇，你收到一封从故乡寄来的信。",
+        options = {
+            { title = "回去看看", attribute = "charm", bonus = 2,
+              icon = "Interface\\Icons\\INV_Misc_Key_14",
+              text = "你把信折好，沿记忆里的路走回故乡。门还在，人少了。你没有久留，只把门口的灰扫干净。" },
+            { title = "把信收好", attribute = "luck", bonus = 2,
+              icon = "Interface\\Icons\\INV_Letter_15",
+              text = "你没有回去，只把信放进贴身的口袋。你知道有些人不必见面，也能撑过很多年。" },
+            { title = "烧掉信", attribute = "cunning", bonus = 2,
+              icon = "Interface\\Icons\\Spell_Fire_FireBolt02",
+              text = "你在火堆前站了很久，最后把信丢了进去。不是不记得，而是不打算再被它牵住。" },
+        },
+    },
+    [4] = {
+        title = "大战之后 · 第四年",
+        prompt = "队伍在一次任务里折损过半，剩下的人等你决定下一步。",
+        options = {
+            { title = "先带他们回家", attribute = "charm", bonus = 2,
+              icon = "Interface\\Icons\\Spell_Holy_Heal",
+              text = "你先把伤员和遗体送回营地，再谈报仇。活着的人比胜利重要。" },
+            { title = "继续完成任务", attribute = "bravery", bonus = 2,
+              icon = "Interface\\Icons\\INV_Sword_04",
+              text = "你没有停下，带着还能走的人把任务做完。胜利换不回死者，但能保住他们守的东西。" },
+            { title = "各走各路", attribute = "cunning", bonus = 2,
+              icon = "Interface\\Icons\\INV_Misc_Map_01",
+              text = "你解散了队伍，把剩下的补给平分。有些路只能一个人走。" },
+        },
+    },
+
     -- 第五年：流派开启。选本族默认流派或第二故乡都正常；
     -- 其他流派会标为异类，成长速度减半。
     [5] = {
@@ -470,6 +502,38 @@ local LEVEL_DATA = {
                 text = "你步入影风森林深处，暗影与利爪接纳了你的灵魂。",
                 alienText = "荒野的阴影对你感到陌生。",
             },
+        },
+    },
+
+    -- 第六、七年：各职业共通的爱好与邪恶抉择。选项顺序固定，选完只加四维。
+    [6] = {
+        title = "大战之后 · 第六年",
+        prompt = "没有任务的日子里，你总会回到自己最熟悉的那件事上。",
+        options = {
+            { title = "找个人打一架", attribute = "bravery", bonus = 1,
+              icon = "Interface\\Icons\\INV_Sword_04",
+              text = "你在大街上找人切磋，输了请酒，赢了再来一场。一天不出汗，你就浑身不自在。" },
+            { title = "去没去过的地方", attribute = "charm", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Map_01",
+              text = "你收拾行囊，沿地图边缘走了一段没有名字的路。路上的人比路本身更有意思。" },
+            { title = "翻烂一本旧书", attribute = "luck", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Book_09",
+              text = "你在营地角落待了一整个季节，把一本旧书翻到散页。答案总在下一行。" },
+        },
+    },
+    [7] = {
+        title = "大战之后 · 第七年",
+        prompt = "你在一处废弃营地抓住了三个曾向无辜者下手的匪徒，他们跪在你面前。",
+        options = {
+            { title = "放了他们", attribute = "cunning", bonus = 1,
+              icon = "Interface\\Icons\\INV_Misc_Note_01",
+              text = "你割断绳子。不是仁慈，只是不想让自己的手变得和他们一样。" },
+            { title = "杀了他们", attribute = "cunning", bonus = 2,
+              icon = "Interface\\Icons\\Ability_BackStab",
+              text = "你没有多说，一人一刀。干净，但不轻松。" },
+            { title = "折磨他们", attribute = "cunning", bonus = 3,
+              icon = "Interface\\Icons\\Spell_Shadow_ShadowWordPain",
+              text = "你让他们把做过的事一件件说出来，再让他们用同样的方式偿还。天亮时，营地安静得像没人来过。" },
         },
     },
 
@@ -1198,8 +1262,8 @@ local PALADIN_LEVELS = {
 
 -- 8~45 级复用德鲁伊的通用旅程（中间等级复用通用故事）。
 -- 10 / 15 / 20 / 25 / 35 是模式驱动的自动节点，文本在通用逻辑里。
-for lv = 8, 45 do
-    if LEVEL_DATA[lv] then
+for lv = 3, 45 do
+    if lv ~= 5 and LEVEL_DATA[lv] then
         PALADIN_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
     end
 end
@@ -1497,8 +1561,8 @@ local PRIEST_LEVELS = {
 }
 
 -- 8~45 级复用德鲁伊的通用旅程
-for lv = 8, 45 do
-    if LEVEL_DATA[lv] then
+for lv = 3, 45 do
+    if lv ~= 5 and LEVEL_DATA[lv] then
         PRIEST_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
     end
 end
@@ -1794,8 +1858,8 @@ local WARLOCK_LEVELS = {
 }
 
 -- 8~45 级复用德鲁伊的通用旅程
-for lv = 8, 45 do
-    if LEVEL_DATA[lv] then
+for lv = 3, 45 do
+    if lv ~= 5 and LEVEL_DATA[lv] then
         WARLOCK_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
     end
 end
@@ -2076,8 +2140,8 @@ local MAGE_LEVELS = {
 }
 
 -- 8~45 级复用德鲁伊的通用旅程
-for lv = 8, 45 do
-    if LEVEL_DATA[lv] then
+for lv = 3, 45 do
+    if lv ~= 5 and LEVEL_DATA[lv] then
         MAGE_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
     end
 end
@@ -2324,8 +2388,8 @@ local WARRIOR_LEVELS = {
 }
 
 -- 8~45 级复用德鲁伊的通用旅程
-for lv = 8, 45 do
-    if LEVEL_DATA[lv] then
+for lv = 3, 45 do
+    if lv ~= 5 and LEVEL_DATA[lv] then
         WARRIOR_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
     end
 end
@@ -2538,8 +2602,8 @@ local ROGUE_LEVELS = {
 }
 
 -- 8~45 级复用德鲁伊的通用旅程
-for lv = 8, 45 do
-    if LEVEL_DATA[lv] then
+for lv = 3, 45 do
+    if lv ~= 5 and LEVEL_DATA[lv] then
         ROGUE_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
     end
 end
@@ -2814,8 +2878,8 @@ local HUNTER_LEVELS = {
 }
 
 -- 8~45 级复用德鲁伊的通用旅程
-for lv = 8, 45 do
-    if LEVEL_DATA[lv] then
+for lv = 3, 45 do
+    if lv ~= 5 and LEVEL_DATA[lv] then
         HUNTER_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
     end
 end
@@ -3128,8 +3192,8 @@ local SHAMAN_LEVELS = {
 }
 
 -- 8~45 级复用德鲁伊的通用旅程
-for lv = 8, 45 do
-    if LEVEL_DATA[lv] then
+for lv = 3, 45 do
+    if lv ~= 5 and LEVEL_DATA[lv] then
         SHAMAN_LEVELS[lv] = CloneCommonLevel(LEVEL_DATA[lv])
     end
 end
