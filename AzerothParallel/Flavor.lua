@@ -787,14 +787,22 @@ tooltipToggle:Hide() -- 只在“称谓典籍”模式下显示
 local aliasSyncFrame = CreateFrame("Frame")
 aliasSyncFrame:RegisterEvent("PLAYER_LOGIN")
 aliasSyncFrame:SetScript("OnEvent", function()
-    if AP_DB.flavor.aliasDefaultApplied ~= true then
-        AP_DB.flavor.tooltipAlias = true
-        AP_DB.flavor.aliasDefaultApplied = true
-    elseif AP_DB.flavor.tooltipAlias == nil then
-        AP_DB.flavor.tooltipAlias = true
+    local fateDB = AP_DB.fate or {}
+    local hasIdentity = fateDB.factionChosen
+        or (fateDB.choices and fateDB.choices[5])
+    if hasIdentity then
+        if AP_DB.flavor.aliasDefaultApplied ~= true then
+            AP_DB.flavor.tooltipAlias = true
+            AP_DB.flavor.aliasDefaultApplied = true
+        elseif AP_DB.flavor.tooltipAlias == nil then
+            AP_DB.flavor.tooltipAlias = true
+        end
+    else
+        AP_DB.flavor.tooltipAlias = false
     end
-    tooltipToggle:SetChecked(AP_DB.flavor.tooltipAlias and true or false)
-    if AP_TooltipAlias then AP_TooltipAlias.SetEnabled(AP_DB.flavor.tooltipAlias) end
+    local enabled = (hasIdentity and AP_DB.flavor.tooltipAlias) and true or false
+    tooltipToggle:SetChecked(enabled)
+    if AP_TooltipAlias then AP_TooltipAlias.SetEnabled(enabled) end
 end)
 
 -- 称谓典籍的滚动区：和“流派介绍”共用右页，同一时间只显示其中一个。
@@ -1291,9 +1299,11 @@ newUI.convertBtn:Hide()
 -- 操作区挪到左页最下面：复选框靠左，两个按钮靠右。
 -- 勾选后人物名卡的等级外框退回 1 级最素样式（Emotes.lua 读取这个存档字段）。
 newUI.hideRankCheck = CreateFrame("CheckButton", "AP_HideRankFrameCheck", LeftPage, "ChatConfigCheckButtonTemplate")
-newUI.hideRankCheck:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -498)
+newUI.hideRankCheck:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 20, -498)
 local newHideRankText = _G[newUI.hideRankCheck:GetName() .. "Text"]
 newHideRankText:SetText("隐藏头衔框边")
+newHideRankText:SetWidth(80)
+newHideRankText:SetWordWrap(false)
 newHideRankText:SetFont(newHideRankText:GetFont(), 11, "")
 newHideRankText:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
 newUI.hideRankCheck:SetScript("OnClick", function(self)
@@ -1310,6 +1320,7 @@ newUI.hideRankCheck:Hide()
 newUI.spellBookBtn = CreateFrame("Button", nil, LeftPage, "UIPanelButtonTemplate")
 newUI.spellBookBtn:SetSize(86, 26)
 newUI.spellBookBtn:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 160, -500)
+newUI.spellBookBtn:SetFrameLevel(LeftPage:GetFrameLevel() + 10)
 newUI.spellBookBtn:SetScript("OnClick", function()
     showingSpellBook = not showingSpellBook
     UI.Refresh()
@@ -1319,6 +1330,7 @@ newUI.spellBookBtn:Hide()
 newUI.auraPreviewBtn = CreateFrame("Button", nil, LeftPage, "UIPanelButtonTemplate")
 newUI.auraPreviewBtn:SetSize(86, 26)
 newUI.auraPreviewBtn:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 254, -500)
+newUI.auraPreviewBtn:SetFrameLevel(LeftPage:GetFrameLevel() + 10)
 newUI.auraPreviewBtn:SetText("特效预览")
 newUI.auraPreviewBtn:SetScript("OnClick", function()
     local handler = auraPreviewBtn:GetScript("OnClick")
@@ -2246,11 +2258,14 @@ function UI.Refresh()
     local previewData, previewClassData = FlavorManager.GetPreviewFactionData()
 
     -- 主流派默认打开技能熟练度（称谓典籍）；其他流派、兼修流派默认流派介绍。
-    -- 只在预览对象变化时重置，避免声望/熟练度刷新把玩家手动切换的页又翻回去。
+    -- 没有第五年流派身份时（含清空抉择后），一律按流派介绍处理。
+    local fateDB = AP_DB.fate or {}
+    local hasIdentity = fateDB.factionChosen
+        or (fateDB.choices and fateDB.choices[5])
     local previewKey = tostring(AP_DB.flavor.previewClass) .. ":" .. tostring(previewData and previewData.id)
     if previewKey ~= lastSpellBookPreview then
         lastSpellBookPreview = previewKey
-        showingSpellBook = (previewData ~= nil
+        showingSpellBook = (hasIdentity and previewData ~= nil
             and AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
             and previewData.id == AP_DB.flavor.currentFaction)
     end
@@ -2264,7 +2279,7 @@ function UI.Refresh()
     EnsureLearnTables()
 
     local canConvert = false
-    if AP_DB.flavor.previewClass == AP_DB.flavor.currentClass and previewData
+    if hasIdentity and AP_DB.flavor.previewClass == AP_DB.flavor.currentClass and previewData
         and previewData.id ~= AP_DB.flavor.currentFaction then
         canConvert = true
     end
@@ -2301,8 +2316,18 @@ function UI.Refresh()
     -- 只有“当前职业 + 当前激活流派”才显示 tooltip 开关。
     -- 预览别的职业/流派时开关不生效（它永远作用于 AP_DB.flavor.currentFaction），
     -- 显示出来只会误导，所以直接隐藏。
-    local canToggleAlias = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
-        and previewData.id == AP_DB.flavor.currentFaction)
+    local canToggleAlias = hasIdentity
+        and (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+            and previewData.id == AP_DB.flavor.currentFaction)
+    -- 没有流派身份时，一律不许勾选「应用到技能名」。
+    if not hasIdentity then
+        AP_DB.flavor.tooltipAlias = false
+        tooltipToggle:SetChecked(false)
+        tooltipToggle:Disable()
+        if AP_TooltipAlias then AP_TooltipAlias.SetEnabled(false) end
+    else
+        tooltipToggle:Enable()
+    end
 
     -- 右页两种模式二选一：流派介绍（默认） / 称谓典籍
     if useNewLayout then
@@ -2321,8 +2346,9 @@ function UI.Refresh()
         if emblemFaction == "Neutral" and newUI.togetherIDs[previewData.id] then
             emblemFaction = "Together"
         end
-        local isOwnFaction = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
-            and previewData.id == AP_DB.flavor.currentFaction)
+        local isOwnFaction = hasIdentity
+            and (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+                and previewData.id == AP_DB.flavor.currentFaction)
         local isLearnedFaction = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
             and (AP_DB.flavor.learnFaction == previewData.id
                 or (AP_DB.flavor.learnedFactions and AP_DB.flavor.learnedFactions[previewData.id])))

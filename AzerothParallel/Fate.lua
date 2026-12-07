@@ -7954,7 +7954,8 @@ clearBtn:SetScript("OnClick", function()
         local classToken = AP_DB.flavor.currentClass
         local classData = classToken and AP_FlavorData and AP_FlavorData[classToken]
         if classData and classData.factions and classData.factions[1] then
-            AP_DB.flavor.currentFaction = classData.factions[1].id
+            -- 清空后不再保留“当前流派”；右页只做预览，人物卡也不显示流派名。
+            AP_DB.flavor.currentFaction = nil
             AP_DB.flavor.previewClass = classToken
             AP_DB.flavor.previewFaction = classData.factions[1].id
         end
@@ -7968,11 +7969,16 @@ clearBtn:SetScript("OnClick", function()
     if AP_RefreshBirthTraitBox then AP_RefreshBirthTraitBox() end
     if AP_RefreshSecondTraitBox then AP_RefreshSecondTraitBox() end
     -- 清空后立刻刷新书签、核心页锁层和人物卡小图标，不用重载界面
-    if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+    if AP_FlavorUI and AP_FlavorUI.EnterPage then
+        AP_FlavorUI.EnterPage() -- 强制重算右页默认模式（无流派身份时显示流派介绍）
+    elseif AP_FlavorUI and AP_FlavorUI.Refresh then
+        AP_FlavorUI.Refresh()
+    end
     if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
     if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
     if AP_RefreshCoreLock then AP_RefreshCoreLock() end
     if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
+    if AP_EmoteUI and AP_EmoteUI.UpdateNameplate then AP_EmoteUI.UpdateNameplate() end
     print("|cffffd700[AP]|r 已清空全部抉择记录和出生资质。")
 end)
 

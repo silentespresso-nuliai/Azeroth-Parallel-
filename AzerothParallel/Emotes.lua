@@ -684,29 +684,32 @@ local function UpdateNameplate()
         rpName = UnitName("player") or "冒险者"
     end
 
-    -- 第二行：当前职业流派名 + 颜色；同时记下流派图标
+    -- 第二行：当前职业流派名 + 颜色；没有流派身份时不显示。
     local factionName, color, factionIcon
+    local hasIdentity = AP_DB and AP_DB.fate and (AP_DB.fate.factionChosen
+        or (AP_DB.fate.choices and AP_DB.fate.choices[5]))
     local classData = AP_FlavorData and AP_FlavorData[flavor.currentClass]
     if classData then
-        for _, f in ipairs(classData.factions or {}) do
-            if f.id == flavor.currentFaction then
-                factionName = f.name
-                color = f.themeColor or f.color
-                factionIcon = f.icon
-                break
+        if hasIdentity then
+            for _, f in ipairs(classData.factions or {}) do
+                if f.id == flavor.currentFaction then
+                    factionName = f.name
+                    color = f.themeColor or f.color
+                    factionIcon = f.icon
+                    break
+                end
             end
-        end
-        -- 存档里的流派对不上时，退回本职业的第一个流派
-        if not factionName then
-            local first = (classData.factions or {})[1]
-            if first then
-                factionName = first.name
-                color = first.themeColor or first.color
-                factionIcon = first.icon
+            -- 存档里的流派对不上时，退回本职业的第一个流派
+            if not factionName and flavor.currentFaction then
+                local first = (classData.factions or {})[1]
+                if first then
+                    factionName = first.name
+                    color = first.themeColor or first.color
+                    factionIcon = first.icon
+                end
             end
         end
         color = color or classData.classColor
-        factionName = factionName or classData.className
     end
 
     if not factionName then factionName = "冒险者" end
@@ -725,6 +728,7 @@ local function UpdateNameplate()
     plateName:SetText(rpName)
     plateFaction:SetText("<" .. factionName .. ">")
     plateFaction:SetTextColor(color.r, color.g, color.b)
+    plateFaction:Show()
 
     -- 声望等级变了就换外框（每秒随名牌刷新检查一次，等级不变时直接返回）
     UpdateReputationFrame()
