@@ -4640,47 +4640,152 @@ NewPageTitle(leftPage, "武器")
 ;(function()
 local weaponQuestPage = panel.RightPage
 local weaponQuestPageTitle = weaponQuestPage:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-weaponQuestPageTitle:SetPoint("TOP", weaponQuestPage, "TOP", 0, -28)
+weaponQuestPageTitle:SetPoint("TOP", weaponQuestPage, "TOP", 0, -24)
 weaponQuestPageTitle:SetFont(weaponQuestPageTitle:GetFont(), 22, "OUTLINE")
 AP_Theme.Paint(weaponQuestPageTitle, "accent")
-weaponQuestPageTitle:SetText("武器觉醒")
+weaponQuestPageTitle:SetText("任务一览")
 weaponQuestPageTitle:Hide()
 
-local weaponQuestPageStage = weaponQuestPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-weaponQuestPageStage:SetPoint("TOP", weaponQuestPageTitle, "BOTTOM", 0, -26)
-weaponQuestPageStage:SetWidth(320)
-weaponQuestPageStage:SetJustifyH("CENTER")
-weaponQuestPageStage:SetSpacing(5)
-weaponQuestPageStage:SetFont(weaponQuestPageStage:GetFont(), 16, "")
-AP_Theme.Paint(weaponQuestPageStage, "ink")
-weaponQuestPageStage:Hide()
+-- 任务条目：图标 + 标题/描述 + 进度条 + 右侧按钮
+local weaponQuestRow = CreateFrame("Frame", nil, weaponQuestPage, "BackdropTemplate")
+weaponQuestRow:SetSize(380, 104)
+weaponQuestRow:SetPoint("TOP", weaponQuestPage, "TOP", -10, -64)
+weaponQuestRow:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    edgeSize = 10,
+    insets = { left = 2, right = 2, top = 2, bottom = 2 },
+})
+weaponQuestRow:SetBackdropColor(0.96, 0.88, 0.66, 0.95)
+weaponQuestRow:SetBackdropBorderColor(0.55, 0.38, 0.18, 1)
+weaponQuestRow:EnableMouse(true)
+weaponQuestRow:Hide()
 
-local weaponQuestPageHint = weaponQuestPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-weaponQuestPageHint:SetPoint("TOP", weaponQuestPageStage, "BOTTOM", 0, -18)
-weaponQuestPageHint:SetWidth(320)
-weaponQuestPageHint:SetJustifyH("CENTER")
-weaponQuestPageHint:SetSpacing(4)
-weaponQuestPageHint:SetFont(weaponQuestPageHint:GetFont(), 14, "")
-AP_Theme.Paint(weaponQuestPageHint, "inkSoft")
-weaponQuestPageHint:Hide()
+local weaponQuestRowIconFrame = CreateFrame("Frame", nil, weaponQuestRow, "BackdropTemplate")
+weaponQuestRowIconFrame:SetSize(58, 58)
+weaponQuestRowIconFrame:SetPoint("TOPLEFT", 10, -10)
+weaponQuestRowIconFrame:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    edgeSize = 8,
+    insets = { left = 2, right = 2, top = 2, bottom = 2 },
+})
+weaponQuestRowIconFrame:SetBackdropColor(0.20, 0.16, 0.10, 1)
+weaponQuestRowIconFrame:SetBackdropBorderColor(0.55, 0.38, 0.18, 1)
+
+local weaponQuestRowIcon = weaponQuestRowIconFrame:CreateTexture(nil, "ARTWORK")
+weaponQuestRowIcon:SetPoint("TOPLEFT", 4, -4)
+weaponQuestRowIcon:SetPoint("BOTTOMRIGHT", -4, 4)
+weaponQuestRowIcon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+
+local weaponQuestRowTitle = weaponQuestRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponQuestRowTitle:SetPoint("TOPLEFT", weaponQuestRowIconFrame, "TOPRIGHT", 10, -2)
+weaponQuestRowTitle:SetFont(weaponQuestRowTitle:GetFont(), 18, "")
+AP_Theme.Paint(weaponQuestRowTitle, "ink")
+weaponQuestRowTitle:SetText("武器觉醒")
+
+local weaponQuestRowDesc = weaponQuestRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+weaponQuestRowDesc:SetPoint("TOPLEFT", weaponQuestRowTitle, "BOTTOMLEFT", 0, -4)
+weaponQuestRowDesc:SetWidth(200)
+weaponQuestRowDesc:SetJustifyH("LEFT")
+weaponQuestRowDesc:SetFont(weaponQuestRowDesc:GetFont(), 12, "")
+AP_Theme.Paint(weaponQuestRowDesc, "inkSoft")
+weaponQuestRowDesc:SetText("击杀 100 个绿色难度以上的敌人。")
+
+local weaponQuestRowBar = CreateFrame("StatusBar", nil, weaponQuestRow, "BackdropTemplate")
+weaponQuestRowBar:SetSize(150, 12)
+weaponQuestRowBar:SetPoint("TOPLEFT", weaponQuestRowDesc, "BOTTOMLEFT", 0, -8)
+weaponQuestRowBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+weaponQuestRowBar:SetStatusBarColor(0.32, 0.68, 0.32)
+weaponQuestRowBar:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 1,
+})
+weaponQuestRowBar:SetBackdropColor(0.35, 0.24, 0.12, 0.35)
+weaponQuestRowBar:SetBackdropBorderColor(0.45, 0.30, 0.14, 0.8)
+
+local weaponQuestRowProgress = weaponQuestRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+weaponQuestRowProgress:SetPoint("LEFT", weaponQuestRowBar, "RIGHT", 8, 0)
+weaponQuestRowProgress:SetFont(weaponQuestRowProgress:GetFont(), 12, "")
+AP_Theme.Paint(weaponQuestRowProgress, "ink")
+weaponQuestRowProgress:SetText("0 / 100")
+
+local weaponQuestRowBtn = CreateFrame("Button", nil, weaponQuestRow, "UIPanelButtonTemplate")
+weaponQuestRowBtn:SetSize(82, 28)
+weaponQuestRowBtn:SetPoint("RIGHT", weaponQuestRow, "RIGHT", -12, 0)
+weaponQuestRowBtn:SetText("查看进度")
+weaponQuestRowBtn:SetScript("OnClick", function()
+    local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
+    if not wa then return end
+    if wa.stage == "deliver" then
+        if AP_ShowWeaponAwakenCard then AP_ShowWeaponAwakenCard() end
+    elseif wa.stage == "kill" then
+        local kills = wa.kills or 0
+        local needed = wa.needed or 100
+        if UIErrorsFrame then
+            UIErrorsFrame:AddMessage(string.format("武器觉醒：击杀 %d / %d", kills, needed), 0.8, 0.9, 1)
+        end
+    end
+end)
+-- 完成后的圆印章
+local weaponQuestStamp = CreateFrame("Frame", nil, weaponQuestRow)
+weaponQuestStamp:SetSize(64, 64)
+weaponQuestStamp:SetPoint("RIGHT", weaponQuestRow, "RIGHT", -18, 0)
+weaponQuestStamp:Hide()
+
+local weaponQuestStampRing = weaponQuestStamp:CreateTexture(nil, "ARTWORK")
+weaponQuestStampRing:SetTexture("Interface\\Buttons\\UI-RadioButton")
+weaponQuestStampRing:SetTexCoord(0, 0.25, 0, 1)
+weaponQuestStampRing:SetPoint("TOPLEFT", 4, -4)
+weaponQuestStampRing:SetPoint("BOTTOMRIGHT", -4, 4)
+weaponQuestStampRing:SetVertexColor(0.62, 0.45, 0.18, 0.9)
+
+local weaponQuestStampText = weaponQuestStamp:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponQuestStampText:SetPoint("CENTER")
+weaponQuestStampText:SetFont(weaponQuestStampText:GetFont(), 14, "OUTLINE")
+weaponQuestStampText:SetTextColor(0.62, 0.45, 0.18)
+weaponQuestStampText:SetText("完成")
+
+weaponQuestRow:SetScript("OnMouseUp", function()
+    if weaponQuestRowBtn:IsShown() and weaponQuestRowBtn:IsEnabled() then
+        weaponQuestRowBtn:Click()
+    end
+end)
 
 function AP_RefreshWeaponQuestPanel()
     local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
-    if not wa or wa.stage == "done" then
+    if not wa then
         weaponQuestPageTitle:Hide()
-        weaponQuestPageStage:Hide()
-        weaponQuestPageHint:Hide()
+        weaponQuestRow:Hide()
         return
     end
     local kills = wa.kills or 0
     local needed = wa.needed or 100
+    if kills > needed then kills = needed end
+    local w = AP_DB.fate.weapon
     weaponQuestPageTitle:Show()
-    weaponQuestPageStage:Show()
-    weaponQuestPageHint:Hide()
-    if wa.stage == "deliver" or kills >= needed then
-        weaponQuestPageStage:SetText("你已经听见武器的回应。")
+    weaponQuestRow:Show()
+    weaponQuestRowIcon:SetTexture((w and w.icon) or "Interface\\Icons\\INV_Sword_04")
+    weaponQuestRowBar:SetMinMaxValues(0, needed)
+    weaponQuestRowBar:SetValue(kills)
+    weaponQuestRowProgress:SetText(string.format("%d / %d", kills, needed))
+    if wa.stage == "done" then
+        weaponQuestRowDesc:SetText("武器已经回应了你。")
+        weaponQuestRowBtn:Hide()
+        weaponQuestStamp:Show()
+    elseif wa.stage == "deliver" or kills >= needed then
+        weaponQuestRowDesc:SetText("你已经听见武器的回应。")
+        weaponQuestRowBtn:SetText("交付")
+        weaponQuestRowBtn:Enable()
+        weaponQuestRowBtn:Show()
+        weaponQuestStamp:Hide()
     else
-        weaponQuestPageStage:SetText(string.format("击杀 %d / %d", kills, needed))
+        weaponQuestRowDesc:SetText(string.format("击杀 %d 个绿色难度以上的敌人。", needed))
+        weaponQuestRowBtn:SetText("查看进度")
+        weaponQuestRowBtn:Enable()
+        weaponQuestRowBtn:Show()
+        weaponQuestStamp:Hide()
     end
 end
 
@@ -5140,11 +5245,6 @@ portraitBtn:SetScript("OnClick", function()
 end)
 portraitBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    -- 武器觉醒任务可交付时，最上面先提醒一句
-    local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
-    if wa and wa.stage == "deliver" then
-        GameTooltip:AddLine("你已经可以交付武器觉醒任务", 1, 0.82, 0.25, true)
-    end
     GameTooltip:AddLine("命运抉择", 1, 0.82, 0.25)
     if portraitHasPending then
         GameTooltip:AddLine("左键：你有尚未抉择的命运点数", 1, 1, 1, true)
@@ -5994,27 +6094,9 @@ if fateHeader.portraitBtn then
             RefreshHistory()
             return
         end
-
-        -- 有未选抉择时，左键保持原来的“打开抉择”
-        if GetPendingLevel() then
-            if originalPortraitClick then originalPortraitClick(self, button) end
-            return
-        end
-
-        -- 没有待选抉择时：只有灵魂之躯、且武器任务可交付，才能交付。
-        local isDead = UnitIsDead("player") or UnitIsGhost("player")
-        local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
-        if isDead and wa and wa.stage == "deliver" then
-            if AP_ShowWeaponAwakenCard then
-                AP_ShowWeaponAwakenCard()
-            elseif AP_ShowWeaponQuestCard then
-                AP_ShowWeaponQuestCard()
-            end
-            return
-        end
-
-        if UIErrorsFrame then
-            UIErrorsFrame:AddMessage("你的武器并没有响应尘世间的你。", 1, 0.1, 0.1)
+        -- 左键仍只负责打开待选抉择；武器任务改到灵魂武器右页点击完成。
+        if GetPendingLevel() and originalPortraitClick then
+            originalPortraitClick(self, button)
         end
     end)
 end
@@ -6875,7 +6957,7 @@ function AP_ShowWeaponQuestCard()
     local kills = wa.kills or 0
     local needed = wa.needed or 100
     weaponQuestGoal:SetText(string.format(
-        "击杀 %d / %d（绿色难度以上）\n\n灵魂之躯交付任务。", kills, needed))
+        "击杀 %d / %d（绿色难度以上）\n\n回到灵魂武器页完成任务。", kills, needed))
     weaponQuestCard:Show()
 end
 
