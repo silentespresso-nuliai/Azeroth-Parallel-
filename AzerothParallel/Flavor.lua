@@ -1201,10 +1201,22 @@ newUI.left:Hide()
 
 -- 德鲁伊流派插画：没有主流派身份时显示在左页，阶位区右移缩窄。
 newUI.BRANCH_TEXTURES = {
+    -- 德鲁伊
     Cenarius = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Druid_Cenarius.tga",
     Runetotem = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Druid_Runetotem.tga",
     Loa = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Druid_Loa.tga",
     Nightclaw = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Druid_Nightclaw.tga",
+    -- 圣骑士
+    SilverHand = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Paladin_SilverHand.tga",
+    Sunwalker = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Paladin_Sunwalker.tga",
+    UndeadPaladin = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Paladin_UndeadPaladin.tga",
+    LoneOath = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Paladin_LoneOath.tga",
+    -- 牧师
+    HolyChurch = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_HolyChurch.tga",
+    MoonPriestess = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_MoonPriestess.tga",
+    ShadowPriest = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_ShadowPriest.tga",
+    VoodooPriest = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_VoodooPriest.tga",
+    VoidMonastery = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_VoidMonastery.tga",
 }
 newUI.branchArt = LeftPage:CreateTexture(nil, "ARTWORK")
 newUI.branchArt:SetSize(170, 254)
@@ -2604,9 +2616,8 @@ function UI.Refresh()
     local tier, nextTier, rep = FlavorManager.GetTierInfo(previewData)
 
     -- 没有主流派身份时，德鲁伊左页显示流派插画，阶位区右移缩窄。
-    -- 不管有没有选流派，德鲁伊左页都保持插画 + 右侧阶位布局。
-    local branchTexture = (AP_DB.flavor.previewClass == "DRUID"
-        and previewData and newUI.BRANCH_TEXTURES[previewData.id]) or nil
+    -- 不管有没有选流派，有插画的职业都保持「插画 + 右侧阶位」布局。
+    local branchTexture = (previewData and newUI.BRANCH_TEXTURES[previewData.id]) or nil
     if branchTexture then
         newUI.branchArt:SetTexture(branchTexture)
         newUI.branchArt:Show()
