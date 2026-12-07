@@ -1199,6 +1199,19 @@ newUI.left:SetSize(CONTENT_WIDTH, 440)
 newUI.left:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -82)
 newUI.left:Hide()
 
+-- 德鲁伊流派插画：没有主流派身份时显示在左页，阶位区右移缩窄。
+newUI.BRANCH_TEXTURES = {
+    Cenarius = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Cenarius.tga",
+    Runetotem = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Runetotem.tga",
+    Loa = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Loa.tga",
+    Nightclaw = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Nightclaw.tga",
+}
+newUI.branchArt = LeftPage:CreateTexture(nil, "ARTWORK")
+newUI.branchArt:SetSize(170, 254)
+newUI.branchArt:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -130)
+newUI.branchArt:SetTexCoord(0, 1, 0.126, 0.873)
+newUI.branchArt:Hide()
+
 -- 阵营徽记贴在右页右下角，作为底纹；正文文字在它上面，不影响阅读。
 -- 主流派与兼修流派不显示（在 UI.Refresh 里控制）。
 newUI.factionEmblem = RightPage:CreateTexture(nil, "ARTWORK")
@@ -1208,13 +1221,16 @@ newUI.factionEmblem:SetAlpha(0.55)
 newUI.factionEmblem:Hide()
 
 newUI.tierCaption = newUI.left:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-newUI.tierCaption:SetPoint("TOPLEFT", 0, 0)
+-- 阶层标题固定回左页左上，不跟随右侧阶位区移动。
+newUI.tierCaption:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -82)
 newUI.tierCaption:SetFont(newUI.tierCaption:GetFont(), 11, "")
 newUI.tierCaption:SetText("当前阶位")
 newUI.tierCaption:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
 
 newUI.tierTitle = newUI.left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-newUI.tierTitle:SetPoint("TOPLEFT", 0, -16)
+newUI.tierTitle:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -98)
+newUI.tierTitle:SetJustifyH("LEFT")
+newUI.tierTitle:SetWidth(CONTENT_WIDTH)
 newUI.tierTitle:SetFont(newUI.tierTitle:GetFont(), 21, "")
 
 -- 时间线列表：10 行阶位 + 当前阶进度条，位置在 RefreshNewLayout 里动态摆
@@ -1421,6 +1437,10 @@ end
 -- 未加入的流派按“锁着”处理：不显示大标题和进度条，只列锁头 + 阶层名。
 newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning, isLearned, isBetrayed, tier, nextTier, rep)
     local cr, cg, cb = newUI.GetAccent(previewData, previewClassData)
+    local leftWidth = newUI.left:GetWidth() or CONTENT_WIDTH
+    newUI.timeline:SetWidth(leftWidth)
+    newUI.tierBar:SetWidth(leftWidth - 34)
+    newUI.tierTitle:SetWidth(CONTENT_WIDTH)
 
     local joined = (isOwn or isLearning or isLearned) and tier ~= nil
 
@@ -1503,6 +1523,8 @@ newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning,
     for i = 1, 10 do
         local data = tiers[i]
         local row = AcquireTierRow(i)
+        row:SetWidth(leftWidth)
+        row.name:SetWidth(math.max(80, leftWidth - 68))
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", newUI.timeline, "TOPLEFT", 0, y)
 
@@ -2580,6 +2602,24 @@ function UI.Refresh()
     end
 
     local tier, nextTier, rep = FlavorManager.GetTierInfo(previewData)
+
+    -- 没有主流派身份时，德鲁伊左页显示流派插画，阶位区右移缩窄。
+    -- 不管有没有选流派，德鲁伊左页都保持插画 + 右侧阶位布局。
+    local branchTexture = (AP_DB.flavor.previewClass == "DRUID"
+        and previewData and newUI.BRANCH_TEXTURES[previewData.id]) or nil
+    if branchTexture then
+        newUI.branchArt:SetTexture(branchTexture)
+        newUI.branchArt:Show()
+        newUI.left:ClearAllPoints()
+        newUI.left:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 210, -82)
+        newUI.left:SetWidth(190)
+    else
+        newUI.branchArt:Hide()
+        newUI.left:ClearAllPoints()
+        newUI.left:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -82)
+        newUI.left:SetWidth(340)
+    end
+
     if useNewLayout then
         -- 新布局：左页阶位时间线 + 右页标题状态
         newUI.RefreshLayout(previewData, previewClassData, isOwn, isLearning, isLearned, isBetrayed,

@@ -6400,6 +6400,8 @@ local function CommitChoice(level)
     end
 
     AP_DB.fate.choices[level] = record
+    -- 第五年选完流派后，职业流派书签要从淡化状态点亮
+    if level == 5 and AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
 
     -- 属性抉择会改变神器属性，拿到武器后立即刷新左页
     if AP_DB.fate.weapon then RefreshWeaponPage() end
