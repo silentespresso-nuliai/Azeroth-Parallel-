@@ -1217,6 +1217,14 @@ newUI.BRANCH_TEXTURES = {
     ShadowPriest = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_ShadowPriest.tga",
     VoodooPriest = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_VoodooPriest.tga",
     VoidMonastery = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_VoidMonastery.tga",
+    -- 术士
+    ShadowCabalist = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_ShadowCabalist.tga",
+    FelTechnician = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_FelTechnician.tga",
+    Necromancer = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_Necromancer.tga",
+    ShadowCouncil = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_ShadowCouncil.tga",
+    StandardWarlock = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_StandardWarlock.tga",
+    SuccubusFan = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_SuccubusFan.tga",
+    LegionCultist = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_LegionCultist.tga",
 }
 newUI.branchArt = LeftPage:CreateTexture(nil, "ARTWORK")
 newUI.branchArt:SetSize(170, 254)
