@@ -1201,10 +1201,10 @@ newUI.left:Hide()
 
 -- 德鲁伊流派插画：没有主流派身份时显示在左页，阶位区右移缩窄。
 newUI.BRANCH_TEXTURES = {
-    Cenarius = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Cenarius.tga",
-    Runetotem = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Runetotem.tga",
-    Loa = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Loa.tga",
-    Nightclaw = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Nightclaw.tga",
+    Cenarius = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Druid_Cenarius.tga",
+    Runetotem = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Druid_Runetotem.tga",
+    Loa = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Druid_Loa.tga",
+    Nightclaw = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Druid_Nightclaw.tga",
 }
 newUI.branchArt = LeftPage:CreateTexture(nil, "ARTWORK")
 newUI.branchArt:SetSize(170, 254)
