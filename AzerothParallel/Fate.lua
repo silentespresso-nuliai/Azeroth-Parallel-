@@ -87,8 +87,8 @@ AP_BirthTraits = {
     mastercraft = { name = "神匠", effect = "灵魂专武耐久度上限 +2（10 → 12）。",
         text = "你花重金给武器做了最顶级的保养，它比别人的更抗造。",
         durability = 2 },
-    latebloom = { name = "大器晚成", effect = "初始四维全为 0，但每升一级四维各 +1。",
-        text = "你起步比所有人都慢，但你的潜力深不见底。莫欺少年穷！",
+    latebloom = { name = "大器晚成", effect = "40 级时，非主属性的另外两项各 +5。",
+        text = "你起步并不快，但到了第四十年，你会把别人忽略的那两项补回来。",
         latebloom = true },
     crippled = { name = "天残", effect = "四维全为 0。限制：流派只能选择「中立」。",
         text = "被所有正统组织拒之门外。你一无所有，唯有一条烂命。去泥沼里挣扎吧，这是你唯一的出路。",
@@ -4061,6 +4061,8 @@ function AP_GetRaceBaseAttributes()
         troll    = { ["幸运"] = 2, ["魅力"] = 2, ["勇猛"] = 2, ["狡诈"] = 4 },
         tianyi   = { ["幸运"] = 4, ["魅力"] = 3, ["勇猛"] = 1, ["狡诈"] = 2 },
         skyborn  = { ["幸运"] = 4, ["魅力"] = 3, ["勇猛"] = 1, ["狡诈"] = 2 },
+        -- 部分客户端的天裔 raceFile 是 Skyborne
+        skyborne = { ["幸运"] = 4, ["魅力"] = 3, ["勇猛"] = 1, ["狡诈"] = 2 },
     }
     local byName = {
         ["人类"] = byToken.human,
@@ -4073,6 +4075,8 @@ function AP_GetRaceBaseAttributes()
         ["牛头人"] = byToken.tauren,
         ["巨魔"] = byToken.troll,
         ["天裔"] = byToken.tianyi,
+        ["Skyborne"] = byToken.tianyi,
+        ["skyborne"] = byToken.tianyi,
     }
     local key = type(token) == "string" and token:lower() or ""
     return byToken[key] or (localized and byName[localized]) or
@@ -4353,7 +4357,7 @@ function AP_GetFateAttributeTotals(includeBase, weaponOnly)
     local base
     if includeBase then
         local trait = AP_GetBirthTrait and AP_GetBirthTrait()
-        local zeroBase = trait and (trait.latebloom or trait.crippled)
+        local zeroBase = trait and trait.crippled
         if zeroBase then
             base = { ["幸运"] = 0, ["魅力"] = 0, ["勇猛"] = 0, ["狡诈"] = 0 }
         else
@@ -4375,11 +4379,35 @@ function AP_GetFateAttributeTotals(includeBase, weaponOnly)
             end
         end
 
-        -- 大器晚成：初始为 0，每升一级四维各 +1（1 级时为 0）
-        if trait and trait.latebloom then
-            local growth = math.max(0, (UnitLevel("player") or 1) - 1)
+        -- 大器晚成：40 级时，把非主属性的另外两项各 +5。
+        if trait and trait.latebloom and (UnitLevel("player") or 0) >= 40 then
+            local mainSet = {}
+            local mainCount = 0
+            for _, lv in ipairs({ 8, 9 }) do
+                local c = AP_DB.fate.choices[lv]
+                local name = c and c.attributeName
+                if name and not mainSet[name] then
+                    mainSet[name] = true
+                    mainCount = mainCount + 1
+                end
+            end
+            -- 主属性不足两个时，用当前最高的属性补齐
+            if mainCount < 2 then
+                local candidates = {}
+                for _, name in ipairs({ "幸运", "魅力", "勇猛", "狡诈" }) do
+                    if not mainSet[name] then
+                        candidates[#candidates + 1] = { name = name, value = totals[name] or 0 }
+                    end
+                end
+                table.sort(candidates, function(a, b) return a.value > b.value end)
+                for i = 1, math.min(2 - mainCount, #candidates) do
+                    mainSet[candidates[i].name] = true
+                end
+            end
             for _, name in ipairs({ "幸运", "魅力", "勇猛", "狡诈" }) do
-                totals[name] = (totals[name] or 0) + growth
+                if not mainSet[name] then
+                    totals[name] = (totals[name] or 0) + 5
+                end
             end
         end
 
