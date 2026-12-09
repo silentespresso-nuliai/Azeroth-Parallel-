@@ -137,7 +137,7 @@ local rightRoot = settingPanel.RightPage
 
 -- 设定页右缘的四个子书签：模仿职业流派的燕尾丝带，但尺寸更小、颜色压暗。
 -- 四个书签文字统一 14 号无描边：激活的白色，未激活的深褐色。
-local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\Ribbon.tga"
+local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\book\\Ribbon.tga"
 local SUB_W, SUB_H, SUB_STEP = 116, 36, 64
 -- 子书签移到书图右侧自带的四条彩色书签位置
 local SUB_X, SUB_Y0 = 930, 194

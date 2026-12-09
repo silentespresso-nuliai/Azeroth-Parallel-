@@ -432,7 +432,7 @@ end
 -- 左 1 永远是本职业；点中的其他职业去左 2；其余留在右页右缘。
 -- 默认不写职业名，悬停只显示文字，不拉伸。
 -- ==========================================
-local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\Ribbon.tga"
+local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\book\\Ribbon.tga"
 local RIBBON_W, RIBBON_H, RIBBON_STEP = 116, 36, 40
 local RIBBON_BASE_X = 15
 local RIBBON_POP_SELECTED, RIBBON_POP_HOVER = 10, 5

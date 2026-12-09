@@ -124,7 +124,7 @@ tinsert(UISpecialFrames, "AP_MainFrame") -- ESC 关闭
 
 local bookArt = AP_MainFrame:CreateTexture(nil, "BACKGROUND")
 bookArt:SetAllPoints()
-bookArt:SetTexture(MEDIA .. "Book_neutral.tga")
+bookArt:SetTexture(MEDIA .. "book\\Book_neutral.tga")
 bookArt:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
 -- 新书图本身已经是成品色调，不再额外压暗
 bookArt:SetVertexColor(1, 1, 1)
@@ -135,9 +135,9 @@ AP_MainFrame.bookArt = bookArt
 -- 每套主题先只管一张书底图；以后要加配色也在这里扩展。
 -- ------------------------------------------
 AP_Themes = {
-    neutral = { name = "中立", book = "Book_neutral.tga", portraitY = 0 },
-    good    = { name = "善良", book = "Book_good.tga", portraitY = 0 },
-    evil    = { name = "邪恶", book = "Book_evil.tga", portraitY = 25 },
+    neutral = { name = "中立", book = "book\\Book_neutral.tga", portraitY = 0 },
+    good    = { name = "善良", book = "book\\Book_good.tga", portraitY = 0 },
+    evil    = { name = "邪恶", book = "book\\Book_evil.tga", portraitY = 25 },
 }
 local THEME_ORDER = { "neutral", "good", "evil" }
 
@@ -317,7 +317,7 @@ for i = 1, 4 do
 
     -- 阴影
     local shadow = tab:CreateTexture(nil, "BACKGROUND")
-    shadow:SetTexture(MEDIA .. "Ribbon.tga")
+    shadow:SetTexture(MEDIA .. "book\\Ribbon.tga")
     shadow:SetTexCoord(ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_LR_Y)
     shadow:SetVertexColor(0, 0, 0, 0.4)
     shadow:SetPoint("TOPLEFT", tab, "TOPLEFT", 3, -3)
@@ -325,7 +325,7 @@ for i = 1, 4 do
 
     -- 丝带
     local body = tab:CreateTexture(nil, "ARTWORK")
-    body:SetTexture(MEDIA .. "Ribbon.tga")
+    body:SetTexture(MEDIA .. "book\\Ribbon.tga")
     body:SetTexCoord(ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_LR_Y)
     body:SetAllPoints()
     body:SetVertexColor(c[1], c[2], c[3])
@@ -333,7 +333,7 @@ for i = 1, 4 do
 
     -- 悬停提亮
     local hl = tab:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetTexture(MEDIA .. "Ribbon.tga")
+    hl:SetTexture(MEDIA .. "book\\Ribbon.tga")
     hl:SetTexCoord(ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_LR_Y)
     hl:SetAllPoints()
     hl:SetVertexColor(1, 1, 1, 0.3)
