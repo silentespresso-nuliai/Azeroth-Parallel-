@@ -1266,6 +1266,14 @@ newUI.BRANCH_TEXTURES = {
     ShadowHunter = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_ShadowHunter.tga",
     Ranger = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_Ranger.tga",
     WildHunter = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_WildHunter.tga",
+    -- 萨满
+    Wildhammer = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_Wildhammer.tga",
+    StandardShaman = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_StandardShaman.tga",
+    SpiritWalker = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_SpiritWalker.tga",
+    ShamanPriest = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_ShamanPriest.tga",
+    WitchDoctor = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_WitchDoctor.tga",
+    EarthenRing = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_EarthenRing.tga",
+    Windspeaker = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_Windspeaker.tga",
 }
 newUI.branchArt = LeftPage:CreateTexture(nil, "ARTWORK")
 newUI.branchArt:SetSize(170, 254)
