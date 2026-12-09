@@ -670,7 +670,7 @@ local function UpdateReputationFrame()
     if level == repFrameLevel then return end
     repFrameLevel = level
 
-    repArt:SetTexture(REP_FRAME_PATH .. string.format("level_%02d.tga", level))
+    repArt:SetTexture(REP_FRAME_PATH .. string.format("level_%02d.blp", level))
     repArt:Show()
 
     -- 1、3 级没有光晕；其余等级读取对应 glow 贴图
@@ -680,7 +680,7 @@ local function UpdateReputationFrame()
         repGlow:SetAlpha(1)
         repGlowPulseFrame:Hide()
     else
-        repGlow:SetTexture(REP_FRAME_PATH .. string.format("level_%02d_glow.tga", level))
+        repGlow:SetTexture(REP_FRAME_PATH .. string.format("level_%02d_glow.blp", level))
         repGlow:Show()
         repGlowPulse = (level == 10)
         if repGlowPulse then
