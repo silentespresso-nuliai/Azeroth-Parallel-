@@ -428,15 +428,25 @@ for _, token in ipairs(CLASS_ORDER) do
 end
 
 -- ==========================================
--- 职业书签：彩旗状丝带
--- 本职业从书页左缘垂出；其他职业从右页右缘垂出，贴图水平翻转，燕尾朝外。
--- 丝带贴图是白灰色的燕尾旗 (Media/Ribbon.tga)，运行时用职业色上色
+-- 职业书签：完全仿照设定页右侧四个子书签
+-- 左 1 永远是本职业；点中的其他职业去左 2；其余留在右页右缘。
+-- 默认不写职业名，悬停只显示文字，不拉伸。
 -- ==========================================
-local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\Ribbon.tga"
-local RIBBON_W, RIBBON_H, RIBBON_STEP = 124, 44, 48 -- 丝带尺寸 / 纵向间距
-local RIBBON_BASE_X = 15                            -- 丝带压进书页的长度（越大越“插”进书里）
-local RIBBON_POP_SELECTED, RIBBON_POP_HOVER = 12, 6 -- 选中 / 悬停时向外拉出的距离
+local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\book\\Ribbon.tga"
+local RIBBON_W, RIBBON_H, RIBBON_STEP = 116, 36, 40
+local RIBBON_BASE_X = 15
+local RIBBON_POP_SELECTED, RIBBON_POP_HOVER = 10, 5
 local ribbonButtons = {}
+
+-- 书签在右页时燕尾朝右（翻转），移到左页时恢复朝左，保证尾巴始终朝外
+local function SetRibbonDirection(btn, flip)
+    if not btn.body then return end
+    local l, r = 1, 0
+    if not flip then l, r = 0, 1 end
+    btn.body:SetTexCoord(l, r, 0, 1)
+    if btn.shadow then btn.shadow:SetTexCoord(l, r, 0, 1) end
+    if btn.hl then btn.hl:SetTexCoord(l, r, 0, 1) end
+end
 
 local function ApplyRibbonLayout(btn)
     local pop = 0
@@ -446,102 +456,99 @@ local function ApplyRibbonLayout(btn)
         pop = RIBBON_POP_HOVER
     end
     btn:ClearAllPoints()
-    if btn.side == "right" then
-        -- 右页书签：从右缘向右伸出，选中/悬停时继续向右拉出
+    if btn.isHome then
+        btn:SetPoint("TOPRIGHT", LeftPage, "TOPLEFT", RIBBON_BASE_X - pop, -24)
+        SetRibbonDirection(btn, false)
+    elseif btn.isPreview then
+        btn:SetPoint("TOPRIGHT", LeftPage, "TOPLEFT", RIBBON_BASE_X - pop, -64)
+        SetRibbonDirection(btn, false)
+    else
         btn:SetPoint("TOPLEFT", RightPage, "TOPRIGHT", -(RIBBON_BASE_X - pop), btn.baseY)
-    else
-        -- 左页书签：从书页左缘向左伸出
-        btn:SetPoint("TOPRIGHT", LeftPage, "TOPLEFT", RIBBON_BASE_X - pop, btn.baseY)
+        SetRibbonDirection(btn, true)
     end
-    -- 激活的书签保持原样，未激活的整体淡化一点
-    if btn.isSelected then
-        btn.body:SetAlpha(1)
-    elseif btn.isHover then
-        btn.body:SetAlpha(0.9)
-    else
-        btn.body:SetAlpha(0.72)
+
+    -- 颜色和设定页右侧四个子书签完全一致
+    local c = btn.color
+    if btn.body and c then
+        if btn.isSelected then
+            btn.body:SetVertexColor(c.r, c.g, c.b)
+            btn.body:SetAlpha(1)
+        else
+            btn.body:SetVertexColor(c.r * 0.68 + 0.03, c.g * 0.68 + 0.02, c.b * 0.68 + 0.02)
+            btn.body:SetAlpha(btn.isHover and 1 or 0.9)
+        end
     end
-    -- 字色也统一：激活纯白，未激活比白色暗一点
     if btn.label then
         if btn.isSelected then
             btn.label:SetTextColor(1, 1, 1)
         else
-            btn.label:SetTextColor(0.78, 0.76, 0.70)
+            btn.label:SetTextColor(0.16, 0.09, 0.03)
         end
     end
     btn:SetFrameLevel(p1:GetFrameLevel() + (btn.isSelected and 6 or 3))
 end
 
-local leftSlot, rightSlot = 0, 0
+local rightSlot = 0
 for _, classID in ipairs(classesList) do
     local data = FlavorData[classID]
     local c = data.classColor or RAID_CLASS_COLORS[classID] or { r = 0.5, g = 0.5, b = 0.5 }
-
-    -- 本职业在左页，其余职业在右页；两侧各自从上往下数，互不影响。
     local onRight = (classID ~= homeClass)
-    local slot
-    if onRight then
-        rightSlot = rightSlot + 1
-        slot = rightSlot
-    else
-        leftSlot = leftSlot + 1
-        slot = leftSlot
-    end
 
     local btn = CreateFrame("Button", nil, p1)
     btn:SetSize(RIBBON_W, RIBBON_H)
-    btn.side = onRight and "right" or "left"
+    btn.color = c
+    btn.isHome = (classID == homeClass)
     if onRight then
-        -- 右侧从下往上排：第一枚贴右页底部，越往后越往上
-        btn.baseY = -(RightPage:GetHeight() - 24 - RIBBON_H) + (slot - 1) * RIBBON_STEP
+        -- 右页从上往下排，和设定页子书签一致
+        rightSlot = rightSlot + 1
+        btn.baseY = -24 - (rightSlot - 1) * RIBBON_STEP
     else
-        btn.baseY = -24 - (slot - 1) * RIBBON_STEP
+        btn.baseY = -24
     end
 
-    -- 投在书页上的阴影（同一张贴图染成黑色，向右下偏一点；右侧镜像后向左下）
+    -- 阴影
     local shadow = btn:CreateTexture(nil, "BACKGROUND")
     shadow:SetTexture(RIBBON_TEXTURE)
     shadow:SetVertexColor(0, 0, 0, 0.4)
-    local shadowDX = onRight and -3 or 3
-    shadow:SetPoint("TOPLEFT", btn, "TOPLEFT", shadowDX, -3)
-    shadow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", shadowDX, -3)
+    shadow:SetPoint("TOPLEFT", btn, "TOPLEFT", -3, -3)
+    shadow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -3, -3)
     if onRight then shadow:SetTexCoord(1, 0, 0, 1) end
+    btn.shadow = shadow
 
     -- 丝带本体
     local body = btn:CreateTexture(nil, "ARTWORK")
     body:SetTexture(RIBBON_TEXTURE)
     body:SetAllPoints()
-    if onRight then body:SetTexCoord(1, 0, 0, 1) end -- 水平翻转，燕尾朝右
-    local bodyR, bodyG, bodyB = c.r, c.g, c.b
-    if onRight then
-        -- 其余职业整体压暗、略偏褐；只有左侧本职业保留原本的鲜亮职业色
-        bodyR, bodyG, bodyB = c.r * 0.68 + 0.03, c.g * 0.68 + 0.02, c.b * 0.68 + 0.02
-    end
-    body:SetVertexColor(bodyR, bodyG, bodyB)
+    if onRight then body:SetTexCoord(1, 0, 0, 1) end
+    body:SetVertexColor(c.r * 0.68 + 0.03, c.g * 0.68 + 0.02, c.b * 0.68 + 0.02)
     btn.body = body
 
-    -- 悬停时微微提亮
+    -- 悬停提亮
     local hl = btn:CreateTexture(nil, "HIGHLIGHT")
     hl:SetTexture(RIBBON_TEXTURE)
     hl:SetAllPoints()
     if onRight then hl:SetTexCoord(1, 0, 0, 1) end
-    hl:SetVertexColor(1, 1, 1, 0.3)
+    hl:SetVertexColor(1, 1, 1, 0.25)
     hl:SetBlendMode("ADD")
+    btn.hl = hl
 
-    -- 文字样式和设定页子书签统一：14 号、不加描边。
-    -- 字色不在这里写死，交给 ApplyRibbonLayout 按选中状态刷新：
-    -- 激活的职业纯白，其余比白色暗一点。
+    -- 职业名：平时隐藏，悬停显示
     local text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    text:SetPoint("CENTER", onRight and -2 or 2, 0)
+    text:SetPoint("CENTER", -2, 0)
     text:SetText(data.className)
     text:SetFont(text:GetFont(), 14, "")
+    text:SetAlpha(0)
     btn.label = text
 
     btn:SetScript("OnEnter", function(self)
-        self.isHover = true; ApplyRibbonLayout(self)
+        self.isHover = true
+        ApplyRibbonLayout(self)
+        self.label:SetAlpha(1)
     end)
     btn:SetScript("OnLeave", function(self)
-        self.isHover = false; ApplyRibbonLayout(self)
+        self.isHover = false
+        ApplyRibbonLayout(self)
+        self.label:SetAlpha(0)
     end)
     btn:SetScript("OnClick", function()
         AP_DB.flavor.previewClass = classID
@@ -562,8 +569,11 @@ for _, classID in ipairs(classesList) do
 end
 
 function UI.RefreshRibbons()
+    local preview = AP_DB.flavor and AP_DB.flavor.previewClass
     for classID, btn in pairs(ribbonButtons) do
-        btn.isSelected = (classID == AP_DB.flavor.previewClass)
+        btn.isSelected = (classID == preview)
+        -- 本职业固定在左 1；被点中的其他职业移到左 2
+        btn.isPreview = (classID ~= homeClass and classID == preview)
         ApplyRibbonLayout(btn)
     end
 end
@@ -580,13 +590,13 @@ leftContent:SetPoint("TOP", LeftPage, "TOP", 0, 0)
 -- ★ 流派 Tab 按钮池：按钮只创建一次，之后每次 Refresh 复用
 -- 固定预留两行高度：一行放得下时第二行空着，所有职业的排版高度保持一致。
 local TAB_MAX_WIDTH, TAB_HEIGHT, TAB_GAP, TAB_PADDING = 110, 26, 4, 14
-local TAB_FONT_SIZE, TAB_MIN_FONT_SIZE = 13, 9
+local TAB_FONT_SIZE, TAB_MIN_FONT_SIZE = 9, 7
 local TAB_ROW_GAP = 4
 local TAB_ROWS = 2
 
 local factionTabContainer = CreateFrame("Frame", nil, leftContent)
 factionTabContainer:SetSize(CONTENT_WIDTH, TAB_HEIGHT * TAB_ROWS + TAB_ROW_GAP)
-factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -65)
+factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -85)
 
 local tabPool = {}
 
@@ -647,7 +657,7 @@ end
 
 local levelDisplay = LeftPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 levelDisplay:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -105)
-levelDisplay:SetFont(levelDisplay:GetFont(), 20, "")
+levelDisplay:SetFont(levelDisplay:GetFont(), 14, "")
 levelDisplay:SetTextColor(THEME.accent[1], THEME.accent[2], THEME.accent[3])
 
 -- 声望条：暗红进度 + 羊皮纸色底 + 细墨线边框
@@ -666,11 +676,11 @@ repBar:SetBackdropBorderColor(THEME.line[1], THEME.line[2], THEME.line[3], 0.8)
 
 local repText = repBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 repText:SetPoint("CENTER")
-repText:SetFont(repText:GetFont(), 12, "OUTLINE")
+repText:SetFont(repText:GetFont(), 8, "OUTLINE")
 
 local nextTierDisplay = LeftPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 nextTierDisplay:SetPoint("TOP", repBar, "BOTTOM", 0, -5)
-nextTierDisplay:SetFont(nextTierDisplay:GetFont(), 14, "")
+nextTierDisplay:SetFont(nextTierDisplay:GetFont(), 10, "")
 nextTierDisplay:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
 
 local historyTitle = LeftPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -760,7 +770,7 @@ descText:SetPoint("TOPLEFT", 0, 0)
 descText:SetWidth(280)
 descText:SetJustifyH("LEFT")
 descText:SetSpacing(12)
-descText:SetFont(descText:GetFont(), 18, "")
+descText:SetFont(descText:GetFont(), 13, "")
 descText:SetTextColor(THEME.ink[1], THEME.ink[2], THEME.ink[3])
 
 -- “反映到游戏内提示”的开关：勾选后，鼠标悬停技能时第一行显示本流派的称呼。
@@ -770,7 +780,7 @@ local tooltipToggle = CreateFrame("CheckButton", "AP_TooltipAliasToggle", RightP
 tooltipToggle:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 38, -46)
 local toggleText = _G[tooltipToggle:GetName() .. "Text"]
 toggleText:SetText("应用到技能名")
-toggleText:SetFont(toggleText:GetFont(), 11, "")
+toggleText:SetFont(toggleText:GetFont(), 8, "")
 toggleText:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
 toggleText:ClearAllPoints()
 toggleText:SetPoint("LEFT", tooltipToggle, "RIGHT", 4, 0)
@@ -787,14 +797,22 @@ tooltipToggle:Hide() -- 只在“称谓典籍”模式下显示
 local aliasSyncFrame = CreateFrame("Frame")
 aliasSyncFrame:RegisterEvent("PLAYER_LOGIN")
 aliasSyncFrame:SetScript("OnEvent", function()
-    if AP_DB.flavor.aliasDefaultApplied ~= true then
-        AP_DB.flavor.tooltipAlias = true
-        AP_DB.flavor.aliasDefaultApplied = true
-    elseif AP_DB.flavor.tooltipAlias == nil then
-        AP_DB.flavor.tooltipAlias = true
+    local fateDB = AP_DB.fate or {}
+    local hasIdentity = fateDB.factionChosen
+        or (fateDB.choices and fateDB.choices[5])
+    if hasIdentity then
+        if AP_DB.flavor.aliasDefaultApplied ~= true then
+            AP_DB.flavor.tooltipAlias = true
+            AP_DB.flavor.aliasDefaultApplied = true
+        elseif AP_DB.flavor.tooltipAlias == nil then
+            AP_DB.flavor.tooltipAlias = true
+        end
+    else
+        AP_DB.flavor.tooltipAlias = false
     end
-    tooltipToggle:SetChecked(AP_DB.flavor.tooltipAlias and true or false)
-    if AP_TooltipAlias then AP_TooltipAlias.SetEnabled(AP_DB.flavor.tooltipAlias) end
+    local enabled = (hasIdentity and AP_DB.flavor.tooltipAlias) and true or false
+    tooltipToggle:SetChecked(enabled)
+    if AP_TooltipAlias then AP_TooltipAlias.SetEnabled(enabled) end
 end)
 
 -- 称谓典籍的滚动区：和“流派介绍”共用右页，同一时间只显示其中一个。
@@ -839,7 +857,7 @@ spellBookHeader:Hide()
 local sbTitle = spellBookHeader:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 sbTitle:SetPoint("TOPLEFT", 0, 0)
 sbTitle:SetJustifyH("LEFT")
-sbTitle:SetFont(sbTitle:GetFont(), 17, "")
+sbTitle:SetFont(sbTitle:GetFont(), 12, "")
 sbTitle:SetTextColor(SB_COL.title[1], SB_COL.title[2], SB_COL.title[3])
 
 local sbLine1 = spellBookHeader:CreateTexture(nil, "ARTWORK")
@@ -856,24 +874,24 @@ sbLine2:SetVertexColor(SB_COL.line[1], SB_COL.line[2], SB_COL.line[3], 0.55)
 
 local sbSubMax = spellBookHeader:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 sbSubMax:SetPoint("TOPLEFT", 0, -38)
-sbSubMax:SetFont(sbSubMax:GetFont(), 11, "")
+sbSubMax:SetFont(sbSubMax:GetFont(), 8, "")
 sbSubMax:SetTextColor(SB_COL.soft[1], SB_COL.soft[2], SB_COL.soft[3])
 
 local sbSubFormula = spellBookHeader:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 sbSubFormula:SetPoint("LEFT", sbSubMax, "RIGHT", 8, 0)
-sbSubFormula:SetFont(sbSubFormula:GetFont(), 11, "")
+sbSubFormula:SetFont(sbSubFormula:GetFont(), 8, "")
 sbSubFormula:SetTextColor(SB_COL.muted[1], SB_COL.muted[2], SB_COL.muted[3])
 sbSubFormula:SetText("= 角色等级 × 5")
 
 local sbSubLearned = spellBookHeader:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 sbSubLearned:SetPoint("TOPRIGHT", spellBookHeader, "TOPRIGHT", 0, -38)
 sbSubLearned:SetJustifyH("RIGHT")
-sbSubLearned:SetFont(sbSubLearned:GetFont(), 11, "")
+sbSubLearned:SetFont(sbSubLearned:GetFont(), 8, "")
 sbSubLearned:SetTextColor(SB_COL.green[1], SB_COL.green[2], SB_COL.green[3])
 
 -- 列表滚动区
 local spellScrollFrame = CreateFrame("ScrollFrame", nil, RightPage, "UIPanelScrollFrameTemplate")
-spellScrollFrame:SetSize(360, 300)
+spellScrollFrame:SetSize(360, 280)
 spellScrollFrame:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 20, -88)
 spellScrollFrame:Hide()
 
@@ -886,7 +904,7 @@ local sbEmpty = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 sbEmpty:SetPoint("TOP", RightPage, "TOP", 0, -130)
 sbEmpty:SetWidth(SB_CONTENT_W)
 sbEmpty:SetJustifyH("CENTER")
-sbEmpty:SetFont(sbEmpty:GetFont(), 13, "")
+sbEmpty:SetFont(sbEmpty:GetFont(), 9, "")
 sbEmpty:SetTextColor(SB_COL.soft[1], SB_COL.soft[2], SB_COL.soft[3])
 sbEmpty:SetText("该流派暂时没有词条。")
 sbEmpty:Hide()
@@ -894,7 +912,7 @@ sbEmpty:Hide()
 -- 详情卡（列表下方固定区域）
 local detailCard = CreateFrame("Frame", nil, RightPage, "BackdropTemplate")
 detailCard:SetSize(SB_CONTENT_W, 70)
-detailCard:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 38, -396)
+detailCard:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 38, -376)
 detailCard:SetBackdrop({
     bgFile = "Interface\\Buttons\\WHITE8x8",
     edgeFile = "Interface\\Buttons\\WHITE8x8",
@@ -911,21 +929,23 @@ detailIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 
 local detailName = detailCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 detailName:SetPoint("TOPLEFT", 50, -5)
-detailName:SetFont(detailName:GetFont(), 14, "")
+detailName:SetFont(detailName:GetFont(), 12, "")
 detailName:SetTextColor(SB_COL.ink[1], SB_COL.ink[2], SB_COL.ink[3])
 
 local detailDesc = detailCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-detailDesc:SetPoint("TOPLEFT", 50, -24)
+-- 描述紧跟在技能名下面，和“官方”行保持同样的间距
+detailDesc:SetPoint("TOPLEFT", detailName, "BOTTOMLEFT", 0, -6)
 detailDesc:SetWidth(SB_CONTENT_W - 58)
 detailDesc:SetJustifyH("LEFT")
-detailDesc:SetFont(detailDesc:GetFont(), 11, "")
+detailDesc:SetFont(detailDesc:GetFont(), 10, "")
 detailDesc:SetTextColor(SB_COL.soft[1], SB_COL.soft[2], SB_COL.soft[3])
 
 local detailFoot = detailCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-detailFoot:SetPoint("BOTTOMLEFT", 50, 7)
+-- “官方：…”紧跟在描述下面，间距和描述到技能名一致
+detailFoot:SetPoint("TOPLEFT", detailDesc, "BOTTOMLEFT", 0, -6)
 detailFoot:SetWidth(SB_CONTENT_W - 56)
 detailFoot:SetJustifyH("LEFT")
-detailFoot:SetFont(detailFoot:GetFont(), 9, "")
+detailFoot:SetFont(detailFoot:GetFont(), 10, "")
 detailFoot:SetTextColor(SB_COL.muted[1], SB_COL.muted[2], SB_COL.muted[3])
 
 local SB_RANKS = { "见习", "熟手", "精通", "大师", "宗师" }
@@ -946,7 +966,7 @@ sbHideBtn:SetPoint("TOPLEFT", spellBookHeader, "TOPLEFT", 0, -58)
 local sbHideText = sbHideBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 sbHideText:SetAllPoints()
 sbHideText:SetJustifyH("LEFT")
-sbHideText:SetFont(sbHideText:GetFont(), 10, "")
+sbHideText:SetFont(sbHideText:GetFont(), 8, "")
 sbHideBtn:SetScript("OnClick", function()
     sbHideUnlearned = not sbHideUnlearned
     if sbLastData then UI.RefreshSpellBook(sbLastData) end
@@ -991,14 +1011,14 @@ local function SB_CreateRow()
     name:SetPoint("LEFT", 34, 0)
     name:SetWidth(78)
     name:SetJustifyH("LEFT")
-    name:SetFont(name:GetFont(), 13, "")
+    name:SetFont(name:GetFont(), 9, "")
     row.name = name
 
     local official = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     official:SetPoint("LEFT", 116, 0)
     official:SetWidth(72)
     official:SetJustifyH("LEFT")
-    official:SetFont(official:GetFont(), 10, "")
+    official:SetFont(official:GetFont(), 8, "")
     row.official = official
 
     local bar = CreateFrame("Frame", nil, row, "BackdropTemplate")
@@ -1025,14 +1045,14 @@ local function SB_CreateRow()
     num:SetPoint("LEFT", 272, 0)
     num:SetWidth(24)
     num:SetJustifyH("LEFT")
-    num:SetFont(num:GetFont(), 12, "")
+    num:SetFont(num:GetFont(), 8, "")
     row.num = num
 
     local tier = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     tier:SetPoint("RIGHT", row, "RIGHT", -2, 0)
     tier:SetWidth(28)
     tier:SetJustifyH("RIGHT")
-    tier:SetFont(tier:GetFont(), 10, "")
+    tier:SetFont(tier:GetFont(), 8, "")
     row.tier = tier
 
     row:SetScript("OnEnter", function(self)
@@ -1056,14 +1076,14 @@ local function SB_CreateCatBar()
 
     local name = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     name:SetPoint("LEFT", 6, 0)
-    name:SetFont(name:GetFont(), 11, "")
+    name:SetFont(name:GetFont(), 8, "")
     name:SetTextColor(SB_COL.cream[1], SB_COL.cream[2], SB_COL.cream[3])
     bar.name = name
 
     local function MakeCol(text, xOffset)
         local fs = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         fs:SetPoint("LEFT", xOffset, 0)
-        fs:SetFont(fs:GetFont(), 10, "")
+        fs:SetFont(fs:GetFont(), 8, "")
         fs:SetTextColor(SB_COL.cream[1], SB_COL.cream[2], SB_COL.cream[3], 0.9)
         fs:SetText(text)
         return fs
@@ -1075,7 +1095,7 @@ local function SB_CreateCatBar()
     local colTier = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     colTier:SetPoint("RIGHT", bar, "RIGHT", -2, 0)
     colTier:SetJustifyH("RIGHT")
-    colTier:SetFont(colTier:GetFont(), 10, "")
+    colTier:SetFont(colTier:GetFont(), 8, "")
     colTier:SetTextColor(SB_COL.cream[1], SB_COL.cream[2], SB_COL.cream[3], 0.9)
     colTier:SetText("阶位")
     bar.colTier = colTier
@@ -1107,6 +1127,12 @@ function SB_ShowDetail(item)
             " 点升到「" .. item.nextRankName .. "」"
     end
     detailFoot:SetText(foot)
+
+    -- 框高跟着内容走：“官方：”行下面只留一点内边距，不再留一大块空白
+    local nameH = detailName:GetStringHeight() or 14
+    local descH = detailDesc:GetStringHeight() or 10
+    local footH = detailFoot:GetStringHeight() or 10
+    detailCard:SetHeight(5 + nameH + 6 + descH + 6 + footH + 7)
 end
 
 -- 称谓典籍 → 核心培养：点一下直接切到第 4 个「核心」页
@@ -1191,6 +1217,70 @@ newUI.left:SetSize(CONTENT_WIDTH, 440)
 newUI.left:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -82)
 newUI.left:Hide()
 
+-- 德鲁伊流派插画：没有主流派身份时显示在左页，阶位区右移缩窄。
+newUI.BRANCH_TEXTURES = {
+    -- 德鲁伊
+    Cenarius = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Druid_Cenarius.blp",
+    Runetotem = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Druid_Runetotem.blp",
+    Loa = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Druid_Loa.blp",
+    Nightclaw = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Druid_Nightclaw.blp",
+    -- 圣骑士
+    SilverHand = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Paladin_SilverHand.blp",
+    Sunwalker = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Paladin_Sunwalker.blp",
+    UndeadPaladin = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Paladin_UndeadPaladin.blp",
+    LoneOath = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Paladin_LoneOath.blp",
+    -- 牧师
+    HolyChurch = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_HolyChurch.blp",
+    MoonPriestess = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_MoonPriestess.blp",
+    ShadowPriest = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_ShadowPriest.blp",
+    VoodooPriest = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_VoodooPriest.blp",
+    VoidMonastery = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Priest_VoidMonastery.blp",
+    -- 术士
+    ShadowCabalist = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_ShadowCabalist.blp",
+    FelTechnician = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_FelTechnician.blp",
+    Necromancer = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_Necromancer.blp",
+    ShadowCouncil = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_ShadowCouncil.blp",
+    StandardWarlock = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_StandardWarlock.blp",
+    SuccubusFan = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_SuccubusFan.blp",
+    LegionCultist = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_LegionCultist.blp",
+    -- 法师
+    StandardMage = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Mage_StandardMage.blp",
+    VioletEye = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Mage_VioletEye.blp",
+    WildMage = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Mage_WildMage.blp",
+    TirisfalGuardian = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Mage_TirisfalGuardian.blp",
+    Magister = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Mage_Magister.blp",
+    MercenaryMage = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Mage_MercenaryMage.blp",
+    -- 战士
+    StandardWarrior = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warrior_StandardWarrior.blp",
+    HordeWarrior = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warrior_HordeWarrior.blp",
+    MercenaryWarrior = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warrior_MercenaryWarrior.blp",
+    TavernBrawler = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warrior_TavernBrawler.blp",
+    -- 潜行者
+    SI7 = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Rogue_SI7.blp",
+    Uncrowned = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Rogue_Uncrowned.blp",
+    Pirate = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Rogue_Pirate.blp",
+    Scoundrel = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Rogue_Scoundrel.blp",
+    -- 猎人
+    Rifleman = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_Rifleman.blp",
+    Sentinel = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_Sentinel.blp",
+    ShadowHunter = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_ShadowHunter.blp",
+    Ranger = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_Ranger.blp",
+    WildHunter = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_WildHunter.blp",
+    -- 萨满
+    Wildhammer = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_Wildhammer.blp",
+    StandardShaman = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_StandardShaman.blp",
+    SpiritWalker = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_SpiritWalker.blp",
+    ShamanPriest = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_ShamanPriest.blp",
+    WitchDoctor = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_WitchDoctor.blp",
+    EarthenRing = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_EarthenRing.blp",
+    Windspeaker = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Shaman_Windspeaker.blp",
+}
+newUI.branchArt = LeftPage:CreateTexture(nil, "ARTWORK")
+newUI.branchArt:SetSize(170, 254)
+newUI.branchArt:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -130)
+newUI.branchArt:SetTexCoord(0, 1, 0.126, 0.873)
+newUI.branchArt:Hide()
+
 -- 阵营徽记贴在右页右下角，作为底纹；正文文字在它上面，不影响阅读。
 -- 主流派与兼修流派不显示（在 UI.Refresh 里控制）。
 newUI.factionEmblem = RightPage:CreateTexture(nil, "ARTWORK")
@@ -1200,14 +1290,17 @@ newUI.factionEmblem:SetAlpha(0.55)
 newUI.factionEmblem:Hide()
 
 newUI.tierCaption = newUI.left:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-newUI.tierCaption:SetPoint("TOPLEFT", 0, 0)
-newUI.tierCaption:SetFont(newUI.tierCaption:GetFont(), 11, "")
+-- 阶层标题固定回左页左上，不跟随右侧阶位区移动。
+newUI.tierCaption:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -82)
+newUI.tierCaption:SetFont(newUI.tierCaption:GetFont(), 8, "")
 newUI.tierCaption:SetText("当前阶位")
 newUI.tierCaption:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
 
 newUI.tierTitle = newUI.left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-newUI.tierTitle:SetPoint("TOPLEFT", 0, -16)
-newUI.tierTitle:SetFont(newUI.tierTitle:GetFont(), 21, "")
+newUI.tierTitle:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -98)
+newUI.tierTitle:SetJustifyH("LEFT")
+newUI.tierTitle:SetWidth(CONTENT_WIDTH)
+newUI.tierTitle:SetFont(newUI.tierTitle:GetFont(), 15, "")
 
 -- 时间线列表：10 行阶位 + 当前阶进度条，位置在 RefreshNewLayout 里动态摆
 newUI.timeline = CreateFrame("Frame", nil, newUI.left)
@@ -1227,7 +1320,7 @@ newUI.tierBar:SetBackdropColor(0.35, 0.24, 0.12, 0.22)
 newUI.tierBar:SetBackdropBorderColor(THEME.line[1], THEME.line[2], THEME.line[3], 0.6)
 newUI.tierBarText = newUI.tierBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 newUI.tierBarText:SetPoint("CENTER")
-newUI.tierBarText:SetFont(newUI.tierBarText:GetFont(), 11, "OUTLINE")
+newUI.tierBarText:SetFont(newUI.tierBarText:GetFont(), 8, "OUTLINE")
 newUI.tierBar:Hide()
 
 -- 阶位行池：每行包含圆节点（勾 / 数字 / 锁）、阶位名、右侧门槛数值
@@ -1252,15 +1345,15 @@ local function AcquireTierRow(index)
 
         row.nodeNum = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         row.nodeNum:SetPoint("CENTER", row.nodeBg, "CENTER", 0, 0)
-        row.nodeNum:SetFont(row.nodeNum:GetFont(), 11, "OUTLINE")
+        row.nodeNum:SetFont(row.nodeNum:GetFont(), 8, "OUTLINE")
 
         row.name = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         row.name:SetPoint("LEFT", 28, 0)
-        row.name:SetFont(row.name:GetFont(), 14, "")
+        row.name:SetFont(row.name:GetFont(), 10, "")
 
         row.value = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         row.value:SetPoint("RIGHT", 0, 0)
-        row.value:SetFont(row.value:GetFont(), 12, "")
+        row.value:SetFont(row.value:GetFont(), 8, "")
 
         tierRowPool[index] = row
     end
@@ -1271,11 +1364,11 @@ end
 -- 图标复用原来的 iconFrame，德鲁伊时缩小放到左上角；标题、状态后缀、按钮是新增的。
 newUI.rightTitle = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 newUI.rightTitle:SetPoint("LEFT", iconFrame, "RIGHT", 12, 0)
-newUI.rightTitle:SetFont(newUI.rightTitle:GetFont(), 24, "")
+newUI.rightTitle:SetFont(newUI.rightTitle:GetFont(), 17, "")
 
 newUI.rightState = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 newUI.rightState:SetPoint("LEFT", newUI.rightTitle, "RIGHT", 6, -2)
-newUI.rightState:SetFont(newUI.rightState:GetFont(), 13, "")
+newUI.rightState:SetFont(newUI.rightState:GetFont(), 9, "")
 newUI.rightState:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
 
 -- 标题行右侧：转投 / 兼修按钮（点击逻辑直接复用旧 convertBtn）
@@ -1291,10 +1384,12 @@ newUI.convertBtn:Hide()
 -- 操作区挪到左页最下面：复选框靠左，两个按钮靠右。
 -- 勾选后人物名卡的等级外框退回 1 级最素样式（Emotes.lua 读取这个存档字段）。
 newUI.hideRankCheck = CreateFrame("CheckButton", "AP_HideRankFrameCheck", LeftPage, "ChatConfigCheckButtonTemplate")
-newUI.hideRankCheck:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -498)
+newUI.hideRankCheck:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 20, -458)
 local newHideRankText = _G[newUI.hideRankCheck:GetName() .. "Text"]
 newHideRankText:SetText("隐藏头衔框边")
-newHideRankText:SetFont(newHideRankText:GetFont(), 11, "")
+newHideRankText:SetWidth(80)
+newHideRankText:SetWordWrap(false)
+newHideRankText:SetFont(newHideRankText:GetFont(), 8, "")
 newHideRankText:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
 newUI.hideRankCheck:SetScript("OnClick", function(self)
     AP_DB.emote = AP_DB.emote or {}
@@ -1309,7 +1404,8 @@ newUI.hideRankCheck:Hide()
 -- 左页底部右侧：称谓典籍 + 特效预览
 newUI.spellBookBtn = CreateFrame("Button", nil, LeftPage, "UIPanelButtonTemplate")
 newUI.spellBookBtn:SetSize(86, 26)
-newUI.spellBookBtn:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 160, -500)
+newUI.spellBookBtn:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 160, -460)
+newUI.spellBookBtn:SetFrameLevel(LeftPage:GetFrameLevel() + 10)
 newUI.spellBookBtn:SetScript("OnClick", function()
     showingSpellBook = not showingSpellBook
     UI.Refresh()
@@ -1318,7 +1414,8 @@ newUI.spellBookBtn:Hide()
 
 newUI.auraPreviewBtn = CreateFrame("Button", nil, LeftPage, "UIPanelButtonTemplate")
 newUI.auraPreviewBtn:SetSize(86, 26)
-newUI.auraPreviewBtn:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 254, -500)
+newUI.auraPreviewBtn:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 254, -460)
+newUI.auraPreviewBtn:SetFrameLevel(LeftPage:GetFrameLevel() + 10)
 newUI.auraPreviewBtn:SetText("特效预览")
 newUI.auraPreviewBtn:SetScript("OnClick", function()
     local handler = auraPreviewBtn:GetScript("OnClick")
@@ -1337,13 +1434,13 @@ newUI.rightDivider:Hide()
 -- 分割线下面两行：流派声望 / 核心修炼的速度加成（原本在灵魂武器页显示）
 newUI.boostRep = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 newUI.boostRep:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -76)
-newUI.boostRep:SetFont(newUI.boostRep:GetFont(), 13, "")
+newUI.boostRep:SetFont(newUI.boostRep:GetFont(), 9, "")
 newUI.boostRep:SetTextColor(0.85, 0.65, 0.15)
 newUI.boostRep:Hide()
 
 newUI.boostCore = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 newUI.boostCore:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 30, -94)
-newUI.boostCore:SetFont(newUI.boostCore:GetFont(), 13, "")
+newUI.boostCore:SetFont(newUI.boostCore:GetFont(), 9, "")
 newUI.boostCore:SetTextColor(0.85, 0.65, 0.15)
 newUI.boostCore:Hide()
 
@@ -1409,17 +1506,21 @@ end
 -- 未加入的流派按“锁着”处理：不显示大标题和进度条，只列锁头 + 阶层名。
 newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning, isLearned, isBetrayed, tier, nextTier, rep)
     local cr, cg, cb = newUI.GetAccent(previewData, previewClassData)
+    local leftWidth = newUI.left:GetWidth() or CONTENT_WIDTH
+    newUI.timeline:SetWidth(leftWidth)
+    newUI.tierBar:SetWidth(leftWidth - 34)
+    newUI.tierTitle:SetWidth(CONTENT_WIDTH)
 
     local joined = (isOwn or isLearning or isLearned) and tier ~= nil
 
     -- 右页标题：流派名 + 状态后缀。
     -- 长名字（提里斯法守护者）会自动缩小字号，避免和右边的转投按钮挤在一起。
     local displayName = previewData.name or ""
-    local titleSize = 24
+    local titleSize = 17
     if #displayName >= 21 then
-        titleSize = 19
+        titleSize = 13
     elseif #displayName >= 18 then
-        titleSize = 21
+        titleSize = 15
     end
     newUI.rightTitle:SetFont(newUI.rightTitle:GetFont(), titleSize, "")
     newUI.rightTitle:SetText(displayName)
@@ -1491,6 +1592,8 @@ newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning,
     for i = 1, 10 do
         local data = tiers[i]
         local row = AcquireTierRow(i)
+        row:SetWidth(leftWidth)
+        row.name:SetWidth(math.max(80, leftWidth - 68))
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", newUI.timeline, "TOPLEFT", 0, y)
 
@@ -1577,7 +1680,7 @@ local classNotice = RightPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSm
 classNotice:SetPoint("BOTTOM", RightPage, "BOTTOM", 0, 18)
 classNotice:SetWidth(340)
 classNotice:SetJustifyH("CENTER")
-classNotice:SetFont(classNotice:GetFont(), 13, "")
+classNotice:SetFont(classNotice:GetFont(), 9, "")
 classNotice:SetText("|cff8c261a你的职业「" .. (select(1, UnitClass("player")) or "未知")
     .. "」的流派设定仍在撰写中|r\n|cff6b5a45当前展示德鲁伊示例，后续版本会补齐。|r")
 classNotice:Hide()
@@ -2246,11 +2349,14 @@ function UI.Refresh()
     local previewData, previewClassData = FlavorManager.GetPreviewFactionData()
 
     -- 主流派默认打开技能熟练度（称谓典籍）；其他流派、兼修流派默认流派介绍。
-    -- 只在预览对象变化时重置，避免声望/熟练度刷新把玩家手动切换的页又翻回去。
+    -- 没有第五年流派身份时（含清空抉择后），一律按流派介绍处理。
+    local fateDB = AP_DB.fate or {}
+    local hasIdentity = fateDB.factionChosen
+        or (fateDB.choices and fateDB.choices[5])
     local previewKey = tostring(AP_DB.flavor.previewClass) .. ":" .. tostring(previewData and previewData.id)
     if previewKey ~= lastSpellBookPreview then
         lastSpellBookPreview = previewKey
-        showingSpellBook = (previewData ~= nil
+        showingSpellBook = (hasIdentity and previewData ~= nil
             and AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
             and previewData.id == AP_DB.flavor.currentFaction)
     end
@@ -2264,7 +2370,7 @@ function UI.Refresh()
     EnsureLearnTables()
 
     local canConvert = false
-    if AP_DB.flavor.previewClass == AP_DB.flavor.currentClass and previewData
+    if hasIdentity and AP_DB.flavor.previewClass == AP_DB.flavor.currentClass and previewData
         and previewData.id ~= AP_DB.flavor.currentFaction then
         canConvert = true
     end
@@ -2301,8 +2407,18 @@ function UI.Refresh()
     -- 只有“当前职业 + 当前激活流派”才显示 tooltip 开关。
     -- 预览别的职业/流派时开关不生效（它永远作用于 AP_DB.flavor.currentFaction），
     -- 显示出来只会误导，所以直接隐藏。
-    local canToggleAlias = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
-        and previewData.id == AP_DB.flavor.currentFaction)
+    local canToggleAlias = hasIdentity
+        and (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+            and previewData.id == AP_DB.flavor.currentFaction)
+    -- 没有流派身份时，一律不许勾选「应用到技能名」。
+    if not hasIdentity then
+        AP_DB.flavor.tooltipAlias = false
+        tooltipToggle:SetChecked(false)
+        tooltipToggle:Disable()
+        if AP_TooltipAlias then AP_TooltipAlias.SetEnabled(false) end
+    else
+        tooltipToggle:Enable()
+    end
 
     -- 右页两种模式二选一：流派介绍（默认） / 称谓典籍
     if useNewLayout then
@@ -2321,8 +2437,9 @@ function UI.Refresh()
         if emblemFaction == "Neutral" and newUI.togetherIDs[previewData.id] then
             emblemFaction = "Together"
         end
-        local isOwnFaction = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
-            and previewData.id == AP_DB.flavor.currentFaction)
+        local isOwnFaction = hasIdentity
+            and (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
+                and previewData.id == AP_DB.flavor.currentFaction)
         local isLearnedFaction = (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
             and (AP_DB.flavor.learnFaction == previewData.id
                 or (AP_DB.flavor.learnedFactions and AP_DB.flavor.learnedFactions[previewData.id])))
@@ -2336,7 +2453,7 @@ function UI.Refresh()
 
         -- 流派 Tab 抬到和右页标题同一水平
         factionTabContainer:ClearAllPoints()
-        factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -20)
+        factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -40)
 
         -- 右页顶部：图标 + 标题 + 状态后缀
         iconFrame:Show()
@@ -2367,10 +2484,10 @@ function UI.Refresh()
             sbHideBtn:ClearAllPoints()
             sbHideBtn:SetPoint("TOPLEFT", spellBookHeader, "TOPLEFT", 0, -2)
             sbHideBtn:SetSize(100, 16)
-            sbHideText:SetFont(sbHideText:GetFont(), 12, "")
+            sbHideText:SetFont(sbHideText:GetFont(), 8, "")
             sbSubLearned:ClearAllPoints()
             sbSubLearned:SetPoint("TOPRIGHT", spellBookHeader, "TOPRIGHT", 0, -2)
-            sbSubLearned:SetFont(sbSubLearned:GetFont(), 12, "")
+            sbSubLearned:SetFont(sbSubLearned:GetFont(), 8, "")
             spellScrollFrame:ClearAllPoints()
             spellScrollFrame:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 20, -112)
             spellScrollFrame:SetSize(360, 300)
@@ -2414,7 +2531,7 @@ function UI.Refresh()
     else
         -- 非德鲁伊：隐藏新控件，恢复旧布局的尺寸和位置
         factionTabContainer:ClearAllPoints()
-        factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -65)
+        factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -85)
         newUI.rightDivider:Hide()
         newUI.boostRep:Hide()
         newUI.boostCore:Hide()
@@ -2454,15 +2571,15 @@ function UI.Refresh()
         sbHideBtn:ClearAllPoints()
         sbHideBtn:SetPoint("TOPLEFT", spellBookHeader, "TOPLEFT", 0, -58)
         sbHideBtn:SetSize(80, 14)
-        sbHideText:SetFont(sbHideText:GetFont(), 10, "")
+        sbHideText:SetFont(sbHideText:GetFont(), 8, "")
         sbSubLearned:ClearAllPoints()
         sbSubLearned:SetPoint("TOPRIGHT", spellBookHeader, "TOPRIGHT", 0, -38)
-        sbSubLearned:SetFont(sbSubLearned:GetFont(), 11, "")
+        sbSubLearned:SetFont(sbSubLearned:GetFont(), 8, "")
         spellScrollFrame:ClearAllPoints()
         spellScrollFrame:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 20, -88)
-        spellScrollFrame:SetSize(360, 300)
+        spellScrollFrame:SetSize(360, 280)
         detailCard:ClearAllPoints()
-        detailCard:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 38, -396)
+        detailCard:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 38, -376)
         tooltipToggle:ClearAllPoints()
         tooltipToggle:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 38, -46)
         toggleText:ClearAllPoints()
@@ -2554,6 +2671,23 @@ function UI.Refresh()
     end
 
     local tier, nextTier, rep = FlavorManager.GetTierInfo(previewData)
+
+    -- 没有主流派身份时，德鲁伊左页显示流派插画，阶位区右移缩窄。
+    -- 不管有没有选流派，有插画的职业都保持「插画 + 右侧阶位」布局。
+    local branchTexture = (previewData and newUI.BRANCH_TEXTURES[previewData.id]) or nil
+    if branchTexture then
+        newUI.branchArt:SetTexture(branchTexture)
+        newUI.branchArt:Show()
+        newUI.left:ClearAllPoints()
+        newUI.left:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 210, -82)
+        newUI.left:SetWidth(190)
+    else
+        newUI.branchArt:Hide()
+        newUI.left:ClearAllPoints()
+        newUI.left:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -82)
+        newUI.left:SetWidth(340)
+    end
+
     if useNewLayout then
         -- 新布局：左页阶位时间线 + 右页标题状态
         newUI.RefreshLayout(previewData, previewClassData, isOwn, isLearning, isLearned, isBetrayed,

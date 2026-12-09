@@ -32,7 +32,6 @@ end
 local panel = AP_Panels and AP_Panels[3]
 if not panel then return end
 
-local MEDIA = (AP_Theme and AP_Theme.media) or "Interface\\AddOns\\AzerothParallel\\Media\\"
 
 -- ==========================================
 -- 1. 数据：种族 → 流派 → 三条渊源
@@ -87,8 +86,8 @@ AP_BirthTraits = {
     mastercraft = { name = "神匠", effect = "灵魂专武耐久度上限 +2（10 → 12）。",
         text = "你花重金给武器做了最顶级的保养，它比别人的更抗造。",
         durability = 2 },
-    latebloom = { name = "大器晚成", effect = "初始四维全为 0，但每升一级四维各 +1。",
-        text = "你起步比所有人都慢，但你的潜力深不见底。莫欺少年穷！",
+    latebloom = { name = "大器晚成", effect = "40 级时，非主属性的另外两项各 +5。",
+        text = "你起步并不快，但到了第四十年，你会把别人忽略的那两项补回来。",
         latebloom = true },
     crippled = { name = "天残", effect = "四维全为 0。限制：流派只能选择「中立」。",
         text = "被所有正统组织拒之门外。你一无所有，唯有一条烂命。去泥沼里挣扎吧，这是你唯一的出路。",
@@ -4061,6 +4060,8 @@ function AP_GetRaceBaseAttributes()
         troll    = { ["幸运"] = 2, ["魅力"] = 2, ["勇猛"] = 2, ["狡诈"] = 4 },
         tianyi   = { ["幸运"] = 4, ["魅力"] = 3, ["勇猛"] = 1, ["狡诈"] = 2 },
         skyborn  = { ["幸运"] = 4, ["魅力"] = 3, ["勇猛"] = 1, ["狡诈"] = 2 },
+        -- 部分客户端的天裔 raceFile 是 Skyborne
+        skyborne = { ["幸运"] = 4, ["魅力"] = 3, ["勇猛"] = 1, ["狡诈"] = 2 },
     }
     local byName = {
         ["人类"] = byToken.human,
@@ -4073,6 +4074,8 @@ function AP_GetRaceBaseAttributes()
         ["牛头人"] = byToken.tauren,
         ["巨魔"] = byToken.troll,
         ["天裔"] = byToken.tianyi,
+        ["Skyborne"] = byToken.tianyi,
+        ["skyborne"] = byToken.tianyi,
     }
     local key = type(token) == "string" and token:lower() or ""
     return byToken[key] or (localized and byName[localized]) or
@@ -4254,6 +4257,29 @@ local function GetFateAlignment(totals)
     return order .. moral
 end
 
+-- 书页主题的映射规则：善良阵营用「善良」书，邪恶阵营用「邪恶」书，其余用「中立」书。
+local function ThemeKeyForAlignment(alignKey)
+    if alignKey == "LG" or alignKey == "NG" or alignKey == "CG" then return "good" end
+    if alignKey == "LE" or alignKey == "NE" or alignKey == "CE" then return "evil" end
+    return "neutral"
+end
+
+-- 把书页主题同步成当前九宫格阵营。
+-- 普通玩家没有手动切换入口，主题完全由阵营决定；
+-- 调试身份（/AP admin）下先不覆盖，方便用设定页按钮预览三套书图。
+-- 还没有完成 30 级阵营奇遇时，统一回到中立。
+function AP_SyncAlignmentTheme(totals)
+    if not (AP_DB and AP_DB.fate) then return end
+    if AP_DB.fate.admin then return end
+    local hasAlign = AP_DB.fate.choices and AP_DB.fate.choices[30] ~= nil
+    local themeKey = "neutral"
+    if hasAlign then
+        totals = totals or AP_GetFateAttributeTotals(true)
+        themeKey = ThemeKeyForAlignment(GetFateAlignment(totals))
+    end
+    if AP_ApplyTheme then AP_ApplyTheme(themeKey) end
+end
+
 -- 命运抉择属性总值的统一计算。
 -- includeBase=false 时保持灵魂武器原来的“只算抉择加成”行为；
 -- includeBase=true 时额外加上种族初始值，供设定页四属性框使用。
@@ -4353,7 +4379,7 @@ function AP_GetFateAttributeTotals(includeBase, weaponOnly)
     local base
     if includeBase then
         local trait = AP_GetBirthTrait and AP_GetBirthTrait()
-        local zeroBase = trait and (trait.latebloom or trait.crippled)
+        local zeroBase = trait and trait.crippled
         if zeroBase then
             base = { ["幸运"] = 0, ["魅力"] = 0, ["勇猛"] = 0, ["狡诈"] = 0 }
         else
@@ -4375,11 +4401,35 @@ function AP_GetFateAttributeTotals(includeBase, weaponOnly)
             end
         end
 
-        -- 大器晚成：初始为 0，每升一级四维各 +1（1 级时为 0）
-        if trait and trait.latebloom then
-            local growth = math.max(0, (UnitLevel("player") or 1) - 1)
+        -- 大器晚成：40 级时，把非主属性的另外两项各 +5。
+        if trait and trait.latebloom and (UnitLevel("player") or 0) >= 40 then
+            local mainSet = {}
+            local mainCount = 0
+            for _, lv in ipairs({ 8, 9 }) do
+                local c = AP_DB.fate.choices[lv]
+                local name = c and c.attributeName
+                if name and not mainSet[name] then
+                    mainSet[name] = true
+                    mainCount = mainCount + 1
+                end
+            end
+            -- 主属性不足两个时，用当前最高的属性补齐
+            if mainCount < 2 then
+                local candidates = {}
+                for _, name in ipairs({ "幸运", "魅力", "勇猛", "狡诈" }) do
+                    if not mainSet[name] then
+                        candidates[#candidates + 1] = { name = name, value = totals[name] or 0 }
+                    end
+                end
+                table.sort(candidates, function(a, b) return a.value > b.value end)
+                for i = 1, math.min(2 - mainCount, #candidates) do
+                    mainSet[candidates[i].name] = true
+                end
+            end
             for _, name in ipairs({ "幸运", "魅力", "勇猛", "狡诈" }) do
-                totals[name] = (totals[name] or 0) + growth
+                if not mainSet[name] then
+                    totals[name] = (totals[name] or 0) + 5
+                end
             end
         end
 
@@ -4633,54 +4683,161 @@ local function NewPageBody(page, text, y)
     return fs
 end
 
-NewPageTitle(leftPage, "武器")
+local weaponPageTitle = NewPageTitle(leftPage, "灵魂武器")
+-- 标题往下让半行，给顶部圆环留空间
+weaponPageTitle:SetPoint("TOP", leftPage, "TOP", 0, -32)
 
 -- 灵魂武器右页：武器觉醒任务进度（默认隐藏）
 -- 整块包进 IIFE，避免 Fate.lua 主函数超过 Lua 5.1 的 200 个 local。
 ;(function()
 local weaponQuestPage = panel.RightPage
 local weaponQuestPageTitle = weaponQuestPage:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-weaponQuestPageTitle:SetPoint("TOP", weaponQuestPage, "TOP", 0, -28)
+weaponQuestPageTitle:SetPoint("TOP", weaponQuestPage, "TOP", 0, -24)
 weaponQuestPageTitle:SetFont(weaponQuestPageTitle:GetFont(), 22, "OUTLINE")
 AP_Theme.Paint(weaponQuestPageTitle, "accent")
-weaponQuestPageTitle:SetText("武器觉醒")
+weaponQuestPageTitle:SetText("任务一览")
 weaponQuestPageTitle:Hide()
 
-local weaponQuestPageStage = weaponQuestPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-weaponQuestPageStage:SetPoint("TOP", weaponQuestPageTitle, "BOTTOM", 0, -26)
-weaponQuestPageStage:SetWidth(320)
-weaponQuestPageStage:SetJustifyH("CENTER")
-weaponQuestPageStage:SetSpacing(5)
-weaponQuestPageStage:SetFont(weaponQuestPageStage:GetFont(), 16, "")
-AP_Theme.Paint(weaponQuestPageStage, "ink")
-weaponQuestPageStage:Hide()
+-- 任务条目：图标 + 标题/描述 + 进度条 + 右侧按钮
+local weaponQuestRow = CreateFrame("Frame", nil, weaponQuestPage, "BackdropTemplate")
+weaponQuestRow:SetSize(380, 104)
+weaponQuestRow:SetPoint("TOP", weaponQuestPage, "TOP", -10, -64)
+weaponQuestRow:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    edgeSize = 10,
+    insets = { left = 2, right = 2, top = 2, bottom = 2 },
+})
+weaponQuestRow:SetBackdropColor(0.96, 0.88, 0.66, 0.95)
+weaponQuestRow:SetBackdropBorderColor(0.55, 0.38, 0.18, 1)
+weaponQuestRow:EnableMouse(true)
+weaponQuestRow:Hide()
 
-local weaponQuestPageHint = weaponQuestPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-weaponQuestPageHint:SetPoint("TOP", weaponQuestPageStage, "BOTTOM", 0, -18)
-weaponQuestPageHint:SetWidth(320)
-weaponQuestPageHint:SetJustifyH("CENTER")
-weaponQuestPageHint:SetSpacing(4)
-weaponQuestPageHint:SetFont(weaponQuestPageHint:GetFont(), 14, "")
-AP_Theme.Paint(weaponQuestPageHint, "inkSoft")
-weaponQuestPageHint:Hide()
+local weaponQuestRowIconFrame = CreateFrame("Frame", nil, weaponQuestRow, "BackdropTemplate")
+weaponQuestRowIconFrame:SetSize(58, 58)
+weaponQuestRowIconFrame:SetPoint("TOPLEFT", 10, -10)
+weaponQuestRowIconFrame:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    edgeSize = 8,
+    insets = { left = 2, right = 2, top = 2, bottom = 2 },
+})
+weaponQuestRowIconFrame:SetBackdropColor(0.20, 0.16, 0.10, 1)
+weaponQuestRowIconFrame:SetBackdropBorderColor(0.55, 0.38, 0.18, 1)
+
+local weaponQuestRowIcon = weaponQuestRowIconFrame:CreateTexture(nil, "ARTWORK")
+weaponQuestRowIcon:SetPoint("TOPLEFT", 4, -4)
+weaponQuestRowIcon:SetPoint("BOTTOMRIGHT", -4, 4)
+weaponQuestRowIcon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+
+local weaponQuestRowTitle = weaponQuestRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponQuestRowTitle:SetPoint("TOPLEFT", weaponQuestRowIconFrame, "TOPRIGHT", 10, -2)
+weaponQuestRowTitle:SetFont(weaponQuestRowTitle:GetFont(), 18, "")
+AP_Theme.Paint(weaponQuestRowTitle, "ink")
+weaponQuestRowTitle:SetText("武器觉醒")
+
+local weaponQuestRowDesc = weaponQuestRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+weaponQuestRowDesc:SetPoint("TOPLEFT", weaponQuestRowTitle, "BOTTOMLEFT", 0, -4)
+weaponQuestRowDesc:SetWidth(200)
+weaponQuestRowDesc:SetJustifyH("LEFT")
+weaponQuestRowDesc:SetFont(weaponQuestRowDesc:GetFont(), 12, "")
+AP_Theme.Paint(weaponQuestRowDesc, "inkSoft")
+weaponQuestRowDesc:SetText("击杀 100 个绿色难度以上的敌人。")
+
+local weaponQuestRowBar = CreateFrame("StatusBar", nil, weaponQuestRow, "BackdropTemplate")
+weaponQuestRowBar:SetSize(150, 12)
+weaponQuestRowBar:SetPoint("TOPLEFT", weaponQuestRowDesc, "BOTTOMLEFT", 0, -8)
+weaponQuestRowBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+weaponQuestRowBar:SetStatusBarColor(0.32, 0.68, 0.32)
+weaponQuestRowBar:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 1,
+})
+weaponQuestRowBar:SetBackdropColor(0.35, 0.24, 0.12, 0.35)
+weaponQuestRowBar:SetBackdropBorderColor(0.45, 0.30, 0.14, 0.8)
+
+local weaponQuestRowProgress = weaponQuestRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+weaponQuestRowProgress:SetPoint("LEFT", weaponQuestRowBar, "RIGHT", 8, 0)
+weaponQuestRowProgress:SetFont(weaponQuestRowProgress:GetFont(), 12, "")
+AP_Theme.Paint(weaponQuestRowProgress, "ink")
+weaponQuestRowProgress:SetText("0 / 100")
+
+local weaponQuestRowBtn = CreateFrame("Button", nil, weaponQuestRow, "UIPanelButtonTemplate")
+weaponQuestRowBtn:SetSize(82, 28)
+weaponQuestRowBtn:SetPoint("RIGHT", weaponQuestRow, "RIGHT", -12, 0)
+weaponQuestRowBtn:SetText("查看进度")
+weaponQuestRowBtn:SetScript("OnClick", function()
+    local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
+    if not wa then return end
+    if wa.stage == "deliver" then
+        if AP_ShowWeaponAwakenCard then AP_ShowWeaponAwakenCard() end
+    elseif wa.stage == "kill" then
+        local kills = wa.kills or 0
+        local needed = wa.needed or 100
+        if UIErrorsFrame then
+            UIErrorsFrame:AddMessage(string.format("武器觉醒：击杀 %d / %d", kills, needed), 0.8, 0.9, 1)
+        end
+    end
+end)
+-- 完成后的圆印章
+local weaponQuestStamp = CreateFrame("Frame", nil, weaponQuestRow)
+weaponQuestStamp:SetSize(64, 64)
+weaponQuestStamp:SetPoint("RIGHT", weaponQuestRow, "RIGHT", -18, 0)
+weaponQuestStamp:Hide()
+
+local weaponQuestStampRing = weaponQuestStamp:CreateTexture(nil, "ARTWORK")
+weaponQuestStampRing:SetTexture("Interface\\Buttons\\UI-RadioButton")
+weaponQuestStampRing:SetTexCoord(0, 0.25, 0, 1)
+weaponQuestStampRing:SetPoint("TOPLEFT", 4, -4)
+weaponQuestStampRing:SetPoint("BOTTOMRIGHT", -4, 4)
+weaponQuestStampRing:SetVertexColor(0.62, 0.45, 0.18, 0.9)
+
+local weaponQuestStampText = weaponQuestStamp:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+weaponQuestStampText:SetPoint("CENTER")
+weaponQuestStampText:SetFont(weaponQuestStampText:GetFont(), 14, "OUTLINE")
+weaponQuestStampText:SetTextColor(0.62, 0.45, 0.18)
+weaponQuestStampText:SetText("完成")
+
+weaponQuestRow:SetScript("OnMouseUp", function()
+    if weaponQuestRowBtn:IsShown() and weaponQuestRowBtn:IsEnabled() then
+        weaponQuestRowBtn:Click()
+    end
+end)
 
 function AP_RefreshWeaponQuestPanel()
     local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
-    if not wa or wa.stage == "done" then
+    if not wa then
         weaponQuestPageTitle:Hide()
-        weaponQuestPageStage:Hide()
-        weaponQuestPageHint:Hide()
+        weaponQuestRow:Hide()
         return
     end
     local kills = wa.kills or 0
     local needed = wa.needed or 100
+    if kills > needed then kills = needed end
+    local w = AP_DB.fate.weapon
     weaponQuestPageTitle:Show()
-    weaponQuestPageStage:Show()
-    weaponQuestPageHint:Hide()
-    if wa.stage == "deliver" or kills >= needed then
-        weaponQuestPageStage:SetText("你已经听见武器的回应。")
+    weaponQuestRow:Show()
+    weaponQuestRowIcon:SetTexture((w and w.icon) or "Interface\\Icons\\INV_Sword_04")
+    weaponQuestRowBar:SetMinMaxValues(0, needed)
+    weaponQuestRowBar:SetValue(kills)
+    weaponQuestRowProgress:SetText(string.format("%d / %d", kills, needed))
+    if wa.stage == "done" then
+        weaponQuestRowDesc:SetText("武器已经回应了你。")
+        weaponQuestRowBtn:Hide()
+        weaponQuestStamp:Show()
+    elseif wa.stage == "deliver" or kills >= needed then
+        weaponQuestRowDesc:SetText("你已经听见武器的回应。")
+        weaponQuestRowBtn:SetText("交付")
+        weaponQuestRowBtn:Enable()
+        weaponQuestRowBtn:Show()
+        weaponQuestStamp:Hide()
     else
-        weaponQuestPageStage:SetText(string.format("击杀 %d / %d", kills, needed))
+        weaponQuestRowDesc:SetText(string.format("击杀 %d 个绿色难度以上的敌人。", needed))
+        weaponQuestRowBtn:SetText("查看进度")
+        weaponQuestRowBtn:Enable()
+        weaponQuestRowBtn:Show()
+        weaponQuestStamp:Hide()
     end
 end
 
@@ -4703,11 +4860,12 @@ AP_Theme.Paint(weaponEmptyText, "inkSoft")
 weaponEmptyText:SetText("尚未获得。\n\n当你走过第十年，它会在这里显现。")
 
 local weaponDescText = leftPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+-- 先临时放在页面顶部；等下面 weaponTip 创建后再移到提示框右侧
 weaponDescText:SetPoint("TOP", leftPage, "TOP", 0, -60)
-weaponDescText:SetWidth(340)
-weaponDescText:SetJustifyH("CENTER")
+weaponDescText:SetWidth(170)
+weaponDescText:SetJustifyH("LEFT")
 weaponDescText:SetSpacing(4)
-weaponDescText:SetFont(weaponDescText:GetFont(), 18, "")
+weaponDescText:SetFont(weaponDescText:GetFont(), 20, "")
 AP_Theme.Paint(weaponDescText, "ink")
 weaponDescText:Hide()
 
@@ -4723,7 +4881,7 @@ weaponBoostText:Hide()
 -- 物品属性提示框：借用暴雪自带的 tooltip 背景与边框纹理，整体左右居中
 local weaponTip = CreateFrame("Frame", nil, leftPage, "BackdropTemplate")
 weaponTip:SetSize(240, 390)
-weaponTip:SetPoint("TOP", leftPage, "TOP", 0, -138)
+weaponTip:SetPoint("TOP", leftPage, "TOP", -110, -138)
 weaponTip:SetBackdrop({
     bgFile   = "Interface\\Tooltips\\UI-Tooltip-Background",
     edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -4732,7 +4890,13 @@ weaponTip:SetBackdrop({
 })
 weaponTip:SetBackdropColor(0, 0, 0, 0.92)
 weaponTip:SetBackdropBorderColor(1, 0.82, 0.5, 0.9)
+-- 整块提示框缩小到原来的 70%，锚点仍在顶部居中
+weaponTip:SetScale(0.7)
 weaponTip:Hide()
+
+-- 描述放在提示框右侧，和提示框顶部对齐
+weaponDescText:ClearAllPoints()
+weaponDescText:SetPoint("TOPLEFT", weaponTip, "TOPRIGHT", 14, 0)
 
 -- 图标放在提示框内部的左上角
 local weaponIconRing = weaponTip:CreateTexture(nil, "ARTWORK")
@@ -4899,14 +5063,14 @@ local function RefreshWeaponPage()
     weaponBoostText:Hide()
     local hasBoost = false
 
-    -- 描述长了就把提示框往下让一点，并把框拉高到页面底部
+    -- 描述长了就把提示框往下让一点；高度稍后按内容再算
     local descHeight = weaponDescText:GetStringHeight()
     if not descHeight or descHeight <= 0 then descHeight = 48 end
     local boostHeight = hasBoost and 26 or 0
     local tipTop = -(60 + descHeight + boostHeight + 12)
     weaponTip:ClearAllPoints()
-    weaponTip:SetPoint("TOP", leftPage, "TOP", 0, tipTop)
-    weaponTip:SetHeight(math.max(300, 528 + tipTop))
+    -- 锚在左页左侧，保证每次刷新都保持完全居左
+    weaponTip:SetPoint("TOP", leftPage, "TOP", -110, tipTop)
 
     -- 提示框里的武器名：10~19 灰，20~34 白，35 蓝
     local nr, ng, nb = GetWeaponNameColor()
@@ -4948,6 +5112,12 @@ local function RefreshWeaponPage()
     weaponSignLeft:Show()
     weaponSignRight:SetText("———— " .. sigAuthor)
     weaponSignRight:Show()
+
+    -- 框高按内容自适应：署名之后只留一点内边距，不再留大块空白
+    local attrH = tipAttrText:GetStringHeight() or 80
+    local signLeftH = weaponSignLeft:GetStringHeight() or 22
+    local signRightH = weaponSignRight:GetStringHeight() or 22
+    weaponTip:SetHeight(102 + attrH + 10 + signLeftH + 4 + signRightH + 10)
 end
 
 -- ==========================================
@@ -4960,7 +5130,7 @@ local fateHeader = (function()
 local NAME_W = 340
 local namePlate = CreateFrame("Frame", nil, rightPage, "BackdropTemplate")
 namePlate:SetSize(NAME_W, 44)
-namePlate:SetPoint("TOP", rightPage, "TOP", 0, -14)
+namePlate:SetPoint("TOP", rightPage, "TOP", 0, 6)
 
 local nameLine = namePlate:CreateTexture(nil, "ARTWORK")
 nameLine:SetTexture("Interface\\Buttons\\WHITE8x8")
@@ -5047,12 +5217,14 @@ RefreshNameDisplay()
 -- 设定页顶部正中的金边红底徽章：命运抉择时显示玩家 2D 头像
 -- 只在「设定 → 命运抉择」子页显示；其他子页恢复 Deco_2 原来的红底交叉剑图案。
 -- ==========================================
+-- 2D 头像：黑底由客户端绘制，无法去掉；以后有透明素材可换成 SetTexture
 local portrait = AP_MainFrame:CreateTexture(nil, "ARTWORK")
-portrait:SetSize(56, 56)
-portrait:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+portrait:SetSize(70, 70)
+portrait:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 510, -79)
 portrait:Hide()
--- 圆形遮罩，和 Spotlight 的头像同一套做法，避免方形头像盖住金边
 pcall(portrait.SetMaskTexture, portrait, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+-- 2D 头像的黑底来自客户端，无法用代码去掉；
+-- 若以后提供透明背景的角色图，可改用 SetTexture 并去掉这一行注释的混合设置。
 
 local portraitReady = false
 local portraitHasPending = false
@@ -5069,8 +5241,8 @@ end
 -- 有待选抉择时，头像周围脉动金色光圈，并向外扩散一圈光晕
 local glow = AP_MainFrame:CreateTexture(nil, "BORDER")
 glow:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-glow:SetSize(84, 84)
-glow:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+glow:SetSize(126, 126)
+glow:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 510, -79)
 glow:SetBlendMode("ADD")
 glow:SetVertexColor(1, 0.88, 0.35, 1)
 glow:Hide()
@@ -5078,7 +5250,7 @@ glow:Hide()
 -- 向外扩散的光晕：不断变大、变淡
 local glowHalo = AP_MainFrame:CreateTexture(nil, "BORDER")
 glowHalo:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-glowHalo:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+glowHalo:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 510, -79)
 glowHalo:SetBlendMode("ADD")
 glowHalo:SetVertexColor(1, 0.86, 0.40, 1)
 glowHalo:Hide()
@@ -5091,11 +5263,11 @@ glowPulse:SetScript("OnUpdate", function()
     local wave = 0.5 + 0.5 * math.sin(t * (2 * math.pi / period))
     -- 内圈：变亮并轻微呼吸
     glow:SetAlpha(0.6 + 0.4 * wave)
-    local inner = 82 + 6 * wave
+    local inner = 123 + 9 * wave
     glow:SetSize(inner, inner)
     -- 外圈：从内向外扩散，越往外越淡
     local phase = (t % period) / period
-    local outer = 90 + phase * 48
+    local outer = 135 + phase * 72
     glowHalo:SetSize(outer, outer)
     glowHalo:SetAlpha((1 - phase) * 0.7)
 end)
@@ -5103,7 +5275,7 @@ end)
 -- 金色闪耀点：围绕头像缓慢旋转、明灭的小星星，比单纯的光圈更明显
 local sparkHost = CreateFrame("Frame", nil, AP_MainFrame)
 sparkHost:SetSize(1, 1)
-sparkHost:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+sparkHost:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 510, -79)
 sparkHost:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 18)
 sparkHost:Hide()
 local portraitSparks = {}
@@ -5131,8 +5303,8 @@ end)
 
 -- 头像点击：有待选时直接打开抉择（替代原来名字旁边的「开启抉择」按钮）
 local portraitBtn = CreateFrame("Button", nil, AP_MainFrame)
-portraitBtn:SetSize(64, 64)
-portraitBtn:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+portraitBtn:SetSize(84, 84)
+portraitBtn:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 510, -79)
 portraitBtn:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 20)
 portraitBtn:Hide()
 portraitBtn:SetScript("OnClick", function()
@@ -5140,11 +5312,6 @@ portraitBtn:SetScript("OnClick", function()
 end)
 portraitBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    -- 武器觉醒任务可交付时，最上面先提醒一句
-    local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
-    if wa and wa.stage == "deliver" then
-        GameTooltip:AddLine("你已经可以交付武器觉醒任务", 1, 0.82, 0.25, true)
-    end
     GameTooltip:AddLine("命运抉择", 1, 0.82, 0.25)
     if portraitHasPending then
         GameTooltip:AddLine("左键：你有尚未抉择的命运点数", 1, 1, 1, true)
@@ -5155,6 +5322,21 @@ portraitBtn:SetScript("OnEnter", function(self)
     GameTooltip:Show()
 end)
 portraitBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+-- 给主题切换用：不同书图的圆环高度不同，这里统一微调头像和光圈
+function AP_ApplyPortraitOffset(dy)
+    local x, y = 510, -79 + (dy or 0)
+    portrait:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", x, y)
+    glow:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", x, y)
+    glowHalo:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", x, y)
+    sparkHost:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", x, y)
+    portraitBtn:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", x, y)
+end
+
+-- 应用一次当前主题，让存下来的主题偏移立刻生效
+if AP_ApplyTheme then
+    AP_ApplyTheme((AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral")
+end
 
 -- 只在「设定 → 命运抉择」时露出头像；切到其他页签/子页都恢复红色徽章
 function AP_UpdateFatePortrait()
@@ -5221,9 +5403,9 @@ local ATTR_FLAVOR = {
 local historyMode = false
 
 local ROW_W, ROW_H, ROW_GAP = 126, 26, 6
-local ROW_X, ROW_Y = 244, -68
+local ROW_X, ROW_Y = 244, -48
 local RADAR_SIZE = 232
-local RADAR_X, RADAR_Y = 4, -68
+local RADAR_X, RADAR_Y = 4, -58
 
 local function ChoiceBoxValue(record)
     if not record then return "尚未选择" end
@@ -5569,12 +5751,10 @@ local function SetRadarLine(tex, x1, y1, x2, y2)
     if tex.SetRotation then pcall(tex.SetRotation, tex, RadarAngle(dy, dx)) end
 end
 
-local radarLines = {}
-for i = 1, 4 do
+for _ = 1, 4 do
     local tex = radar:CreateTexture(nil, "OVERLAY")
     tex:SetTexture("Interface\\Buttons\\WHITE8x8")
     tex:SetVertexColor(lineColor[1], lineColor[2], lineColor[3], 1)
-    radarLines[i] = tex
 end
 
 -- 四轴标签
@@ -5718,6 +5898,9 @@ local function RefreshChoiceBoxes()
 
     -- 第二命中注定框：第 40 年抉择完成后才出现
     if AP_RefreshSecondTraitBox then AP_RefreshSecondTraitBox() end
+
+    -- 四维变化会改变九宫格阵营，书页主题跟着一起换。
+    AP_SyncAlignmentTheme(totals)
 end
 
 RefreshChoiceBoxes()
@@ -5994,27 +6177,9 @@ if fateHeader.portraitBtn then
             RefreshHistory()
             return
         end
-
-        -- 有未选抉择时，左键保持原来的“打开抉择”
-        if GetPendingLevel() then
-            if originalPortraitClick then originalPortraitClick(self, button) end
-            return
-        end
-
-        -- 没有待选抉择时：只有灵魂之躯、且武器任务可交付，才能交付。
-        local isDead = UnitIsDead("player") or UnitIsGhost("player")
-        local wa = AP_DB and AP_DB.fate and AP_DB.fate.weaponAwaken
-        if isDead and wa and wa.stage == "deliver" then
-            if AP_ShowWeaponAwakenCard then
-                AP_ShowWeaponAwakenCard()
-            elseif AP_ShowWeaponQuestCard then
-                AP_ShowWeaponQuestCard()
-            end
-            return
-        end
-
-        if UIErrorsFrame then
-            UIErrorsFrame:AddMessage("你的武器并没有响应尘世间的你。", 1, 0.1, 0.1)
+        -- 左键仍只负责打开待选抉择；武器任务改到灵魂武器右页点击完成。
+        if GetPendingLevel() and originalPortraitClick then
+            originalPortraitClick(self, button)
         end
     end)
 end
@@ -6035,15 +6200,13 @@ if corePanel then
 
     local lockBg = lockLayer:CreateTexture(nil, "BACKGROUND")
     lockBg:SetAllPoints()
-    lockBg:SetTexture(AP_Theme.media .. "Book.tga")
-    lockBg:SetTexCoord(0, 900 / 1024, 0, 650 / 1024)
-    lockBg:SetVertexColor(0.64, 0.57, 0.47)
-
-    -- 核心页的 Deco_4 星芒也一起铺上，占位页和解锁后纹理一致
-    local lockDeco = lockLayer:CreateTexture(nil, "BORDER")
-    lockDeco:SetAllPoints()
-    lockDeco:SetTexture(AP_Theme.media .. "Deco_4.tga")
-    lockDeco:SetTexCoord(0, 900 / 1024, 0, 650 / 1024)
+    lockBg:SetTexCoord(0, 1024 / 1024, 0, 798 / 1024)
+    lockBg:SetVertexColor(1, 1, 1)
+    AP_FateCoreLockBg = lockBg
+    -- 锁层跟随当前书页主题
+    if AP_ApplyTheme then
+        AP_ApplyTheme((AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral")
+    end
 
     local lockTitle = lockLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
     lockTitle:SetPoint("CENTER", corePanel, "CENTER", -225, 40)
@@ -6318,6 +6481,8 @@ local function CommitChoice(level)
     end
 
     AP_DB.fate.choices[level] = record
+    -- 第五年选完流派后，职业流派书签要从淡化状态点亮
+    if level == 5 and AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
 
     -- 属性抉择会改变神器属性，拿到武器后立即刷新左页
     if AP_DB.fate.weapon then RefreshWeaponPage() end
@@ -6875,7 +7040,7 @@ function AP_ShowWeaponQuestCard()
     local kills = wa.kills or 0
     local needed = wa.needed or 100
     weaponQuestGoal:SetText(string.format(
-        "击杀 %d / %d（绿色难度以上）\n\n灵魂之躯交付任务。", kills, needed))
+        "击杀 %d / %d（绿色难度以上）\n\n回到灵魂武器页完成任务。", kills, needed))
     weaponQuestCard:Show()
 end
 
@@ -7872,7 +8037,8 @@ clearBtn:SetScript("OnClick", function()
         local classToken = AP_DB.flavor.currentClass
         local classData = classToken and AP_FlavorData and AP_FlavorData[classToken]
         if classData and classData.factions and classData.factions[1] then
-            AP_DB.flavor.currentFaction = classData.factions[1].id
+            -- 清空后不再保留“当前流派”；右页只做预览，人物卡也不显示流派名。
+            AP_DB.flavor.currentFaction = nil
             AP_DB.flavor.previewClass = classToken
             AP_DB.flavor.previewFaction = classData.factions[1].id
         end
@@ -7886,11 +8052,16 @@ clearBtn:SetScript("OnClick", function()
     if AP_RefreshBirthTraitBox then AP_RefreshBirthTraitBox() end
     if AP_RefreshSecondTraitBox then AP_RefreshSecondTraitBox() end
     -- 清空后立刻刷新书签、核心页锁层和人物卡小图标，不用重载界面
-    if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+    if AP_FlavorUI and AP_FlavorUI.EnterPage then
+        AP_FlavorUI.EnterPage() -- 强制重算右页默认模式（无流派身份时显示流派介绍）
+    elseif AP_FlavorUI and AP_FlavorUI.Refresh then
+        AP_FlavorUI.Refresh()
+    end
     if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
     if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
     if AP_RefreshCoreLock then AP_RefreshCoreLock() end
     if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
+    if AP_EmoteUI and AP_EmoteUI.UpdateNameplate then AP_EmoteUI.UpdateNameplate() end
     print("|cffffd700[AP]|r 已清空全部抉择记录和出生资质。")
 end)
 
@@ -8124,6 +8295,10 @@ AP_Fate = {
         if fateHeader and fateHeader.RefreshChoiceBoxes then
             fateHeader.RefreshChoiceBoxes()
         end
+        -- 书页主题切换按钮只对调试身份开放，开关后立刻显示 / 隐藏。
+        if AP_RefreshThemeButton then AP_RefreshThemeButton() end
+        -- 关闭调试身份后，书页主题立刻回到当前阵营对应的主题。
+        AP_SyncAlignmentTheme()
         if AP_DB.fate.admin then
             print("|cffffd700[AP]|r 命运调试身份已开启。输入 /AP fate 打开调试面板。")
         else

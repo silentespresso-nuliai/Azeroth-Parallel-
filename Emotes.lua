@@ -213,20 +213,31 @@ for token, name in pairs(EXTRA_EMOTE_NAMES) do
     if not EMOTE_NAMES[token] then EMOTE_NAMES[token] = name end
 end
 
--- 记一次表情使用：把 token 提到最前面，最多留 10 个；固定按钮上的表情不记
-local function RecordEmote(token)
-    if not token or token == "" or IsReservedEmote(token) then return end
+-- 最近常用统一存字符串数组，最多 10 个。为了同时记住表情和聊天文本，
+-- 约定三种写法（旧存档里的纯 token 仍然照常使用）：
+--   "DANCE"     -> 内置表情，点击时调用 DoEmote
+--   "e:文本"    -> 自定义 /e 表情
+--   "s:文本"    -> 说话频道文本（已去掉 RP 前缀）
+-- 这个函数只负责“提到最前面 + 截到 10 个”，不判断内容类型。
+local function RecordRecentEntry(key)
+    if type(key) ~= "string" or key == "" then return end
     local db = EnsureEmoteDB()
     db.recentEmotes = db.recentEmotes or {}
     for i = #db.recentEmotes, 1, -1 do
-        if db.recentEmotes[i] == token then
+        if db.recentEmotes[i] == key then
             table.remove(db.recentEmotes, i)
         end
     end
-    table.insert(db.recentEmotes, 1, token)
+    table.insert(db.recentEmotes, 1, key)
     while #db.recentEmotes > 10 do
         table.remove(db.recentEmotes)
     end
+end
+
+-- 记一次表情使用：固定按钮上的表情不记
+local function RecordEmote(token)
+    if not token or token == "" or IsReservedEmote(token) then return end
+    RecordRecentEntry(token)
 end
 
 -- 组装「最近常用」列表：排除其他按钮已定义的表情，最多 10 个
@@ -235,11 +246,23 @@ local function GetRecentItems()
     local db = EnsureEmoteDB()
     local recent = db.recentEmotes or {}
 
-    local function Add(token)
+    local function Add(key)
         if #items >= 10 then return end
-        if not token or token == "" or IsReservedEmote(token) or seen[token] then return end
-        seen[token] = true
-        items[#items + 1] = { text = EMOTE_NAMES[token] or token, token = token }
+        if type(key) ~= "string" or key == "" or seen[key] then return end
+
+        -- "e:..." 是 /e 文本，"s:..." 是说话文本，点击时按原频道重发
+        local kind, value = key:match("^([es]):(.+)$")
+        if kind then
+            seen[key] = true
+            local textKind = (kind == "e") and "EMOTE" or "SAY"
+            items[#items + 1] = { text = value, textKind = textKind }
+            return
+        end
+
+        -- 其余按内置表情 token 处理
+        if IsReservedEmote(key) then return end
+        seen[key] = true
+        items[#items + 1] = { text = EMOTE_NAMES[key] or key, token = key }
     end
 
     for _, token in ipairs(recent) do Add(token) end
@@ -647,7 +670,7 @@ local function UpdateReputationFrame()
     if level == repFrameLevel then return end
     repFrameLevel = level
 
-    repArt:SetTexture(REP_FRAME_PATH .. string.format("level_%02d.tga", level))
+    repArt:SetTexture(REP_FRAME_PATH .. string.format("level_%02d.blp", level))
     repArt:Show()
 
     -- 1、3 级没有光晕；其余等级读取对应 glow 贴图
@@ -657,7 +680,7 @@ local function UpdateReputationFrame()
         repGlow:SetAlpha(1)
         repGlowPulseFrame:Hide()
     else
-        repGlow:SetTexture(REP_FRAME_PATH .. string.format("level_%02d_glow.tga", level))
+        repGlow:SetTexture(REP_FRAME_PATH .. string.format("level_%02d_glow.blp", level))
         repGlow:Show()
         repGlowPulse = (level == 10)
         if repGlowPulse then
@@ -684,29 +707,32 @@ local function UpdateNameplate()
         rpName = UnitName("player") or "冒险者"
     end
 
-    -- 第二行：当前职业流派名 + 颜色；同时记下流派图标
+    -- 第二行：当前职业流派名 + 颜色；没有流派身份时不显示。
     local factionName, color, factionIcon
+    local hasIdentity = AP_DB and AP_DB.fate and (AP_DB.fate.factionChosen
+        or (AP_DB.fate.choices and AP_DB.fate.choices[5]))
     local classData = AP_FlavorData and AP_FlavorData[flavor.currentClass]
     if classData then
-        for _, f in ipairs(classData.factions or {}) do
-            if f.id == flavor.currentFaction then
-                factionName = f.name
-                color = f.themeColor or f.color
-                factionIcon = f.icon
-                break
+        if hasIdentity then
+            for _, f in ipairs(classData.factions or {}) do
+                if f.id == flavor.currentFaction then
+                    factionName = f.name
+                    color = f.themeColor or f.color
+                    factionIcon = f.icon
+                    break
+                end
             end
-        end
-        -- 存档里的流派对不上时，退回本职业的第一个流派
-        if not factionName then
-            local first = (classData.factions or {})[1]
-            if first then
-                factionName = first.name
-                color = first.themeColor or first.color
-                factionIcon = first.icon
+            -- 存档里的流派对不上时，退回本职业的第一个流派
+            if not factionName and flavor.currentFaction then
+                local first = (classData.factions or {})[1]
+                if first then
+                    factionName = first.name
+                    color = first.themeColor or first.color
+                    factionIcon = first.icon
+                end
             end
         end
         color = color or classData.classColor
-        factionName = factionName or classData.className
     end
 
     if not factionName then factionName = "冒险者" end
@@ -725,6 +751,7 @@ local function UpdateNameplate()
     plateName:SetText(rpName)
     plateFaction:SetText("<" .. factionName .. ">")
     plateFaction:SetTextColor(color.r, color.g, color.b)
+    plateFaction:Show()
 
     -- 声望等级变了就换外框（每秒随名牌刷新检查一次，等级不变时直接返回）
     UpdateReputationFrame()
@@ -1287,11 +1314,7 @@ MakeDragHandle(statsBar)
 -- 12.0 起，战斗中的 UnitStat / UnitArmor 等会返回 secret 值：
 -- 不能比较、不能做数学运算，但可以直接交给 FontString:SetText 显示。
 -- 策略：能安全显示就显示实时值；显示不了就退回上一次非战斗时读到的值。
-local function IsSecretValue(value)
-    if type(issecretvalue) ~= "function" then return false end
-    local ok, secret = pcall(issecretvalue, value)
-    return ok and secret
-end
+-- IsSecretValue 直接复用文件上方那一份，这里不再重复定义，避免两份实现走样。
 
 -- 返回：普通数值 / isSecret 布尔 / secret 原值（原值不做任何运算）
 local function ReadStat(index)
@@ -1909,7 +1932,7 @@ function UI.OpenPicker(entry)
     -- 「要说的话」是句子列表；「最近常用」是表情列表，行点击后直接做表情
     local items
     if entry.recent then
-        pickerTitle:SetText("最近常用表情")
+        pickerTitle:SetText("最近常用")
         items = GetRecentItems()
     else
         pickerTitle:SetText(entry.name or "要说的话")
@@ -1985,6 +2008,15 @@ function UI.PickItem(item)
         -- 最近常用：做表情，并记录到最近列表
         pcall(DoEmote, item.token, FriendlyTargetUnit())
         RecordEmote(item.token)
+    elseif item.textKind then
+        -- 最近常用里的 /e 或说话文本：按当初捕获的频道重发
+        if item.textKind == "EMOTE" then
+            SafeSendChat(item.text, "EMOTE")
+            RecordRecentEntry("e:" .. item.text)
+        else
+            SafeSendChat(RP_PREFIX .. item.text, "SAY")
+            RecordRecentEntry("s:" .. item.text)
+        end
     else
         SafeSendChat(RP_PREFIX .. item.text, "SAY")
     end
@@ -2277,6 +2309,20 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         lastBlock = BuildCustomEditor(slot, lastBlock)
     end
 
+    -- 「记录手动输入的话」开关：默认关。
+    -- 关着时只记录表情卡片自己发出的说话（带 RP 前缀）；
+    -- 勾上后，玩家在聊天框手动 /s 的内容也会进「最近常用」。
+    local manualSayCheck = CreateFrame("CheckButton", "AP_RecordManualSayCheck", page, "ChatConfigCheckButtonTemplate")
+    manualSayCheck:SetPoint("TOP", lastBlock, "BOTTOM", 0, -8)
+    local manualSayText = _G[manualSayCheck:GetName() .. "Text"]
+    manualSayText:SetText("记录手动输入的话")
+    manualSayText:SetFont(manualSayText:GetFont(), 13, "")
+    manualSayText:SetTextColor(0.08, 0.42, 0.08)
+    manualSayCheck:SetChecked(false)
+    manualSayCheck:SetScript("OnClick", function(self)
+        EnsureEmoteDB().recordManualSay = self:GetChecked() and true or false
+    end)
+
     -- 正面形象分页已取消：checkbox 由 Core.lua 创建在左页，
     -- 这里只在登录后把存档里的开关状态同步回那个 checkbox。
 
@@ -2294,6 +2340,9 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         if aboutToggle then aboutToggle:SetChecked(card:IsShown()) end
         local modelToggle = _G.AP_ModelToggle
         if modelToggle then modelToggle:SetChecked(EnsureEmoteDB().showModel and true or false) end
+        if manualSayCheck then
+            manualSayCheck:SetChecked(EnsureEmoteDB().recordManualSay and true or false)
+        end
     end
 
     local loginFrame = CreateFrame("Frame")
@@ -2324,26 +2373,39 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
 end
 
 -- ==========================================
--- 手动输入的表情也记进「最近常用」
+-- 手动输入的表情 / 聊天也记进「最近常用」
 -- ==========================================
--- 玩家自己在聊天框敲 /sleep、/dance 时不会经过插件的 DoEmote，
--- 所以在发送前读一下命令，只记录，不改变原来的发送行为。
-local function TryRecordSlashEmote(text)
-    if type(text) ~= "string" then return end
-    local cmd = text:match("^/(%S+)")
-    if not cmd then return end
-    local token = cmd:upper()
-    if EMOTE_NAMES[token] and not IsReservedEmote(token) then
-        RecordEmote(token)
-    end
+-- 只挂安全后置钩子：原函数保持不动，钩子里也绝不调用 DoEmote / SendChatMessage，
+-- 所以不会递归，也不会影响任何发送行为。
+-- 注意：DoEmote 的 token 各客户端大小写不一致，统一转成大写再查表。
+
+if type(hooksecurefunc) == "function" and type(DoEmote) == "function" then
+    -- 聊天框敲 /sleep、/dance 这类命令，客户端最终会调用 DoEmote
+    hooksecurefunc("DoEmote", function(token)
+        if type(token) ~= "string" then return end
+        local key = token:upper()
+        if EMOTE_NAMES[key] and not IsReservedEmote(key) then
+            RecordEmote(key)
+        end
+    end)
 end
 
-if type(ChatEdit_SendText) == "function" then
-    local originalSendText = ChatEdit_SendText
-    ChatEdit_SendText = function(editBox, ...)
-        if editBox and editBox.GetText then
-            TryRecordSlashEmote(editBox:GetText())
+if type(hooksecurefunc) == "function" and type(SendChatMessage) == "function" then
+    -- 手动 /e 和 /s 发送的文本也记进「最近常用」；只处理 EMOTE / SAY 两种频道
+    hooksecurefunc("SendChatMessage", function(msg, chatType)
+        if type(msg) ~= "string" or msg == "" then return end
+        if chatType == "EMOTE" then
+            -- /e：包括表情卡片和玩家手动输入的，保持原来的记录范围
+            RecordRecentEntry("e:" .. msg)
+        elseif chatType == "SAY" then
+            if msg:sub(1, #RP_PREFIX) == RP_PREFIX then
+                -- 带 RP 前缀 = 表情卡片自己发出的说话，总是记录
+                local text = msg:sub(#RP_PREFIX + 1)
+                if text ~= "" then RecordRecentEntry("s:" .. text) end
+            elseif EnsureEmoteDB().recordManualSay then
+                -- 手动输入的 /s：只有勾选「记录手动输入的话」才记录
+                RecordRecentEntry("s:" .. msg)
+            end
         end
-        return originalSendText(editBox, ...)
-    end
+    end)
 end

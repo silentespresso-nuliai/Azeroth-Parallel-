@@ -702,7 +702,6 @@ local function MakeFlashEdge()
 end
 
 -- 上、下两条横边
-local flashEdges = {}
 local topEdge = MakeFlashEdge()
 topEdge:SetPoint("TOPLEFT", flash, "TOPLEFT", 0, 0)
 topEdge:SetPoint("TOPRIGHT", flash, "TOPRIGHT", 0, 0)
@@ -720,7 +719,7 @@ local rightEdge = MakeFlashEdge()
 rightEdge:SetPoint("TOPRIGHT", flash, "TOPRIGHT", 0, 0)
 rightEdge:SetPoint("BOTTOMRIGHT", flash, "BOTTOMRIGHT", 0, 0)
 rightEdge:SetWidth(FLASH_THICKNESS)
-flashEdges = { topEdge, bottomEdge, leftEdge, rightEdge }
+local flashEdges = { topEdge, bottomEdge, leftEdge, rightEdge }
 
 local flashGroups = {}
 for i, tex in ipairs(flashEdges) do
@@ -1029,11 +1028,10 @@ local function ShowRemoteHighlight(name, label, classToken, unitToken, forcedInd
     slot.frame:SetBackdropBorderColor(color.r, color.g, color.b, 0.9)
     slot.accent:SetColorTexture(color.r, color.g, color.b, 1)
 
-    if unitToken and type(SetPortraitTexture) == "function"
-        and pcall(SetPortraitTexture, slot.portrait, unitToken) then
-        -- 找到队友单位：显示他的真实头像
-    else
-        -- 找不到单位：显示职业图标
+    -- 先试着画队友的真实头像；找不到单位就退回职业图标
+    local usedPortrait = unitToken and type(SetPortraitTexture) == "function"
+        and pcall(SetPortraitTexture, slot.portrait, unitToken)
+    if not usedPortrait then
         local icon = "Interface\\Icons\\ClassIcon_" .. tostring(classToken)
         if not pcall(slot.portrait.SetTexture, slot.portrait, icon) then
             slot.portrait:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
@@ -1110,6 +1108,9 @@ end
 local lastCastAt = {}
 local lastShowAt = 0
 
+-- 本场战斗是否已经出过高光：进入战斗后只允许一次，进/脱战都清零。
+local shownThisCombat = false
+
 -- 本地触发间隔由玩家在右页「释放间隔」调整（1~10 分钟）
 local lastTriggerAt = 0
 
@@ -1129,8 +1130,17 @@ local function SafeRegister(frame, event)
 end
 SafeRegister(eventFrame, "UNIT_SPELLCAST_SUCCEEDED")
 SafeRegister(eventFrame, "CHAT_MSG_ADDON")
+-- 进战/脱战都重置“本场已触发”标记，保证下一场战斗重新有一次机会
+SafeRegister(eventFrame, "PLAYER_REGEN_DISABLED")
+SafeRegister(eventFrame, "PLAYER_REGEN_ENABLED")
 
 eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
+    if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+        -- 进入新一场战斗或脱战，本场的“已经出过高光”作废
+        shownThisCombat = false
+        return
+    end
+
     if event == "CHAT_MSG_ADDON" then
         -- CHAT_MSG_ADDON: prefix, message, channel, sender
         OnAddonMessage(arg1, arg2, arg4)
@@ -1268,18 +1278,29 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
         return
     end
 
-    -- 触发间隔：0 = 无限制，1~10 分钟
-    local cooldownMinutes = math.floor(tonumber(AP_DB.spotlight.cooldownMinutes) or 1)
-    if cooldownMinutes < 0 then cooldownMinutes = 0 end
-    if cooldownMinutes > 10 then cooldownMinutes = 10 end
-    if cooldownMinutes > 0 then
-        local cooldownSec = cooldownMinutes * 60
-        if lastTriggerAt > 0 and now - lastTriggerAt < cooldownSec then
-            if debugEnabled then
-                DebugPrint("触发间隔中，剩余约 "
-                    .. math.ceil(cooldownSec - (now - lastTriggerAt)) .. " 秒")
+    local inCombat = InCombatLockdown()
+
+    -- 每场战斗只触发一次：本场已经出过高光，剩下时间再放核心技能也不弹
+    if inCombat and shownThisCombat then
+        if debugEnabled then DebugPrint("本场战斗已经触发过高光，本次跳过") end
+        return
+    end
+
+    -- 释放间隔：只用来约束脱战时的连续试放；
+    -- 战斗中“一场只弹一次”已经由上面的 shownThisCombat 兜住，不再叠加分钟冷却。
+    if not inCombat then
+        local cooldownMinutes = math.floor(tonumber(AP_DB.spotlight.cooldownMinutes) or 1)
+        if cooldownMinutes < 0 then cooldownMinutes = 0 end
+        if cooldownMinutes > 10 then cooldownMinutes = 10 end
+        if cooldownMinutes > 0 then
+            local cooldownSec = cooldownMinutes * 60
+            if lastTriggerAt > 0 and now - lastTriggerAt < cooldownSec then
+                if debugEnabled then
+                    DebugPrint("触发间隔中，剩余约 "
+                        .. math.ceil(cooldownSec - (now - lastTriggerAt)) .. " 秒")
+                end
+                return
             end
-            return
         end
     end
 
@@ -1325,6 +1346,8 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
     local imagePath = info.id and PORTRAIT_IMAGES[info.id]
     ShowHighlight(GetDisplayName(), displayLabel, classToken, "player", info.sound, imagePath)
     BroadcastHighlight(classToken, displayLabel)
+    -- 只有真的显示出来才消耗本场唯一的一次
+    if inCombat then shownThisCombat = true end
 end)
 
 -- ==========================================
@@ -1352,7 +1375,7 @@ if panel and panel.LeftPage and panel.RightPage then
     coreFrame:Hide()
 
     local chooseIntro = chooseFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    chooseIntro:SetPoint("TOPLEFT", chooseFrame, "TOPLEFT", 30, -66)
+    chooseIntro:SetPoint("TOPLEFT", chooseFrame, "TOPLEFT", 30, -86)
     chooseIntro:SetWidth(340)
     chooseIntro:SetJustifyH("LEFT")
     chooseIntro:SetSpacing(4)
@@ -1536,7 +1559,7 @@ if panel and panel.LeftPage and panel.RightPage then
     -- ---------- 已选：核心技能名 + 左侧职业图标 ----------
     -- 整行略往右挪，给左边图标留位置；图标和技能名字同高。
     local coreName = coreFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    coreName:SetPoint("TOP", coreFrame, "TOP", 18, -30)
+    coreName:SetPoint("TOP", coreFrame, "TOP", 18, -50)
     coreName:SetWidth(260)   -- 右侧留给 × 按钮
     coreName:SetJustifyH("CENTER")
     coreName:SetFont(coreName:GetFont(), 28, "OUTLINE")
@@ -1568,14 +1591,16 @@ if panel and panel.LeftPage and panel.RightPage then
     orbShadowWide:SetSize(104, 5)
     orbShadowWide:SetPoint("TOP", orbFrame, "TOP", 0, ORB_DIAMETER + 4)
     orbShadowWide:SetVertexColor(0, 0, 0, 0.10)
+    orbShadowWide:Hide() -- 按需求先不显示球底的两条半透明阴影
 
     local orbShadowDeep = orbFrame:CreateTexture(nil, "BACKGROUND")
     orbShadowDeep:SetTexture(WHITE_TEX)
     orbShadowDeep:SetSize(72, 8)
     orbShadowDeep:SetPoint("TOP", orbFrame, "TOP", 0, ORB_DIAMETER + 3)
     orbShadowDeep:SetVertexColor(0, 0, 0, 0.12)
+    orbShadowDeep:Hide()
 
-    local orbOutline, orbGlass, orbLiquid, orbShine = {}, {}, {}, {}
+    local orbOutline, orbLiquid = {}, {}
     for i = 1, ORB_BARS do
         -- cy 是这条横条中心相对球心的高度；越靠近球顶/球底，弦长越短
         local cy = (i - 0.5) * ORB_BAR_H - ORB_R
@@ -1596,7 +1621,6 @@ if panel and panel.LeftPage and panel.RightPage then
         glass:SetSize(math.max(1, half * 2 - 1), ORB_BAR_H + 0.6)
         glass:SetPoint("TOP", orbFrame, "TOP", 0, y)
         glass:SetVertexColor(0.09, 0.07, 0.05, 0.92)
-        orbGlass[i] = glass
 
         -- 3) 液体：比玻璃再窄一点，留出玻璃壁的厚度
         local liquid = orbFrame:CreateTexture(nil, "ARTWORK")
@@ -1614,7 +1638,6 @@ if panel and panel.LeftPage and panel.RightPage then
             shine:SetSize(math.max(2, half * 0.45), ORB_BAR_H + 0.6)
             shine:SetPoint("TOP", orbFrame, "TOP", -half * 0.45, y)
             shine:SetVertexColor(1, 1, 1, 0.09)
-            orbShine[i] = shine
         end
     end
 
@@ -1925,14 +1948,14 @@ if panel and panel.LeftPage and panel.RightPage then
 
     -- ---------- 15 级：改名 ----------
     local aliasLabel = right:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    aliasLabel:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -94)
+    aliasLabel:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -114)
     aliasLabel:SetFont(aliasLabel:GetFont(), 14, "")
     aliasLabel:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
     aliasLabel:SetText("15 级 · 修改核心技能名字")
 
     local aliasInput = CreateFrame("EditBox", nil, right, "BackdropTemplate")
-    aliasInput:SetSize(300, 28)
-    aliasInput:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -116)
+    aliasInput:SetSize(150, 28)
+    aliasInput:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -136)
     aliasInput:SetFontObject("GameFontNormal")
     aliasInput:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
     aliasInput:SetTextInsets(6, 6, 0, 0)
@@ -1976,13 +1999,13 @@ if panel and panel.LeftPage and panel.RightPage then
     aliasInput:SetScript("OnEditFocusGained", function() aliasSavedText:SetText("") end)
 
     -- ---------- 20 级：高光时刻总开关 ----------
-    local highLightValue, highLightRowBtn = MakeToggleRow(right, "20 级 · 高光时刻", -166,
+    local highLightValue, highLightRowBtn = MakeToggleRow(right, "20 级 · 高光时刻", -176,
         EnableText, function()
             AP_DB.spotlight.enabled = not AP_DB.spotlight.enabled
         end)
 
     -- ---------- 30 级：本地音效 ----------
-    local soundValue, soundRowBtn = MakeToggleRow(right, "30 级 · 本地音效", -200,
+    local soundValue, soundRowBtn = MakeToggleRow(right, "30 级 · 本地音效", -220,
         SoundButtonText, CycleSound)
     soundRowBtn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -2002,7 +2025,7 @@ if panel and panel.LeftPage and panel.RightPage then
         return (AP_Aura.IsEnabled and AP_Aura.IsEnabled()) and "已开启" or "已关闭"
     end
 
-    local auraValue, auraRowBtn = MakeToggleRow(right, "40 级 · 施放特效", -232,
+    local auraValue, auraRowBtn = MakeToggleRow(right, "40 级 · 施放特效", -262,
         AuraText, function()
             if AP_Aura and AP_Aura.Toggle then AP_Aura.Toggle() end
         end)
@@ -2014,7 +2037,7 @@ if panel and panel.LeftPage and panel.RightPage then
         return (AP_HeadAura.IsEnabled and AP_HeadAura.IsEnabled()) and "已开启" or "已关闭"
     end
 
-    local headAuraValue, headAuraRowBtn = MakeToggleRow(right, "50 级 · 头顶特效", -264,
+    local headAuraValue, headAuraRowBtn = MakeToggleRow(right, "50 级 · 头顶特效", -304,
         HeadAuraText, function()
             if AP_HeadAura and AP_HeadAura.Toggle then AP_HeadAura.Toggle() end
         end)
@@ -2050,7 +2073,7 @@ if panel and panel.LeftPage and panel.RightPage then
         AP_DB.spotlight.coreEffectFaction = nextID
     end
 
-    local effectFactionValue, effectFactionRowBtn = MakeToggleRow(right, "核心特效", -296,
+    local effectFactionValue, effectFactionRowBtn = MakeToggleRow(right, "核心特效", -346,
         EffectFactionText, CycleEffectFaction)
 
     -- ---------- 触发范围 / 释放间隔 ----------
@@ -2289,7 +2312,7 @@ if panel and panel.LeftPage and panel.RightPage then
 
     previewBtn = CreateFrame("Button", nil, left, "UIPanelButtonTemplate")
     previewBtn:SetSize(150, 30)
-    previewBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 30, 20)
+    previewBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 30, 40)
     previewBtn:SetText("试放我的高光")
     previewBtn:SetScript("OnClick", function()
         local level = GetCoreLevel()
@@ -2356,7 +2379,7 @@ if panel and panel.LeftPage and panel.RightPage then
     -- 位置切换：右上 / 左上
     posBtn = CreateFrame("Button", nil, left, "UIPanelButtonTemplate")
     posBtn:SetSize(140, 28)
-    posBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 192, 21)
+    posBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 192, 41)
     posBtn:SetFrameLevel(left:GetFrameLevel() + 30)
     posBtn:SetText(AP_DB.spotlight.position == "TOPLEFT" and "位置：左上" or "位置：右上")
     posBtn:SetScript("OnClick", function(self)

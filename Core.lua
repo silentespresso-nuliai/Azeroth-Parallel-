@@ -107,8 +107,8 @@ end
 -- ------------------------------------------
 -- 主窗口：一本书
 -- ------------------------------------------
-local BOOK_W, BOOK_H = 900, 650
-local TEX_SIZE = 1024 -- Book.tga 的画布大小（书在左上角 900x650）
+local BOOK_W, BOOK_H = 1024, 798
+local TEX_SIZE = 1024 -- 书图 TGA 的画布大小（书在左上角）
 
 AP_MainFrame = CreateFrame("Frame", "AP_MainFrame", UIParent)
 AP_MainFrame:SetSize(BOOK_W, BOOK_H)
@@ -124,19 +124,50 @@ tinsert(UISpecialFrames, "AP_MainFrame") -- ESC 关闭
 
 local bookArt = AP_MainFrame:CreateTexture(nil, "BACKGROUND")
 bookArt:SetAllPoints()
-bookArt:SetTexture(MEDIA .. "Book.tga")
+bookArt:SetTexture(MEDIA .. "book\\Book_neutral.tga")
 bookArt:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
--- 原图偏亮，压暗并略偏暖，浅色字/纹理不会发白刺眼
-bookArt:SetVertexColor(0.64, 0.57, 0.47)
+-- 新书图本身已经是成品色调，不再额外压暗
+bookArt:SetVertexColor(1, 1, 1)
 AP_MainFrame.bookArt = bookArt
 
--- 书本主题花纹：四个 Deco 都是 1024 画布、图案在左上 900×650 区域，
--- 所以使用和 Book.tga 完全相同的 TexCoord 裁切，跟随当前页签切换。
-local decoArt = AP_MainFrame:CreateTexture(nil, "BORDER")
-decoArt:SetAllPoints()
-decoArt:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
-decoArt:SetTexture(MEDIA .. "Deco_1.tga")
-AP_MainFrame.decoArt = decoArt
+-- ------------------------------------------
+-- 主题：书页外观可以切换
+-- 每套主题先只管一张书底图；以后要加配色也在这里扩展。
+-- ------------------------------------------
+AP_Themes = {
+    neutral = { name = "中立", book = "book\\Book_neutral.tga", portraitY = 0 },
+    good    = { name = "善良", book = "book\\Book_good.tga", portraitY = 0 },
+    evil    = { name = "邪恶", book = "book\\Book_evil.tga", portraitY = 25 },
+}
+local THEME_ORDER = { "neutral", "good", "evil" }
+
+function AP_ApplyTheme(key)
+    local t = AP_Themes[key] or AP_Themes.neutral
+    if AP_DB then
+        AP_DB.ui = AP_DB.ui or {}
+        AP_DB.ui.theme = key
+    end
+    if AP_MainFrame and AP_MainFrame.bookArt then
+        AP_MainFrame.bookArt:SetTexture(MEDIA .. t.book)
+        AP_MainFrame.bookArt:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
+        AP_MainFrame.bookArt:SetVertexColor(1, 1, 1)
+    end
+    -- 核心培养的“尚未解锁”锁层也要跟着换
+    if AP_FateCoreLockBg then
+        AP_FateCoreLockBg:SetTexture(MEDIA .. t.book)
+        AP_FateCoreLockBg:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
+    end
+    -- 不同主题的圆环位置略有差异，允许主题单独微调头像高度
+    if AP_ApplyPortraitOffset then AP_ApplyPortraitOffset(t.portraitY or 0) end
+    -- 设定页的「书页主题」按钮文字也跟着当前主题走。
+    -- 插件加载时按钮还没创建，所以这里先判断函数是否存在。
+    if AP_RefreshThemeButton then AP_RefreshThemeButton() end
+    return t
+end
+
+AP_ApplyTheme((AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral")
+
+-- 旧的书页花纹框线已停用，相关贴图和代码一并移除
 
 -- 兼容旧代码：以前的 BasicFrameTemplate 带有 TitleBg / title / CloseButton，
 -- 其他文件如果引用过，这里给出隐藏的替身，避免报 nil
@@ -146,55 +177,54 @@ AP_MainFrame.title = AP_MainFrame:CreateFontString(nil, "OVERLAY", "GameFontHigh
 AP_MainFrame.title:SetText("艾泽拉斯平行宇宙 (Azeroth Parallel)")
 AP_MainFrame.title:Hide()
 
--- 右上角关闭按钮（金色小叉，压在书角上）
+-- 右上角关闭按钮已按需求隐藏：默认用 ESC 关闭（上面已登记 UISpecialFrames）
 local closeBtn = CreateFrame("Button", nil, AP_MainFrame, "UIPanelCloseButton")
 closeBtn:SetPoint("TOPRIGHT", AP_MainFrame, "TOPRIGHT", 6, 6)
 closeBtn:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 40)
+closeBtn:Hide()
 AP_MainFrame.CloseButton = closeBtn
 
 -- ------------------------------------------
--- 页签 = 从书底垂下来的彩色书签丝带
--- 贴图是 Media/Ribbon.tga（燕尾缺口在左），这里用 SetTexCoord 旋转 90° 让缺口朝下
+-- 页签 = 从书底垂下来的四条彩色书签
+-- 回到最初的样式：左侧垂下、每行两个字竖排，选中/悬停时向下拉出一截。
 -- ------------------------------------------
 AP_Tabs = {}
 AP_Panels = {}
 -- 视觉顺序 → 实际面板号：核心培养（面板 4）排第三，灵魂武器（面板 3）排最后
 local tabPage = { 1, 2, 4, 3 }
-local tabNames = { "设定", "职业流派", "灵魂武器", "核心奥义" } -- 按面板号命名
-local tabLabels = { "设定", "职业\n流派", "核心\n培养", "灵魂\n武器" } -- 按视觉顺序
--- 颜色/花纹仍按面板号：设定 / 职业流派 / 预留 / 核心奥义
+local tabNames = { "设定", "职业流派", "核心培养", "灵魂武器" }
+local tabLabels = { "设定", "职业\n流派", "核心\n培养", "灵魂\n武器" }
 local tabColors = {
-    { 0.70, 0.17, 0.15 }, -- 红：设定（龙纹）
-    { 0.27, 0.58, 0.34 }, -- 绿：职业流派（藤蔓）
-    { 0.48, 0.28, 0.66 }, -- 紫：灵魂武器（巴洛克卷叶）
-    { 0.56, 0.56, 0.60 }, -- 蓝灰：核心奥义 / 核心培养（星芒）
-}
-
--- 页签花纹：按用户指定的 Deco_1..4 对应关系
-local tabDeco = {
-    "Deco_2.tga", -- 设定：龙纹
-    "Deco_1.tga", -- 职业流派：藤蔓
-    "Deco_3.tga", -- 灵魂武器：巴洛克卷叶
-    "Deco_4.tga", -- 核心奥义 / 核心培养：星芒
+    { 0.55, 0.30, 0.62 }, -- 紫：设定
+    { 0.78, 0.40, 0.14 }, -- 橙：职业流派
+    { 0.45, 0.48, 0.18 }, -- 绿：核心培养
+    { 0.24, 0.42, 0.58 }, -- 蓝：灵魂武器
 }
 
 local TAB_W, TAB_H = 46, 104
-local TAB_TUCK = 16         -- 丝带缝进书里的长度
-local TAB_POP_SELECTED = 12 -- 选中的丝带多垂下多少
+local TAB_TUCK = 120        -- 丝带插进书里的长度（整体比原来上移一个书签高）
+local TAB_POP_SELECTED = 24 -- 选中的丝带多垂下多少
 local TAB_POP_HOVER = 6
-local TAB_X0, TAB_STEP = 110, 54
+-- 槽位：设定固定在左 1；点中的主书签去左 2；其余按顺序放到右下三个槽位。
+local TAB_X_LEFT1 = 118
+local TAB_X_LEFT2 = 172
+local TAB_X_RIGHT = { 780, 834, 888 }
 
+-- Ribbon.tga 原始缺口在左；旋转 90° 后缺口朝下
 local ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_LR_Y = 1, 0, 0, 0, 1, 1, 0, 1
 
 local function ApplyTabLayout(tab)
     local pop = 0
-    if tab.isSelected then
+    if tab.pageIndex == 1 then
+        -- 设定固定在默认的下垂位置，切到别的页时也不回缩
+        pop = TAB_POP_SELECTED
+    elseif tab.isSelected then
         pop = TAB_POP_SELECTED
     elseif tab.isHover then
         pop = TAB_POP_HOVER
     end
     tab:ClearAllPoints()
-    tab:SetPoint("TOP", AP_MainFrame, "BOTTOMLEFT", tab.baseX, TAB_TUCK - pop)
+    tab:SetPoint("TOP", AP_MainFrame, "BOTTOMLEFT", tab.x or TAB_X_LEFT1, TAB_TUCK - pop + (tab.yOffset or 0))
     tab.body:SetAlpha(tab.isSelected and 1 or 0.9)
 end
 
@@ -205,6 +235,9 @@ local function SelectTab(index)
     if index == 3 and AP_Fate and AP_Fate.RefreshPending then AP_Fate.RefreshPending() end
     -- 每次进入设定页，右页子书签都回到第一个「命运抉择」
     if index == 1 and AP_SelectSettingsTab then AP_SelectSettingsTab("fate") end
+    -- 「书页主题」按钮只存在于设定页左页，而且只给调试身份用。
+    -- 每次进入设定页刷新一次，普通玩家始终看不到这个按钮。
+    if index == 1 and AP_RefreshThemeButton then AP_RefreshThemeButton() end
 
     -- 职业流派书签 5 级才解锁；没到等级时点了只提示，不切页
     if index == 2 then
@@ -244,19 +277,26 @@ local function SelectTab(index)
     AP_DB.ui = AP_DB.ui or {}
     AP_DB.ui.lastTab = index
 
-    -- 换页签时，整本书的花纹一起换
-    if AP_MainFrame.decoArt then
-        if tabDeco[index] then
-            AP_MainFrame.decoArt:SetTexture(MEDIA .. tabDeco[index])
-        end
-        -- 核心培养页也显示花纹：Deco_4 星芒
-        AP_MainFrame.decoArt:Show()
-    end
+    -- 花纹框线已按需求停用：Deco 文件仍然保留，不再跟随页签切换
 
     for i = 1, #AP_Tabs do
+        local tab = AP_Tabs[i]
         local pageIndex = tabPage[i] or i
-        AP_Tabs[i].isSelected = (pageIndex == index)
-        ApplyTabLayout(AP_Tabs[i])
+        tab.isSelected = (pageIndex == index)
+        -- 设定固定左 1；当前页若不是设定就去左 2；
+        -- 其余按各自的固定槽位留在右下，选中某个后不会往前挤。
+        if pageIndex == 1 then
+            tab.x = TAB_X_LEFT1
+            tab.yOffset = 0
+        elseif pageIndex == index then
+            tab.x = TAB_X_LEFT2
+            tab.yOffset = 0
+        else
+            tab.x = TAB_X_RIGHT[i - 1] or TAB_X_RIGHT[#TAB_X_RIGHT]
+            tab.yOffset = -10 -- 右下三个再往下一点
+        end
+        ApplyTabLayout(tab)
+
         if pageIndex == index then
             AP_Panels[pageIndex]:Show()
         else
@@ -273,17 +313,17 @@ AP_SelectTab = SelectTab
 
 for i = 1, 4 do
     local pageIndex = tabPage[i] or i
-    local c = tabColors[pageIndex]
+    local c = tabColors[i]
     local tab = CreateFrame("Button", "AP_Tab" .. i, AP_MainFrame)
     tab:SetSize(TAB_W, TAB_H)
-    tab:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 30)
-    tab.baseX = TAB_X0 + (i - 1) * TAB_STEP
-    tab.tabName = tabNames[pageIndex]
+    tab:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 50)
+    tab.x = TAB_X_LEFT1
+    tab.tabName = tabNames[i]
     tab.pageIndex = pageIndex
 
     -- 阴影
     local shadow = tab:CreateTexture(nil, "BACKGROUND")
-    shadow:SetTexture(MEDIA .. "Ribbon.tga")
+    shadow:SetTexture(MEDIA .. "book\\Ribbon.tga")
     shadow:SetTexCoord(ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_LR_Y)
     shadow:SetVertexColor(0, 0, 0, 0.4)
     shadow:SetPoint("TOPLEFT", tab, "TOPLEFT", 3, -3)
@@ -291,7 +331,7 @@ for i = 1, 4 do
 
     -- 丝带
     local body = tab:CreateTexture(nil, "ARTWORK")
-    body:SetTexture(MEDIA .. "Ribbon.tga")
+    body:SetTexture(MEDIA .. "book\\Ribbon.tga")
     body:SetTexCoord(ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_LR_Y)
     body:SetAllPoints()
     body:SetVertexColor(c[1], c[2], c[3])
@@ -299,7 +339,7 @@ for i = 1, 4 do
 
     -- 悬停提亮
     local hl = tab:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetTexture(MEDIA .. "Ribbon.tga")
+    hl:SetTexture(MEDIA .. "book\\Ribbon.tga")
     hl:SetTexCoord(ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_LR_Y)
     hl:SetAllPoints()
     hl:SetVertexColor(1, 1, 1, 0.3)
@@ -333,14 +373,22 @@ for i = 1, 4 do
 
     local left = CreateFrame("Frame", nil, panel, "BackdropTemplate")
     left:SetSize(400, 540)
-    left:SetPoint("TOPLEFT", 25, -50)
+    left:SetPoint("TOPLEFT", 95, -130)
     panel.LeftPage = left
 
     local right = CreateFrame("Frame", nil, panel, "BackdropTemplate")
     right:SetSize(400, 540)
-    right:SetPoint("TOPRIGHT", -25, -50)
+    right:SetPoint("TOPRIGHT", -95, -130)
     panel.RightPage = right
 end
+
+-- 所有页面整体下移 2.5 行（50px）：设定页和职业流派页在基础位置再往下
+AP_Panels[1].LeftPage:SetPoint("TOPLEFT", 95, -150)
+AP_Panels[1].RightPage:SetPoint("TOPRIGHT", -95, -150)
+AP_Panels[2].LeftPage:SetPoint("TOPLEFT", 95, -150)
+AP_Panels[2].RightPage:SetPoint("TOPRIGHT", -95, -150)
+-- 核心培养右页整体往右两个字宽（28px）、同样下移
+AP_Panels[4].RightPage:SetPoint("TOPRIGHT", -67, -150)
 
 -- ==========================================
 -- 设定页左页：插件简介 / 版本 / 作者 / 链接
@@ -449,15 +497,41 @@ aboutDanmakuToggle:SetScript("OnClick", function(self)
     if AP_SetDanmakuEnabled then AP_SetDanmakuEnabled(self:GetChecked()) end
 end)
 
--- 分割线：排在三个开关下面，后面的版本/作者信息自动跟着下移
+-- 书页主题切换：中立 / 善良 / 邪恶
+local themeBtn = CreateFrame("Button", "AP_ThemeButton", aboutPage, "UIPanelButtonTemplate")
+themeBtn:SetSize(170, 24)
+themeBtn:SetPoint("TOPLEFT", aboutDanmakuToggle, "BOTTOMLEFT", 0, -10)
+-- 抬高一层：左页后来创建的开关和文字不会盖住这个按钮
+themeBtn:SetFrameLevel(aboutPage:GetFrameLevel() + 10)
+function AP_RefreshThemeButton()
+    -- 主题切换是作者调试用的功能：只有 /AP admin 调试身份开启时才显示，
+    -- 普通玩家只能看到当前主题，不能自己切换。
+    local isAdmin = AP_DB and AP_DB.fate and AP_DB.fate.admin
+    themeBtn:SetShown(isAdmin and true or false)
+    local key = (AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral"
+    local t = AP_Themes[key] or AP_Themes.neutral
+    themeBtn:SetText("书页主题：" .. t.name)
+end
+themeBtn:SetScript("OnClick", function()
+    local key = (AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral"
+    local idx = 1
+    for i, k in ipairs(THEME_ORDER) do
+        if k == key then idx = i end
+    end
+    AP_ApplyTheme(THEME_ORDER[idx % #THEME_ORDER + 1])
+    AP_RefreshThemeButton()
+end)
+AP_RefreshThemeButton()
+
+-- 分割线：排在三个开关和主题按钮下面，后面的版本/作者信息自动跟着下移
 local aboutLine = aboutPage:CreateTexture(nil, "ARTWORK")
 aboutLine:SetSize(330, 1)
-aboutLine:SetPoint("TOPLEFT", aboutDanmakuToggle, "BOTTOMLEFT", 0, -6)
+aboutLine:SetPoint("TOPLEFT", themeBtn, "BOTTOMLEFT", 0, -8)
 aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 
 -- 版本号优先从 toc 读取，读不到就用当前版本兜底
-local addonVersion = "1.0.0-beta.14"
+local addonVersion = "1.0.0-beta.15"
 if C_AddOns and C_AddOns.GetAddOnMetadata then
     local ok, v = pcall(C_AddOns.GetAddOnMetadata, "AzerothParallel", "Version")
     if ok and v then addonVersion = v end
@@ -977,15 +1051,6 @@ loginFrame:SetScript("OnEvent", function()
     print("|cff00ff00+|r |cffd4af37AP: Azeroth Parallel|r |cff00ff00+|r")
     print("|cff00ff00+|r |cffffcc00点击人物卡或小地图上的插件图标开启|r  |cff00ff00+|r")
     print("|cff00ff00++++++++++++++++++++++++|r")
-
-    -- /AP 可能被别的插件占用：命令最终指向的不是本插件时，提醒玩家用图标打开。
-    -- hash_SlashCmdList 是客户端内部表，键的大小写因客户端而异，这里几种写法都试一遍。
-    local slashHash = hash_SlashCmdList
-    local slashKey = slashHash and (slashHash["/ap"] or slashHash["/AP"]
-        or slashHash["ap"] or slashHash["AP"])
-    if slashKey and slashKey ~= "AZEROTHPARALLEL" then
-        print("|cffffd700[AP]|r /AP 已被其他插件占用，玩家可以通过点击人物卡或小地图上的插件图标开启。")
-    end
 end)
 
 -- ==========================================

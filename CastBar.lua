@@ -52,15 +52,19 @@ local function SetMatchingRegions(frame, officialName, alias, depth)
             if region and region.SetText and region.GetText then
                 local okText, text = pcall(region.GetText, region)
                 if okText and text and not IsSecret(text) then
-                    local okMatch, matched = pcall(function()
-                        local plain = StripColorCodes(text)
-                        if plain == "" then return false end
-                        if plain == officialName then return true end
-                        local base = plain:match("^([^（(]+)")
-                        return base == officialName
+                    -- 把去掉颜色码后的纯文本一起返回，外面才能判断是否已经是别名
+                    local okMatch, matched, plain = pcall(function()
+                        local stripped = StripColorCodes(text)
+                        if stripped == "" then return false, stripped end
+                        if stripped == officialName then return true, stripped end
+                        local base = stripped:match("^([^（(]+)")
+                        return base == officialName, stripped
                     end)
                     if okMatch and matched then
-                        pcall(region.SetText, region, alias)
+                        -- 区域文字本来就是别名时不用再写一遍
+                        if alias ~= plain then
+                            pcall(region.SetText, region, alias)
+                        end
                     end
                 end
             end
@@ -81,9 +85,19 @@ local function ApplyAlias(alias, officialName, force)
 
     for _, barName in ipairs(BAR_NAMES) do
         local bar = _G[barName]
+        -- 施法条没显示时完全不改写：没有读条就没有要替换的文字
         if bar and bar.IsShown and bar:IsShown() then
             local fs = FindText(bar)
-            if fs then pcall(fs.SetText, fs, alias) end
+            if fs then
+                -- 文字已经是别名就不再写一次，避免 ticker 每 0.1 秒空刷
+                local okText, oldText = pcall(fs.GetText, fs)
+                local same = false
+                if okText and type(oldText) == "string" and not IsSecret(oldText) then
+                    local okCmp, equal = pcall(function() return oldText == alias end)
+                    same = okCmp and equal
+                end
+                if not same then pcall(fs.SetText, fs, alias) end
+            end
             SetMatchingRegions(bar, officialName, alias, 0)
         end
     end
