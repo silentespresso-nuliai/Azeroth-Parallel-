@@ -130,14 +130,7 @@ bookArt:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
 bookArt:SetVertexColor(1, 1, 1)
 AP_MainFrame.bookArt = bookArt
 
--- 旧的书页花纹框线（Deco_1..4）按需求停用：文件保留，先不显示。
--- 以后想恢复，把下面这行 Hide 删掉，并恢复 SelectTab 里的花纹切换即可。
-local decoArt = AP_MainFrame:CreateTexture(nil, "BORDER")
-decoArt:SetAllPoints()
-decoArt:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
-decoArt:SetTexture(MEDIA .. "Deco_1.tga")
-decoArt:Hide()
-AP_MainFrame.decoArt = decoArt
+-- 旧的书页花纹框线已停用，相关贴图和代码一并移除
 
 -- 兼容旧代码：以前的 BasicFrameTemplate 带有 TitleBg / title / CloseButton，
 -- 其他文件如果引用过，这里给出隐藏的替身，避免报 nil
@@ -155,17 +148,15 @@ closeBtn:Hide()
 AP_MainFrame.CloseButton = closeBtn
 
 -- ------------------------------------------
--- 页签 = 贴在书页右缘的四条彩色书签
--- 用 Media/Ribbon.tga 染色后盖住书图上画的书签；
--- 鼠标移上去时书签向右伸出，显示完整页面名。
+-- 页签 = 从书底垂下来的四条彩色书签
+-- 回到最初的样式：左侧垂下、每行两个字竖排，选中/悬停时向下拉出一截。
 -- ------------------------------------------
 AP_Tabs = {}
 AP_Panels = {}
 -- 视觉顺序 → 实际面板号：核心培养（面板 4）排第三，灵魂武器（面板 3）排最后
 local tabPage = { 1, 2, 4, 3 }
--- 按视觉顺序命名，和四条书签从上到下一致
 local tabNames = { "设定", "职业流派", "核心培养", "灵魂武器" }
--- 颜色对应新书图右下角四条书签：紫、橙、绿、蓝
+local tabLabels = { "设定", "职业\n流派", "核心\n培养", "灵魂\n武器" }
 local tabColors = {
     { 0.55, 0.30, 0.62 }, -- 紫：设定
     { 0.78, 0.40, 0.14 }, -- 橙：职业流派
@@ -173,38 +164,25 @@ local tabColors = {
     { 0.24, 0.42, 0.58 }, -- 蓝：灵魂武器
 }
 
-local TAB_W, TAB_H = 52, 38 -- 静止尺寸，和书图上画的书签差不多大
-local TAB_W_SELECTED = 58   -- 选中的书签多探出一点
-local TAB_W_HOVER = 176     -- 悬停时伸出的总宽度
-local TAB_X, TAB_Y0, TAB_STEP = 950, 172, 58
+local TAB_W, TAB_H = 46, 104
+local TAB_TUCK = 16         -- 丝带缝进书里的长度
+local TAB_POP_SELECTED = 12 -- 选中的丝带多垂下多少
+local TAB_POP_HOVER = 6
+local TAB_X0, TAB_STEP = 110, 54
 
--- Ribbon.tga 原始缺口在左；水平翻转后缺口朝右，正好贴在书页右缘
-local FLIP_UL_X, FLIP_UL_Y = 1, 0
-local FLIP_LL_X, FLIP_LL_Y = 1, 1
-local FLIP_UR_X, FLIP_UR_Y = 0, 0
-local FLIP_LR_X, FLIP_LR_Y = 0, 1
+-- Ribbon.tga 原始缺口在左；旋转 90° 后缺口朝下
+local ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_LR_Y = 1, 0, 0, 0, 1, 1, 0, 1
 
 local function ApplyTabLayout(tab)
+    local pop = 0
+    if tab.isSelected then
+        pop = TAB_POP_SELECTED
+    elseif tab.isHover then
+        pop = TAB_POP_HOVER
+    end
     tab:ClearAllPoints()
-    tab:SetPoint("TOPLEFT", AP_MainFrame, "TOPLEFT", TAB_X, tab.baseY)
-end
-
--- 宽度动画：悬停时向右伸长，移开时缩回
-local function AnimateTab(tab, targetWidth)
-    tab.targetWidth = targetWidth
-    if tab.animating then return end
-    tab.animating = true
-    tab:SetScript("OnUpdate", function(self, elapsed)
-        local target = self.targetWidth or TAB_W
-        local width = self:GetWidth()
-        if math.abs(width - target) < 0.5 then
-            self:SetWidth(target)
-            self.animating = false
-            self:SetScript("OnUpdate", nil)
-            return
-        end
-        self:SetWidth(width + (target - width) * math.min(1, elapsed * 18))
-    end)
+    tab:SetPoint("TOP", AP_MainFrame, "BOTTOMLEFT", tab.baseX, TAB_TUCK - pop)
+    tab.body:SetAlpha(tab.isSelected and 1 or 0.9)
 end
 
 local function SelectTab(index)
@@ -261,14 +239,6 @@ local function SelectTab(index)
         tab.isSelected = (pageIndex == index)
         ApplyTabLayout(tab)
 
-        -- 选中状态只影响缩回后的宽度；正悬停时保持伸出的宽度
-        local target = tab.isHover and TAB_W_HOVER
-            or (tab.isSelected and TAB_W_SELECTED or TAB_W)
-        tab.targetWidth = target
-        tab:SetWidth(target)
-        tab.animating = false
-        tab:SetScript("OnUpdate", nil)
-
         if pageIndex == index then
             AP_Panels[pageIndex]:Show()
         else
@@ -289,22 +259,22 @@ for i = 1, 4 do
     local tab = CreateFrame("Button", "AP_Tab" .. i, AP_MainFrame)
     tab:SetSize(TAB_W, TAB_H)
     tab:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 30)
-    tab.baseY = -(TAB_Y0 + (i - 1) * TAB_STEP)
+    tab.baseX = TAB_X0 + (i - 1) * TAB_STEP
     tab.tabName = tabNames[i]
     tab.pageIndex = pageIndex
 
-    -- 阴影：同样水平翻转，压在丝带下面
+    -- 阴影
     local shadow = tab:CreateTexture(nil, "BACKGROUND")
     shadow:SetTexture(MEDIA .. "Ribbon.tga")
-    shadow:SetTexCoord(FLIP_UL_X, FLIP_UL_Y, FLIP_LL_X, FLIP_LL_Y, FLIP_UR_X, FLIP_UR_Y, FLIP_LR_X, FLIP_LR_Y)
-    shadow:SetVertexColor(0, 0, 0, 0.35)
+    shadow:SetTexCoord(ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_LR_Y)
+    shadow:SetVertexColor(0, 0, 0, 0.4)
     shadow:SetPoint("TOPLEFT", tab, "TOPLEFT", 3, -3)
     shadow:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 3, -3)
 
-    -- 丝带本体
+    -- 丝带
     local body = tab:CreateTexture(nil, "ARTWORK")
     body:SetTexture(MEDIA .. "Ribbon.tga")
-    body:SetTexCoord(FLIP_UL_X, FLIP_UL_Y, FLIP_LL_X, FLIP_LL_Y, FLIP_UR_X, FLIP_UR_Y, FLIP_LR_X, FLIP_LR_Y)
+    body:SetTexCoord(ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_LR_Y)
     body:SetAllPoints()
     body:SetVertexColor(c[1], c[2], c[3])
     tab.body = body
@@ -312,36 +282,31 @@ for i = 1, 4 do
     -- 悬停提亮
     local hl = tab:CreateTexture(nil, "HIGHLIGHT")
     hl:SetTexture(MEDIA .. "Ribbon.tga")
-    hl:SetTexCoord(FLIP_UL_X, FLIP_UL_Y, FLIP_LL_X, FLIP_LL_Y, FLIP_UR_X, FLIP_UR_Y, FLIP_LR_X, FLIP_LR_Y)
+    hl:SetTexCoord(ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_LR_Y)
     hl:SetAllPoints()
-    hl:SetVertexColor(1, 1, 1, 0.15)
+    hl:SetVertexColor(1, 1, 1, 0.3)
     hl:SetBlendMode("ADD")
 
-    -- 完整页面名：平时透明，悬停伸出后显示
+    -- 文字：每行两个字，竖着排
     local label = tab:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    label:SetPoint("CENTER", tab, "CENTER", 14, 0)
+    label:SetPoint("CENTER", 0, 2)
     label:SetJustifyH("CENTER")
-    label:SetText(tabNames[i])
+    label:SetSpacing(2)
+    label:SetText(tabLabels[i])
     local fontPath = label:GetFont()
-    label:SetFont(fontPath, 13, "OUTLINE")
-    label:SetTextColor(1, 0.95, 0.82)
-    label:SetAlpha(0)
+    label:SetFont(fontPath, 14, "OUTLINE")
+    label:SetTextColor(1, 0.96, 0.86)
     tab.label = label
 
     tab:SetScript("OnEnter", function(self)
-        self.isHover = true
-        AnimateTab(self, TAB_W_HOVER)
-        self.label:SetAlpha(1)
+        self.isHover = true; ApplyTabLayout(self)
     end)
     tab:SetScript("OnLeave", function(self)
-        self.isHover = false
-        AnimateTab(self, self.isSelected and TAB_W_SELECTED or TAB_W)
-        self.label:SetAlpha(0)
+        self.isHover = false; ApplyTabLayout(self)
     end)
     tab:SetScript("OnClick", function() SelectTab(pageIndex) end)
     AP_Tabs[i] = tab
     ApplyTabLayout(tab)
-    tab:SetWidth(TAB_W)
 
     -- 每一页：覆盖整本书，左右两页是透明的容器（书页的底图由 Book.tga 统一提供）
     local panel = CreateFrame("Frame", "AP_Panel" .. i, AP_MainFrame)

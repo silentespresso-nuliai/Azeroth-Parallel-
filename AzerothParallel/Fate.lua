@@ -32,7 +32,6 @@ end
 local panel = AP_Panels and AP_Panels[3]
 if not panel then return end
 
-local MEDIA = (AP_Theme and AP_Theme.media) or "Interface\\AddOns\\AzerothParallel\\Media\\"
 
 -- ==========================================
 -- 1. 数据：种族 → 流派 → 三条渊源
@@ -5195,24 +5194,7 @@ RefreshNameDisplay()
 -- 设定页顶部正中的金边红底徽章：命运抉择时显示玩家 2D 头像
 -- 只在「设定 → 命运抉择」子页显示；其他子页恢复 Deco_2 原来的红底交叉剑图案。
 -- ==========================================
--- 头像底下的宝石：阴影球打底，再叠一层高光；人物用 ADD 混合叠在上面
-local gemShade = AP_MainFrame:CreateTexture(nil, "BACKGROUND")
-gemShade:SetSize(74, 74)
-gemShade:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 512, -72)
-gemShade:SetTexture(MEDIA .. "gem_shade.tga")
-gemShade:SetVertexColor(0.45, 0.40, 0.32)
-gemShade:Hide()
-
-local gemGloss = AP_MainFrame:CreateTexture(nil, "BACKGROUND")
-gemGloss:SetSize(74, 74)
-gemGloss:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 512, -72)
-gemGloss:SetTexture(MEDIA .. "gem_gloss.tga")
-gemGloss:SetBlendMode("ADD")
-gemGloss:SetAlpha(0.35)
-gemGloss:Hide()
-
--- 2D 头像：客户端绘制，黑底用 ADD 混合透出宝石；
--- 宝石底压暗，抵消 ADD 的加法，人物才不会发白
+-- 2D 头像：黑底由客户端绘制，无法去掉；以后有透明素材可换成 SetTexture
 local portrait = AP_MainFrame:CreateTexture(nil, "ARTWORK")
 portrait:SetSize(70, 70)
 portrait:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 512, -72)
@@ -5323,16 +5305,7 @@ function AP_UpdateFatePortrait()
     local active = AP_MainFrame and AP_MainFrame:IsShown()
         and AP_Panels and AP_Panels[1] and AP_Panels[1]:IsShown()
         and AP_GetSettingsTab and AP_GetSettingsTab() == "fate"
-    if active and portraitReady then
-        -- 宝石层暂时不显示：2D 头像带黑底，叠上去会互相遮挡
-        gemShade:Hide()
-        gemGloss:Hide()
-        portrait:Show()
-    else
-        gemShade:Hide()
-        gemGloss:Hide()
-        portrait:Hide()
-    end
+    if active and portraitReady then portrait:Show() else portrait:Hide() end
     if active then portraitBtn:Show() else portraitBtn:Hide() end
     if active and portraitHasPending then
         glow:Show()
@@ -6186,15 +6159,9 @@ if corePanel then
 
     local lockBg = lockLayer:CreateTexture(nil, "BACKGROUND")
     lockBg:SetAllPoints()
-    lockBg:SetTexture(AP_Theme.media .. "Book.tga")
-    lockBg:SetTexCoord(0, 900 / 1024, 0, 650 / 1024)
-    lockBg:SetVertexColor(0.64, 0.57, 0.47)
-
-    -- 核心页的 Deco_4 星芒也一起铺上，占位页和解锁后纹理一致
-    local lockDeco = lockLayer:CreateTexture(nil, "BORDER")
-    lockDeco:SetAllPoints()
-    lockDeco:SetTexture(AP_Theme.media .. "Deco_4.tga")
-    lockDeco:SetTexCoord(0, 900 / 1024, 0, 650 / 1024)
+    lockBg:SetTexture(AP_Theme.media .. "Book2.tga")
+    lockBg:SetTexCoord(0, 1024 / 1024, 0, 707 / 1024)
+    lockBg:SetVertexColor(1, 1, 1)
 
     local lockTitle = lockLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
     lockTitle:SetPoint("CENTER", corePanel, "CENTER", -225, 40)

@@ -138,8 +138,9 @@ local rightRoot = settingPanel.RightPage
 -- 设定页右缘的四个子书签：模仿职业流派的燕尾丝带，但尺寸更小、颜色压暗。
 -- 四个书签文字统一 14 号无描边：激活的白色，未激活的深褐色。
 local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\Ribbon.tga"
-local SUB_W, SUB_H, SUB_STEP = 116, 36, 40
-local SUB_BASE_X = 15            -- 压进书页的长度（和职业书签一致）
+local SUB_W, SUB_H, SUB_STEP = 116, 36, 58
+-- 子书签移到书图右侧自带的四条彩色书签位置
+local SUB_X, SUB_Y0 = 950, 172
 local SUB_POP_SELECTED, SUB_POP_HOVER = 10, 5
 
 local RIGHT_CONTENT_TOP = -10 -- 顶部不再有横向分页按钮，内容贴着书页顶往下排
@@ -162,7 +163,7 @@ local function ApplyTabLayout(btn)
         pop = SUB_POP_HOVER
     end
     btn:ClearAllPoints()
-    btn:SetPoint("TOPLEFT", rightRoot, "TOPRIGHT", -(SUB_BASE_X - pop), btn.baseY)
+    btn:SetPoint("TOPLEFT", AP_MainFrame, "TOPLEFT", SUB_X - pop, btn.baseY)
 
     local c = btn.color
     if btn.disabled then
@@ -263,6 +264,7 @@ local function NewSubRibbon(key, label, color, baseY)
     text:SetText(label)
     -- 统一成命运抉择的字号，并且不加描边（描边会显得字很粗）
     text:SetFont(text:GetFont(), 14, "")
+    text:SetAlpha(0) -- 默认不显示，悬停才露出来
     btn.label = text
 
     btn:SetScript("OnClick", function()
@@ -271,11 +273,19 @@ local function NewSubRibbon(key, label, color, baseY)
     end)
     rightTabButtons[key] = btn
 
-    btn:SetScript("OnEnter", function(self) self.isHover = true; ApplyTabLayout(self) end)
-    btn:SetScript("OnLeave", function(self) self.isHover = false; ApplyTabLayout(self) end)
+    btn:SetScript("OnEnter", function(self)
+        self.isHover = true
+        self.label:SetAlpha(1)
+        ApplyTabLayout(self)
+    end)
+    btn:SetScript("OnLeave", function(self)
+        self.isHover = false
+        self.label:SetAlpha(0)
+        ApplyTabLayout(self)
+    end)
 
     btn:ClearAllPoints()
-    btn:SetPoint("TOPLEFT", rightRoot, "TOPRIGHT", -SUB_BASE_X, btn.baseY)
+    btn:SetPoint("TOPLEFT", AP_MainFrame, "TOPLEFT", SUB_X, btn.baseY)
     ApplyTabLayout(btn)
     return btn
 end
@@ -288,7 +298,7 @@ local subTabDefs = {
     { key = "peers",   label = "奇遇社交", color = { 0.34, 0.52, 0.78 } }, -- 蓝
 }
 for i, def in ipairs(subTabDefs) do
-    NewSubRibbon(def.key, def.label, def.color, -12 - (i - 1) * SUB_STEP)
+    NewSubRibbon(def.key, def.label, def.color, -(SUB_Y0 + (i - 1) * SUB_STEP))
 end
 
 -- 给 Emotes.lua / Peers.lua / Fate.lua 用：把内容挂到对应分页里。

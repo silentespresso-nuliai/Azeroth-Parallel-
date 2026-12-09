@@ -428,14 +428,17 @@ for _, token in ipairs(CLASS_ORDER) do
 end
 
 -- ==========================================
--- 职业书签：彩旗状丝带
--- 本职业从书页左缘垂出；其他职业从右页右缘垂出，贴图水平翻转，燕尾朝外。
--- 丝带贴图是白灰色的燕尾旗 (Media/Ribbon.tga)，运行时用职业色上色
+-- 职业书签：彩旗丝带
+-- 本职业 1 个挂在左页左缘，其余 8 个挂在右页右缘。
+-- 默认不写职业名；鼠标移上去时向外伸长，再显示完整职业名。
 -- ==========================================
 local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\Ribbon.tga"
-local RIBBON_W, RIBBON_H, RIBBON_STEP = 124, 44, 48 -- 丝带尺寸 / 纵向间距
-local RIBBON_BASE_X = 15                            -- 丝带压进书页的长度（越大越“插”进书里）
-local RIBBON_POP_SELECTED, RIBBON_POP_HOVER = 12, 6 -- 选中 / 悬停时向外拉出的距离
+-- 尺寸贴近书图右侧自带的彩色书签，做出“短书签”的感觉
+local RIBBON_W, RIBBON_H, RIBBON_STEP = 56, 40, 44
+local RIBBON_BASE_X = 8
+local RIBBON_POP_SELECTED, RIBBON_POP_HOVER = 6, 3
+local RIBBON_W_SELECTED = 64
+local RIBBON_W_HOVER = 130
 local ribbonButtons = {}
 
 local function ApplyRibbonLayout(btn)
@@ -447,29 +450,40 @@ local function ApplyRibbonLayout(btn)
     end
     btn:ClearAllPoints()
     if btn.side == "right" then
-        -- 右页书签：从右缘向右伸出，选中/悬停时继续向右拉出
+        -- 右页书签：向右伸出，伸长时继续向外
         btn:SetPoint("TOPLEFT", RightPage, "TOPRIGHT", -(RIBBON_BASE_X - pop), btn.baseY)
     else
-        -- 左页书签：从书页左缘向左伸出
+        -- 左页书签：向左伸出
         btn:SetPoint("TOPRIGHT", LeftPage, "TOPLEFT", RIBBON_BASE_X - pop, btn.baseY)
     end
-    -- 激活的书签保持原样，未激活的整体淡化一点
-    if btn.isSelected then
-        btn.body:SetAlpha(1)
-    elseif btn.isHover then
-        btn.body:SetAlpha(0.9)
-    else
-        btn.body:SetAlpha(0.72)
-    end
-    -- 字色也统一：激活纯白，未激活比白色暗一点
-    if btn.label then
+    if btn.body then
         if btn.isSelected then
-            btn.label:SetTextColor(1, 1, 1)
+            btn.body:SetAlpha(1)
+        elseif btn.isHover then
+            btn.body:SetAlpha(0.9)
         else
-            btn.label:SetTextColor(0.78, 0.76, 0.70)
+            btn.body:SetAlpha(0.72)
         end
     end
     btn:SetFrameLevel(p1:GetFrameLevel() + (btn.isSelected and 6 or 3))
+end
+
+-- 宽度动画：悬停时向外伸长，移开时缩回
+local function AnimateRibbon(btn, targetWidth)
+    btn.targetWidth = targetWidth
+    if btn.animating then return end
+    btn.animating = true
+    btn:SetScript("OnUpdate", function(self, elapsed)
+        local target = self.targetWidth or RIBBON_W
+        local width = self:GetWidth()
+        if math.abs(width - target) < 0.5 then
+            self:SetWidth(target)
+            self.animating = false
+            self:SetScript("OnUpdate", nil)
+            return
+        end
+        self:SetWidth(width + (target - width) * math.min(1, elapsed * 18))
+    end)
 end
 
 local leftSlot, rightSlot = 0, 0
@@ -477,7 +491,6 @@ for _, classID in ipairs(classesList) do
     local data = FlavorData[classID]
     local c = data.classColor or RAID_CLASS_COLORS[classID] or { r = 0.5, g = 0.5, b = 0.5 }
 
-    -- 本职业在左页，其余职业在右页；两侧各自从上往下数，互不影响。
     local onRight = (classID ~= homeClass)
     local slot
     if onRight then
@@ -492,13 +505,13 @@ for _, classID in ipairs(classesList) do
     btn:SetSize(RIBBON_W, RIBBON_H)
     btn.side = onRight and "right" or "left"
     if onRight then
-        -- 右侧从下往上排：第一枚贴右页底部，越往后越往上
+        -- 右侧从下往上排：第一枚贴右页底部
         btn.baseY = -(RightPage:GetHeight() - 24 - RIBBON_H) + (slot - 1) * RIBBON_STEP
     else
         btn.baseY = -24 - (slot - 1) * RIBBON_STEP
     end
 
-    -- 投在书页上的阴影（同一张贴图染成黑色，向右下偏一点；右侧镜像后向左下）
+    -- 阴影
     local shadow = btn:CreateTexture(nil, "BACKGROUND")
     shadow:SetTexture(RIBBON_TEXTURE)
     shadow:SetVertexColor(0, 0, 0, 0.4)
@@ -511,16 +524,16 @@ for _, classID in ipairs(classesList) do
     local body = btn:CreateTexture(nil, "ARTWORK")
     body:SetTexture(RIBBON_TEXTURE)
     body:SetAllPoints()
-    if onRight then body:SetTexCoord(1, 0, 0, 1) end -- 水平翻转，燕尾朝右
+    if onRight then body:SetTexCoord(1, 0, 0, 1) end -- 水平翻转，燕尾朝外
     local bodyR, bodyG, bodyB = c.r, c.g, c.b
     if onRight then
-        -- 其余职业整体压暗、略偏褐；只有左侧本职业保留原本的鲜亮职业色
-        bodyR, bodyG, bodyB = c.r * 0.68 + 0.03, c.g * 0.68 + 0.02, c.b * 0.68 + 0.02
+        -- 其余职业略压暗，保留彩色书签的鲜活感
+        bodyR, bodyG, bodyB = c.r * 0.85 + 0.02, c.g * 0.85 + 0.02, c.b * 0.85 + 0.02
     end
     body:SetVertexColor(bodyR, bodyG, bodyB)
     btn.body = body
 
-    -- 悬停时微微提亮
+    -- 悬停提亮
     local hl = btn:CreateTexture(nil, "HIGHLIGHT")
     hl:SetTexture(RIBBON_TEXTURE)
     hl:SetAllPoints()
@@ -528,20 +541,32 @@ for _, classID in ipairs(classesList) do
     hl:SetVertexColor(1, 1, 1, 0.3)
     hl:SetBlendMode("ADD")
 
-    -- 文字样式和设定页子书签统一：14 号、不加描边。
-    -- 字色不在这里写死，交给 ApplyRibbonLayout 按选中状态刷新：
-    -- 激活的职业纯白，其余比白色暗一点。
+    -- 完整职业名：平时透明，悬停伸长后出现在伸出的一端
     local text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    text:SetPoint("CENTER", onRight and -2 or 2, 0)
+    if onRight then
+        text:SetPoint("RIGHT", btn, "RIGHT", -18, 0)
+        text:SetJustifyH("RIGHT")
+    else
+        text:SetPoint("LEFT", btn, "LEFT", 14, 0)
+        text:SetJustifyH("LEFT")
+    end
     text:SetText(data.className)
-    text:SetFont(text:GetFont(), 10, "")
+    text:SetFont(text:GetFont(), 13, "OUTLINE")
+    text:SetTextColor(1, 1, 1)
+    text:SetAlpha(0)
     btn.label = text
 
     btn:SetScript("OnEnter", function(self)
-        self.isHover = true; ApplyRibbonLayout(self)
+        self.isHover = true
+        ApplyRibbonLayout(self)
+        AnimateRibbon(self, RIBBON_W_HOVER)
+        self.label:SetAlpha(1)
     end)
     btn:SetScript("OnLeave", function(self)
-        self.isHover = false; ApplyRibbonLayout(self)
+        self.isHover = false
+        ApplyRibbonLayout(self)
+        AnimateRibbon(self, self.isSelected and RIBBON_W_SELECTED or RIBBON_W)
+        self.label:SetAlpha(0)
     end)
     btn:SetScript("OnClick", function()
         AP_DB.flavor.previewClass = classID
@@ -559,12 +584,17 @@ for _, classID in ipairs(classesList) do
 
     ribbonButtons[classID] = btn
     ApplyRibbonLayout(btn)
+    btn:SetWidth(RIBBON_W)
 end
 
 function UI.RefreshRibbons()
     for classID, btn in pairs(ribbonButtons) do
         btn.isSelected = (classID == AP_DB.flavor.previewClass)
         ApplyRibbonLayout(btn)
+        btn.targetWidth = btn.isSelected and RIBBON_W_SELECTED or RIBBON_W
+        btn:SetWidth(btn.targetWidth)
+        btn.animating = false
+        btn:SetScript("OnUpdate", nil)
     end
 end
 
