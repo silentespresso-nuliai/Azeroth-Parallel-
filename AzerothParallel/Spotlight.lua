@@ -1108,6 +1108,9 @@ end
 local lastCastAt = {}
 local lastShowAt = 0
 
+-- 本场战斗是否已经出过高光：进入战斗后只允许一次，进/脱战都清零。
+local shownThisCombat = false
+
 -- 本地触发间隔由玩家在右页「释放间隔」调整（1~10 分钟）
 local lastTriggerAt = 0
 
@@ -1127,8 +1130,17 @@ local function SafeRegister(frame, event)
 end
 SafeRegister(eventFrame, "UNIT_SPELLCAST_SUCCEEDED")
 SafeRegister(eventFrame, "CHAT_MSG_ADDON")
+-- 进战/脱战都重置“本场已触发”标记，保证下一场战斗重新有一次机会
+SafeRegister(eventFrame, "PLAYER_REGEN_DISABLED")
+SafeRegister(eventFrame, "PLAYER_REGEN_ENABLED")
 
 eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
+    if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+        -- 进入新一场战斗或脱战，本场的“已经出过高光”作废
+        shownThisCombat = false
+        return
+    end
+
     if event == "CHAT_MSG_ADDON" then
         -- CHAT_MSG_ADDON: prefix, message, channel, sender
         OnAddonMessage(arg1, arg2, arg4)
@@ -1266,18 +1278,29 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
         return
     end
 
-    -- 触发间隔：0 = 无限制，1~10 分钟
-    local cooldownMinutes = math.floor(tonumber(AP_DB.spotlight.cooldownMinutes) or 1)
-    if cooldownMinutes < 0 then cooldownMinutes = 0 end
-    if cooldownMinutes > 10 then cooldownMinutes = 10 end
-    if cooldownMinutes > 0 then
-        local cooldownSec = cooldownMinutes * 60
-        if lastTriggerAt > 0 and now - lastTriggerAt < cooldownSec then
-            if debugEnabled then
-                DebugPrint("触发间隔中，剩余约 "
-                    .. math.ceil(cooldownSec - (now - lastTriggerAt)) .. " 秒")
+    local inCombat = InCombatLockdown()
+
+    -- 每场战斗只触发一次：本场已经出过高光，剩下时间再放核心技能也不弹
+    if inCombat and shownThisCombat then
+        if debugEnabled then DebugPrint("本场战斗已经触发过高光，本次跳过") end
+        return
+    end
+
+    -- 释放间隔：只用来约束脱战时的连续试放；
+    -- 战斗中“一场只弹一次”已经由上面的 shownThisCombat 兜住，不再叠加分钟冷却。
+    if not inCombat then
+        local cooldownMinutes = math.floor(tonumber(AP_DB.spotlight.cooldownMinutes) or 1)
+        if cooldownMinutes < 0 then cooldownMinutes = 0 end
+        if cooldownMinutes > 10 then cooldownMinutes = 10 end
+        if cooldownMinutes > 0 then
+            local cooldownSec = cooldownMinutes * 60
+            if lastTriggerAt > 0 and now - lastTriggerAt < cooldownSec then
+                if debugEnabled then
+                    DebugPrint("触发间隔中，剩余约 "
+                        .. math.ceil(cooldownSec - (now - lastTriggerAt)) .. " 秒")
+                end
+                return
             end
-            return
         end
     end
 
@@ -1323,6 +1346,8 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
     local imagePath = info.id and PORTRAIT_IMAGES[info.id]
     ShowHighlight(GetDisplayName(), displayLabel, classToken, "player", info.sound, imagePath)
     BroadcastHighlight(classToken, displayLabel)
+    -- 只有真的显示出来才消耗本场唯一的一次
+    if inCombat then shownThisCombat = true end
 end)
 
 -- ==========================================
