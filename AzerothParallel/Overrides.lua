@@ -194,6 +194,13 @@ local function AfterTooltipMethod(methodName, ...)
     if not enabled then return end
 
     local ok, spellID = pcall(ExtractSpellID, methodName, ...)
+    -- 12.0 起，战斗中部分法术 ID 是客户端加密的 secret number：
+    -- 不能比较、不能相减，也不能拿去当表键。碰到这种值直接走文字兜底，
+    -- 宁可这次不显示别名，也不能把错误抛给游戏。
+    if ok and IsSecret(spellID) then
+        ApplyAliasByText()
+        return
+    end
     if ok and spellID then
         local now = (type(GetTime) == "function" and GetTime()) or 0
         if lastAttemptID == spellID and now - lastAttemptAt < 0.05 then
