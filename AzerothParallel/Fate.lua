@@ -5300,6 +5300,21 @@ portraitBtn:SetScript("OnEnter", function(self)
 end)
 portraitBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+-- 给主题切换用：不同书图的圆环高度不同，这里统一微调头像和光圈
+function AP_ApplyPortraitOffset(dy)
+    local x, y = 510, -79 + (dy or 0)
+    portrait:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", x, y)
+    glow:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", x, y)
+    glowHalo:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", x, y)
+    sparkHost:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", x, y)
+    portraitBtn:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", x, y)
+end
+
+-- 应用一次当前主题，让存下来的主题偏移立刻生效
+if AP_ApplyTheme then
+    AP_ApplyTheme((AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral")
+end
+
 -- 只在「设定 → 命运抉择」时露出头像；切到其他页签/子页都恢复红色徽章
 function AP_UpdateFatePortrait()
     local active = AP_MainFrame and AP_MainFrame:IsShown()
@@ -6159,9 +6174,13 @@ if corePanel then
 
     local lockBg = lockLayer:CreateTexture(nil, "BACKGROUND")
     lockBg:SetAllPoints()
-    lockBg:SetTexture(AP_Theme.media .. "Book2.tga")
     lockBg:SetTexCoord(0, 1024 / 1024, 0, 798 / 1024)
     lockBg:SetVertexColor(1, 1, 1)
+    AP_FateCoreLockBg = lockBg
+    -- 锁层跟随当前书页主题
+    if AP_ApplyTheme then
+        AP_ApplyTheme((AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral")
+    end
 
     local lockTitle = lockLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
     lockTitle:SetPoint("CENTER", corePanel, "CENTER", -225, 40)

@@ -108,7 +108,7 @@ end
 -- 主窗口：一本书
 -- ------------------------------------------
 local BOOK_W, BOOK_H = 1024, 798
-local TEX_SIZE = 1024 -- Book2.tga / Book_neutral.tga 的画布大小（书在左上角）
+local TEX_SIZE = 1024 -- 书图 TGA 的画布大小（书在左上角）
 
 AP_MainFrame = CreateFrame("Frame", "AP_MainFrame", UIParent)
 AP_MainFrame:SetSize(BOOK_W, BOOK_H)
@@ -124,7 +124,7 @@ tinsert(UISpecialFrames, "AP_MainFrame") -- ESC 关闭
 
 local bookArt = AP_MainFrame:CreateTexture(nil, "BACKGROUND")
 bookArt:SetAllPoints()
-bookArt:SetTexture(MEDIA .. "Book2.tga")
+bookArt:SetTexture(MEDIA .. "Book_neutral.tga")
 bookArt:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
 -- 新书图本身已经是成品色调，不再额外压暗
 bookArt:SetVertexColor(1, 1, 1)
@@ -135,9 +135,9 @@ AP_MainFrame.bookArt = bookArt
 -- 每套主题先只管一张书底图；以后要加配色也在这里扩展。
 -- ------------------------------------------
 AP_Themes = {
-    neutral = { name = "中立", book = "Book_neutral.tga" },
-    good    = { name = "善良", book = "Book2.tga" },
-    evil    = { name = "邪恶", book = "Book2.tga" }, -- 邪恶主题图做好后改这里
+    neutral = { name = "中立", book = "Book_neutral.tga", portraitY = 0 },
+    good    = { name = "善良", book = "Book_good.tga", portraitY = 0 },
+    evil    = { name = "邪恶", book = "Book_evil.tga", portraitY = 25 },
 }
 local THEME_ORDER = { "neutral", "good", "evil" }
 
@@ -152,6 +152,13 @@ function AP_ApplyTheme(key)
         AP_MainFrame.bookArt:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
         AP_MainFrame.bookArt:SetVertexColor(1, 1, 1)
     end
+    -- 核心培养的“尚未解锁”锁层也要跟着换
+    if AP_FateCoreLockBg then
+        AP_FateCoreLockBg:SetTexture(MEDIA .. t.book)
+        AP_FateCoreLockBg:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
+    end
+    -- 不同主题的圆环位置略有差异，允许主题单独微调头像高度
+    if AP_ApplyPortraitOffset then AP_ApplyPortraitOffset(t.portraitY or 0) end
     return t
 end
 
@@ -205,7 +212,10 @@ local ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_
 
 local function ApplyTabLayout(tab)
     local pop = 0
-    if tab.isSelected then
+    if tab.pageIndex == 1 then
+        -- 设定固定在默认的下垂位置，切到别的页时也不回缩
+        pop = TAB_POP_SELECTED
+    elseif tab.isSelected then
         pop = TAB_POP_SELECTED
     elseif tab.isHover then
         pop = TAB_POP_HOVER
@@ -300,7 +310,7 @@ for i = 1, 4 do
     local c = tabColors[i]
     local tab = CreateFrame("Button", "AP_Tab" .. i, AP_MainFrame)
     tab:SetSize(TAB_W, TAB_H)
-    tab:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 30)
+    tab:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 50)
     tab.x = TAB_X_LEFT1
     tab.tabName = tabNames[i]
     tab.pageIndex = pageIndex
