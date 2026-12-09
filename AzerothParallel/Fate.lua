@@ -4661,7 +4661,9 @@ local function NewPageBody(page, text, y)
     return fs
 end
 
-NewPageTitle(leftPage, "武器")
+local weaponPageTitle = NewPageTitle(leftPage, "灵魂武器")
+-- 标题往下让半行，给顶部圆环留空间
+weaponPageTitle:SetPoint("TOP", leftPage, "TOP", 0, -32)
 
 -- 灵魂武器右页：武器觉醒任务进度（默认隐藏）
 -- 整块包进 IIFE，避免 Fate.lua 主函数超过 Lua 5.1 的 200 个 local。
@@ -4836,11 +4838,12 @@ AP_Theme.Paint(weaponEmptyText, "inkSoft")
 weaponEmptyText:SetText("尚未获得。\n\n当你走过第十年，它会在这里显现。")
 
 local weaponDescText = leftPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+-- 先临时放在页面顶部；等下面 weaponTip 创建后再移到提示框右侧
 weaponDescText:SetPoint("TOP", leftPage, "TOP", 0, -60)
-weaponDescText:SetWidth(340)
-weaponDescText:SetJustifyH("CENTER")
+weaponDescText:SetWidth(170)
+weaponDescText:SetJustifyH("LEFT")
 weaponDescText:SetSpacing(4)
-weaponDescText:SetFont(weaponDescText:GetFont(), 18, "")
+weaponDescText:SetFont(weaponDescText:GetFont(), 20, "")
 AP_Theme.Paint(weaponDescText, "ink")
 weaponDescText:Hide()
 
@@ -4856,7 +4859,7 @@ weaponBoostText:Hide()
 -- 物品属性提示框：借用暴雪自带的 tooltip 背景与边框纹理，整体左右居中
 local weaponTip = CreateFrame("Frame", nil, leftPage, "BackdropTemplate")
 weaponTip:SetSize(240, 390)
-weaponTip:SetPoint("TOP", leftPage, "TOP", 0, -138)
+weaponTip:SetPoint("TOP", leftPage, "TOP", -110, -138)
 weaponTip:SetBackdrop({
     bgFile   = "Interface\\Tooltips\\UI-Tooltip-Background",
     edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -4865,7 +4868,13 @@ weaponTip:SetBackdrop({
 })
 weaponTip:SetBackdropColor(0, 0, 0, 0.92)
 weaponTip:SetBackdropBorderColor(1, 0.82, 0.5, 0.9)
+-- 整块提示框缩小到原来的 70%，锚点仍在顶部居中
+weaponTip:SetScale(0.7)
 weaponTip:Hide()
+
+-- 描述放在提示框右侧，和提示框顶部对齐
+weaponDescText:ClearAllPoints()
+weaponDescText:SetPoint("TOPLEFT", weaponTip, "TOPRIGHT", 14, 0)
 
 -- 图标放在提示框内部的左上角
 local weaponIconRing = weaponTip:CreateTexture(nil, "ARTWORK")
@@ -5032,14 +5041,14 @@ local function RefreshWeaponPage()
     weaponBoostText:Hide()
     local hasBoost = false
 
-    -- 描述长了就把提示框往下让一点，并把框拉高到页面底部
+    -- 描述长了就把提示框往下让一点；高度稍后按内容再算
     local descHeight = weaponDescText:GetStringHeight()
     if not descHeight or descHeight <= 0 then descHeight = 48 end
     local boostHeight = hasBoost and 26 or 0
     local tipTop = -(60 + descHeight + boostHeight + 12)
     weaponTip:ClearAllPoints()
-    weaponTip:SetPoint("TOP", leftPage, "TOP", 0, tipTop)
-    weaponTip:SetHeight(math.max(300, 528 + tipTop))
+    -- 锚在左页左侧，保证每次刷新都保持完全居左
+    weaponTip:SetPoint("TOP", leftPage, "TOP", -110, tipTop)
 
     -- 提示框里的武器名：10~19 灰，20~34 白，35 蓝
     local nr, ng, nb = GetWeaponNameColor()
@@ -5081,6 +5090,12 @@ local function RefreshWeaponPage()
     weaponSignLeft:Show()
     weaponSignRight:SetText("———— " .. sigAuthor)
     weaponSignRight:Show()
+
+    -- 框高按内容自适应：署名之后只留一点内边距，不再留大块空白
+    local attrH = tipAttrText:GetStringHeight() or 80
+    local signLeftH = weaponSignLeft:GetStringHeight() or 22
+    local signRightH = weaponSignRight:GetStringHeight() or 22
+    weaponTip:SetHeight(102 + attrH + 10 + signLeftH + 4 + signRightH + 10)
 end
 
 -- ==========================================
@@ -5180,12 +5195,31 @@ RefreshNameDisplay()
 -- 设定页顶部正中的金边红底徽章：命运抉择时显示玩家 2D 头像
 -- 只在「设定 → 命运抉择」子页显示；其他子页恢复 Deco_2 原来的红底交叉剑图案。
 -- ==========================================
+-- 头像底下的宝石：阴影球打底，再叠一层高光；人物用 ADD 混合叠在上面
+local gemShade = AP_MainFrame:CreateTexture(nil, "BACKGROUND")
+gemShade:SetSize(74, 74)
+gemShade:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 512, -72)
+gemShade:SetTexture(MEDIA .. "gem_shade.tga")
+gemShade:SetVertexColor(0.45, 0.40, 0.32)
+gemShade:Hide()
+
+local gemGloss = AP_MainFrame:CreateTexture(nil, "BACKGROUND")
+gemGloss:SetSize(74, 74)
+gemGloss:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 512, -72)
+gemGloss:SetTexture(MEDIA .. "gem_gloss.tga")
+gemGloss:SetBlendMode("ADD")
+gemGloss:SetAlpha(0.35)
+gemGloss:Hide()
+
+-- 2D 头像：客户端绘制，黑底用 ADD 混合透出宝石；
+-- 宝石底压暗，抵消 ADD 的加法，人物才不会发白
 local portrait = AP_MainFrame:CreateTexture(nil, "ARTWORK")
-portrait:SetSize(56, 56)
-portrait:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+portrait:SetSize(70, 70)
+portrait:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 512, -72)
 portrait:Hide()
--- 圆形遮罩，和 Spotlight 的头像同一套做法，避免方形头像盖住金边
 pcall(portrait.SetMaskTexture, portrait, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+-- 2D 头像的黑底来自客户端，无法用代码去掉；
+-- 若以后提供透明背景的角色图，可改用 SetTexture 并去掉这一行注释的混合设置。
 
 local portraitReady = false
 local portraitHasPending = false
@@ -5202,8 +5236,8 @@ end
 -- 有待选抉择时，头像周围脉动金色光圈，并向外扩散一圈光晕
 local glow = AP_MainFrame:CreateTexture(nil, "BORDER")
 glow:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-glow:SetSize(84, 84)
-glow:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+glow:SetSize(126, 126)
+glow:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 508, -70)
 glow:SetBlendMode("ADD")
 glow:SetVertexColor(1, 0.88, 0.35, 1)
 glow:Hide()
@@ -5211,7 +5245,7 @@ glow:Hide()
 -- 向外扩散的光晕：不断变大、变淡
 local glowHalo = AP_MainFrame:CreateTexture(nil, "BORDER")
 glowHalo:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-glowHalo:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+glowHalo:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 508, -70)
 glowHalo:SetBlendMode("ADD")
 glowHalo:SetVertexColor(1, 0.86, 0.40, 1)
 glowHalo:Hide()
@@ -5224,11 +5258,11 @@ glowPulse:SetScript("OnUpdate", function()
     local wave = 0.5 + 0.5 * math.sin(t * (2 * math.pi / period))
     -- 内圈：变亮并轻微呼吸
     glow:SetAlpha(0.6 + 0.4 * wave)
-    local inner = 82 + 6 * wave
+    local inner = 123 + 9 * wave
     glow:SetSize(inner, inner)
     -- 外圈：从内向外扩散，越往外越淡
     local phase = (t % period) / period
-    local outer = 90 + phase * 48
+    local outer = 135 + phase * 72
     glowHalo:SetSize(outer, outer)
     glowHalo:SetAlpha((1 - phase) * 0.7)
 end)
@@ -5236,7 +5270,7 @@ end)
 -- 金色闪耀点：围绕头像缓慢旋转、明灭的小星星，比单纯的光圈更明显
 local sparkHost = CreateFrame("Frame", nil, AP_MainFrame)
 sparkHost:SetSize(1, 1)
-sparkHost:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+sparkHost:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 508, -70)
 sparkHost:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 18)
 sparkHost:Hide()
 local portraitSparks = {}
@@ -5264,8 +5298,8 @@ end)
 
 -- 头像点击：有待选时直接打开抉择（替代原来名字旁边的「开启抉择」按钮）
 local portraitBtn = CreateFrame("Button", nil, AP_MainFrame)
-portraitBtn:SetSize(64, 64)
-portraitBtn:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 450, -61)
+portraitBtn:SetSize(84, 84)
+portraitBtn:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 508, -70)
 portraitBtn:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 20)
 portraitBtn:Hide()
 portraitBtn:SetScript("OnClick", function()
@@ -5289,7 +5323,16 @@ function AP_UpdateFatePortrait()
     local active = AP_MainFrame and AP_MainFrame:IsShown()
         and AP_Panels and AP_Panels[1] and AP_Panels[1]:IsShown()
         and AP_GetSettingsTab and AP_GetSettingsTab() == "fate"
-    if active and portraitReady then portrait:Show() else portrait:Hide() end
+    if active and portraitReady then
+        -- 宝石层暂时不显示：2D 头像带黑底，叠上去会互相遮挡
+        gemShade:Hide()
+        gemGloss:Hide()
+        portrait:Show()
+    else
+        gemShade:Hide()
+        gemGloss:Hide()
+        portrait:Hide()
+    end
     if active then portraitBtn:Show() else portraitBtn:Hide() end
     if active and portraitHasPending then
         glow:Show()

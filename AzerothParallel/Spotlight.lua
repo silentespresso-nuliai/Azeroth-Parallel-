@@ -1375,7 +1375,7 @@ if panel and panel.LeftPage and panel.RightPage then
     coreFrame:Hide()
 
     local chooseIntro = chooseFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    chooseIntro:SetPoint("TOPLEFT", chooseFrame, "TOPLEFT", 30, -66)
+    chooseIntro:SetPoint("TOPLEFT", chooseFrame, "TOPLEFT", 30, -86)
     chooseIntro:SetWidth(340)
     chooseIntro:SetJustifyH("LEFT")
     chooseIntro:SetSpacing(4)
@@ -1559,7 +1559,7 @@ if panel and panel.LeftPage and panel.RightPage then
     -- ---------- 已选：核心技能名 + 左侧职业图标 ----------
     -- 整行略往右挪，给左边图标留位置；图标和技能名字同高。
     local coreName = coreFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    coreName:SetPoint("TOP", coreFrame, "TOP", 18, -30)
+    coreName:SetPoint("TOP", coreFrame, "TOP", 18, -50)
     coreName:SetWidth(260)   -- 右侧留给 × 按钮
     coreName:SetJustifyH("CENTER")
     coreName:SetFont(coreName:GetFont(), 28, "OUTLINE")
@@ -1591,12 +1591,14 @@ if panel and panel.LeftPage and panel.RightPage then
     orbShadowWide:SetSize(104, 5)
     orbShadowWide:SetPoint("TOP", orbFrame, "TOP", 0, ORB_DIAMETER + 4)
     orbShadowWide:SetVertexColor(0, 0, 0, 0.10)
+    orbShadowWide:Hide() -- 按需求先不显示球底的两条半透明阴影
 
     local orbShadowDeep = orbFrame:CreateTexture(nil, "BACKGROUND")
     orbShadowDeep:SetTexture(WHITE_TEX)
     orbShadowDeep:SetSize(72, 8)
     orbShadowDeep:SetPoint("TOP", orbFrame, "TOP", 0, ORB_DIAMETER + 3)
     orbShadowDeep:SetVertexColor(0, 0, 0, 0.12)
+    orbShadowDeep:Hide()
 
     local orbOutline, orbLiquid = {}, {}
     for i = 1, ORB_BARS do
@@ -1946,14 +1948,14 @@ if panel and panel.LeftPage and panel.RightPage then
 
     -- ---------- 15 级：改名 ----------
     local aliasLabel = right:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    aliasLabel:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -94)
+    aliasLabel:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -114)
     aliasLabel:SetFont(aliasLabel:GetFont(), 14, "")
     aliasLabel:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
     aliasLabel:SetText("15 级 · 修改核心技能名字")
 
     local aliasInput = CreateFrame("EditBox", nil, right, "BackdropTemplate")
-    aliasInput:SetSize(300, 28)
-    aliasInput:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -116)
+    aliasInput:SetSize(150, 28)
+    aliasInput:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -136)
     aliasInput:SetFontObject("GameFontNormal")
     aliasInput:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
     aliasInput:SetTextInsets(6, 6, 0, 0)
@@ -1997,13 +1999,13 @@ if panel and panel.LeftPage and panel.RightPage then
     aliasInput:SetScript("OnEditFocusGained", function() aliasSavedText:SetText("") end)
 
     -- ---------- 20 级：高光时刻总开关 ----------
-    local highLightValue, highLightRowBtn = MakeToggleRow(right, "20 级 · 高光时刻", -166,
+    local highLightValue, highLightRowBtn = MakeToggleRow(right, "20 级 · 高光时刻", -176,
         EnableText, function()
             AP_DB.spotlight.enabled = not AP_DB.spotlight.enabled
         end)
 
     -- ---------- 30 级：本地音效 ----------
-    local soundValue, soundRowBtn = MakeToggleRow(right, "30 级 · 本地音效", -200,
+    local soundValue, soundRowBtn = MakeToggleRow(right, "30 级 · 本地音效", -220,
         SoundButtonText, CycleSound)
     soundRowBtn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -2023,7 +2025,7 @@ if panel and panel.LeftPage and panel.RightPage then
         return (AP_Aura.IsEnabled and AP_Aura.IsEnabled()) and "已开启" or "已关闭"
     end
 
-    local auraValue, auraRowBtn = MakeToggleRow(right, "40 级 · 施放特效", -232,
+    local auraValue, auraRowBtn = MakeToggleRow(right, "40 级 · 施放特效", -262,
         AuraText, function()
             if AP_Aura and AP_Aura.Toggle then AP_Aura.Toggle() end
         end)
@@ -2035,7 +2037,7 @@ if panel and panel.LeftPage and panel.RightPage then
         return (AP_HeadAura.IsEnabled and AP_HeadAura.IsEnabled()) and "已开启" or "已关闭"
     end
 
-    local headAuraValue, headAuraRowBtn = MakeToggleRow(right, "50 级 · 头顶特效", -264,
+    local headAuraValue, headAuraRowBtn = MakeToggleRow(right, "50 级 · 头顶特效", -304,
         HeadAuraText, function()
             if AP_HeadAura and AP_HeadAura.Toggle then AP_HeadAura.Toggle() end
         end)
@@ -2071,7 +2073,7 @@ if panel and panel.LeftPage and panel.RightPage then
         AP_DB.spotlight.coreEffectFaction = nextID
     end
 
-    local effectFactionValue, effectFactionRowBtn = MakeToggleRow(right, "核心特效", -296,
+    local effectFactionValue, effectFactionRowBtn = MakeToggleRow(right, "核心特效", -346,
         EffectFactionText, CycleEffectFaction)
 
     -- ---------- 触发范围 / 释放间隔 ----------
@@ -2310,7 +2312,7 @@ if panel and panel.LeftPage and panel.RightPage then
 
     previewBtn = CreateFrame("Button", nil, left, "UIPanelButtonTemplate")
     previewBtn:SetSize(150, 30)
-    previewBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 30, 20)
+    previewBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 30, 40)
     previewBtn:SetText("试放我的高光")
     previewBtn:SetScript("OnClick", function()
         local level = GetCoreLevel()
@@ -2377,7 +2379,7 @@ if panel and panel.LeftPage and panel.RightPage then
     -- 位置切换：右上 / 左上
     posBtn = CreateFrame("Button", nil, left, "UIPanelButtonTemplate")
     posBtn:SetSize(140, 28)
-    posBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 192, 21)
+    posBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 192, 41)
     posBtn:SetFrameLevel(left:GetFrameLevel() + 30)
     posBtn:SetText(AP_DB.spotlight.position == "TOPLEFT" and "位置：左上" or "位置：右上")
     posBtn:SetScript("OnClick", function(self)
