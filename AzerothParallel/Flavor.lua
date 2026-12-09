@@ -428,18 +428,25 @@ for _, token in ipairs(CLASS_ORDER) do
 end
 
 -- ==========================================
--- 职业书签：彩旗丝带
--- 本职业 1 个挂在左页左缘，其余 8 个挂在右页右缘。
--- 默认不写职业名；鼠标移上去时向外伸长，再显示完整职业名。
+-- 职业书签：完全仿照设定页右侧四个子书签
+-- 左 1 永远是本职业；点中的其他职业去左 2；其余留在右页右缘。
+-- 默认不写职业名，悬停只显示文字，不拉伸。
 -- ==========================================
 local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\Ribbon.tga"
--- 尺寸贴近书图右侧自带的彩色书签，做出“短书签”的感觉
-local RIBBON_W, RIBBON_H, RIBBON_STEP = 56, 40, 44
-local RIBBON_BASE_X = 8
-local RIBBON_POP_SELECTED, RIBBON_POP_HOVER = 6, 3
-local RIBBON_W_SELECTED = 64
-local RIBBON_W_HOVER = 130
+local RIBBON_W, RIBBON_H, RIBBON_STEP = 116, 36, 40
+local RIBBON_BASE_X = 15
+local RIBBON_POP_SELECTED, RIBBON_POP_HOVER = 10, 5
 local ribbonButtons = {}
+
+-- 书签在右页时燕尾朝右（翻转），移到左页时恢复朝左，保证尾巴始终朝外
+local function SetRibbonDirection(btn, flip)
+    if not btn.body then return end
+    local l, r = 1, 0
+    if not flip then l, r = 0, 1 end
+    btn.body:SetTexCoord(l, r, 0, 1)
+    if btn.shadow then btn.shadow:SetTexCoord(l, r, 0, 1) end
+    if btn.hl then btn.hl:SetTexCoord(l, r, 0, 1) end
+end
 
 local function ApplyRibbonLayout(btn)
     local pop = 0
@@ -449,88 +456,71 @@ local function ApplyRibbonLayout(btn)
         pop = RIBBON_POP_HOVER
     end
     btn:ClearAllPoints()
-    if btn.side == "right" then
-        -- 右页书签：向右伸出，伸长时继续向外
-        btn:SetPoint("TOPLEFT", RightPage, "TOPRIGHT", -(RIBBON_BASE_X - pop), btn.baseY)
+    if btn.isHome then
+        btn:SetPoint("TOPRIGHT", LeftPage, "TOPLEFT", RIBBON_BASE_X - pop, -24)
+        SetRibbonDirection(btn, false)
+    elseif btn.isPreview then
+        btn:SetPoint("TOPRIGHT", LeftPage, "TOPLEFT", RIBBON_BASE_X - pop, -64)
+        SetRibbonDirection(btn, false)
     else
-        -- 左页书签：向左伸出
-        btn:SetPoint("TOPRIGHT", LeftPage, "TOPLEFT", RIBBON_BASE_X - pop, btn.baseY)
+        btn:SetPoint("TOPLEFT", RightPage, "TOPRIGHT", -(RIBBON_BASE_X - pop), btn.baseY)
+        SetRibbonDirection(btn, true)
     end
-    if btn.body then
+
+    -- 颜色和设定页右侧四个子书签完全一致
+    local c = btn.color
+    if btn.body and c then
         if btn.isSelected then
+            btn.body:SetVertexColor(c.r, c.g, c.b)
             btn.body:SetAlpha(1)
-        elseif btn.isHover then
-            btn.body:SetAlpha(0.9)
         else
-            btn.body:SetAlpha(0.72)
+            btn.body:SetVertexColor(c.r * 0.68 + 0.03, c.g * 0.68 + 0.02, c.b * 0.68 + 0.02)
+            btn.body:SetAlpha(btn.isHover and 1 or 0.9)
+        end
+    end
+    if btn.label then
+        if btn.isSelected then
+            btn.label:SetTextColor(1, 1, 1)
+        else
+            btn.label:SetTextColor(0.16, 0.09, 0.03)
         end
     end
     btn:SetFrameLevel(p1:GetFrameLevel() + (btn.isSelected and 6 or 3))
 end
 
--- 宽度动画：悬停时向外伸长，移开时缩回
-local function AnimateRibbon(btn, targetWidth)
-    btn.targetWidth = targetWidth
-    if btn.animating then return end
-    btn.animating = true
-    btn:SetScript("OnUpdate", function(self, elapsed)
-        local target = self.targetWidth or RIBBON_W
-        local width = self:GetWidth()
-        if math.abs(width - target) < 0.5 then
-            self:SetWidth(target)
-            self.animating = false
-            self:SetScript("OnUpdate", nil)
-            return
-        end
-        self:SetWidth(width + (target - width) * math.min(1, elapsed * 18))
-    end)
-end
-
-local leftSlot, rightSlot = 0, 0
+local rightSlot = 0
 for _, classID in ipairs(classesList) do
     local data = FlavorData[classID]
     local c = data.classColor or RAID_CLASS_COLORS[classID] or { r = 0.5, g = 0.5, b = 0.5 }
-
     local onRight = (classID ~= homeClass)
-    local slot
-    if onRight then
-        rightSlot = rightSlot + 1
-        slot = rightSlot
-    else
-        leftSlot = leftSlot + 1
-        slot = leftSlot
-    end
 
     local btn = CreateFrame("Button", nil, p1)
     btn:SetSize(RIBBON_W, RIBBON_H)
-    btn.side = onRight and "right" or "left"
+    btn.color = c
+    btn.isHome = (classID == homeClass)
     if onRight then
-        -- 右侧从下往上排：第一枚贴右页底部
-        btn.baseY = -(RightPage:GetHeight() - 24 - RIBBON_H) + (slot - 1) * RIBBON_STEP
+        -- 右页从上往下排，和设定页子书签一致
+        rightSlot = rightSlot + 1
+        btn.baseY = -24 - (rightSlot - 1) * RIBBON_STEP
     else
-        btn.baseY = -24 - (slot - 1) * RIBBON_STEP
+        btn.baseY = -24
     end
 
     -- 阴影
     local shadow = btn:CreateTexture(nil, "BACKGROUND")
     shadow:SetTexture(RIBBON_TEXTURE)
     shadow:SetVertexColor(0, 0, 0, 0.4)
-    local shadowDX = onRight and -3 or 3
-    shadow:SetPoint("TOPLEFT", btn, "TOPLEFT", shadowDX, -3)
-    shadow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", shadowDX, -3)
+    shadow:SetPoint("TOPLEFT", btn, "TOPLEFT", -3, -3)
+    shadow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -3, -3)
     if onRight then shadow:SetTexCoord(1, 0, 0, 1) end
+    btn.shadow = shadow
 
     -- 丝带本体
     local body = btn:CreateTexture(nil, "ARTWORK")
     body:SetTexture(RIBBON_TEXTURE)
     body:SetAllPoints()
-    if onRight then body:SetTexCoord(1, 0, 0, 1) end -- 水平翻转，燕尾朝外
-    local bodyR, bodyG, bodyB = c.r, c.g, c.b
-    if onRight then
-        -- 其余职业略压暗，保留彩色书签的鲜活感
-        bodyR, bodyG, bodyB = c.r * 0.85 + 0.02, c.g * 0.85 + 0.02, c.b * 0.85 + 0.02
-    end
-    body:SetVertexColor(bodyR, bodyG, bodyB)
+    if onRight then body:SetTexCoord(1, 0, 0, 1) end
+    body:SetVertexColor(c.r * 0.68 + 0.03, c.g * 0.68 + 0.02, c.b * 0.68 + 0.02)
     btn.body = body
 
     -- 悬停提亮
@@ -538,34 +528,26 @@ for _, classID in ipairs(classesList) do
     hl:SetTexture(RIBBON_TEXTURE)
     hl:SetAllPoints()
     if onRight then hl:SetTexCoord(1, 0, 0, 1) end
-    hl:SetVertexColor(1, 1, 1, 0.3)
+    hl:SetVertexColor(1, 1, 1, 0.25)
     hl:SetBlendMode("ADD")
+    btn.hl = hl
 
-    -- 完整职业名：平时透明，悬停伸长后出现在伸出的一端
+    -- 职业名：平时隐藏，悬停显示
     local text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    if onRight then
-        text:SetPoint("RIGHT", btn, "RIGHT", -18, 0)
-        text:SetJustifyH("RIGHT")
-    else
-        text:SetPoint("LEFT", btn, "LEFT", 14, 0)
-        text:SetJustifyH("LEFT")
-    end
+    text:SetPoint("CENTER", -2, 0)
     text:SetText(data.className)
-    text:SetFont(text:GetFont(), 13, "OUTLINE")
-    text:SetTextColor(1, 1, 1)
+    text:SetFont(text:GetFont(), 14, "")
     text:SetAlpha(0)
     btn.label = text
 
     btn:SetScript("OnEnter", function(self)
         self.isHover = true
         ApplyRibbonLayout(self)
-        AnimateRibbon(self, RIBBON_W_HOVER)
         self.label:SetAlpha(1)
     end)
     btn:SetScript("OnLeave", function(self)
         self.isHover = false
         ApplyRibbonLayout(self)
-        AnimateRibbon(self, self.isSelected and RIBBON_W_SELECTED or RIBBON_W)
         self.label:SetAlpha(0)
     end)
     btn:SetScript("OnClick", function()
@@ -584,17 +566,15 @@ for _, classID in ipairs(classesList) do
 
     ribbonButtons[classID] = btn
     ApplyRibbonLayout(btn)
-    btn:SetWidth(RIBBON_W)
 end
 
 function UI.RefreshRibbons()
+    local preview = AP_DB.flavor and AP_DB.flavor.previewClass
     for classID, btn in pairs(ribbonButtons) do
-        btn.isSelected = (classID == AP_DB.flavor.previewClass)
+        btn.isSelected = (classID == preview)
+        -- 本职业固定在左 1；被点中的其他职业移到左 2
+        btn.isPreview = (classID ~= homeClass and classID == preview)
         ApplyRibbonLayout(btn)
-        btn.targetWidth = btn.isSelected and RIBBON_W_SELECTED or RIBBON_W
-        btn:SetWidth(btn.targetWidth)
-        btn.animating = false
-        btn:SetScript("OnUpdate", nil)
     end
 end
 

@@ -107,8 +107,8 @@ end
 -- ------------------------------------------
 -- 主窗口：一本书
 -- ------------------------------------------
-local BOOK_W, BOOK_H = 1024, 707
-local TEX_SIZE = 1024 -- Book2.tga 的画布大小（书在左上角 1024x707）
+local BOOK_W, BOOK_H = 1024, 798
+local TEX_SIZE = 1024 -- Book2.tga / Book_neutral.tga 的画布大小（书在左上角）
 
 AP_MainFrame = CreateFrame("Frame", "AP_MainFrame", UIParent)
 AP_MainFrame:SetSize(BOOK_W, BOOK_H)
@@ -129,6 +129,33 @@ bookArt:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
 -- 新书图本身已经是成品色调，不再额外压暗
 bookArt:SetVertexColor(1, 1, 1)
 AP_MainFrame.bookArt = bookArt
+
+-- ------------------------------------------
+-- 主题：书页外观可以切换
+-- 每套主题先只管一张书底图；以后要加配色也在这里扩展。
+-- ------------------------------------------
+AP_Themes = {
+    neutral = { name = "中立", book = "Book_neutral.tga" },
+    good    = { name = "善良", book = "Book2.tga" },
+    evil    = { name = "邪恶", book = "Book2.tga" }, -- 邪恶主题图做好后改这里
+}
+local THEME_ORDER = { "neutral", "good", "evil" }
+
+function AP_ApplyTheme(key)
+    local t = AP_Themes[key] or AP_Themes.neutral
+    if AP_DB then
+        AP_DB.ui = AP_DB.ui or {}
+        AP_DB.ui.theme = key
+    end
+    if AP_MainFrame and AP_MainFrame.bookArt then
+        AP_MainFrame.bookArt:SetTexture(MEDIA .. t.book)
+        AP_MainFrame.bookArt:SetTexCoord(0, BOOK_W / TEX_SIZE, 0, BOOK_H / TEX_SIZE)
+        AP_MainFrame.bookArt:SetVertexColor(1, 1, 1)
+    end
+    return t
+end
+
+AP_ApplyTheme((AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral")
 
 -- 旧的书页花纹框线已停用，相关贴图和代码一并移除
 
@@ -165,10 +192,13 @@ local tabColors = {
 }
 
 local TAB_W, TAB_H = 46, 104
-local TAB_TUCK = 16         -- 丝带缝进书里的长度
-local TAB_POP_SELECTED = 12 -- 选中的丝带多垂下多少
+local TAB_TUCK = 120        -- 丝带插进书里的长度（整体比原来上移一个书签高）
+local TAB_POP_SELECTED = 24 -- 选中的丝带多垂下多少
 local TAB_POP_HOVER = 6
-local TAB_X0, TAB_STEP = 110, 54
+-- 槽位：设定固定在左 1；点中的主书签去左 2；其余按顺序放到右下三个槽位。
+local TAB_X_LEFT1 = 118
+local TAB_X_LEFT2 = 172
+local TAB_X_RIGHT = { 780, 834, 888 }
 
 -- Ribbon.tga 原始缺口在左；旋转 90° 后缺口朝下
 local ROT_UL_X, ROT_UL_Y, ROT_LL_X, ROT_LL_Y, ROT_UR_X, ROT_UR_Y, ROT_LR_X, ROT_LR_Y = 1, 0, 0, 0, 1, 1, 0, 1
@@ -181,7 +211,7 @@ local function ApplyTabLayout(tab)
         pop = TAB_POP_HOVER
     end
     tab:ClearAllPoints()
-    tab:SetPoint("TOP", AP_MainFrame, "BOTTOMLEFT", tab.baseX, TAB_TUCK - pop)
+    tab:SetPoint("TOP", AP_MainFrame, "BOTTOMLEFT", tab.x or TAB_X_LEFT1, TAB_TUCK - pop + (tab.yOffset or 0))
     tab.body:SetAlpha(tab.isSelected and 1 or 0.9)
 end
 
@@ -237,6 +267,18 @@ local function SelectTab(index)
         local tab = AP_Tabs[i]
         local pageIndex = tabPage[i] or i
         tab.isSelected = (pageIndex == index)
+        -- 设定固定左 1；当前页若不是设定就去左 2；
+        -- 其余按各自的固定槽位留在右下，选中某个后不会往前挤。
+        if pageIndex == 1 then
+            tab.x = TAB_X_LEFT1
+            tab.yOffset = 0
+        elseif pageIndex == index then
+            tab.x = TAB_X_LEFT2
+            tab.yOffset = 0
+        else
+            tab.x = TAB_X_RIGHT[i - 1] or TAB_X_RIGHT[#TAB_X_RIGHT]
+            tab.yOffset = -10 -- 右下三个再往下一点
+        end
         ApplyTabLayout(tab)
 
         if pageIndex == index then
@@ -259,7 +301,7 @@ for i = 1, 4 do
     local tab = CreateFrame("Button", "AP_Tab" .. i, AP_MainFrame)
     tab:SetSize(TAB_W, TAB_H)
     tab:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 30)
-    tab.baseX = TAB_X0 + (i - 1) * TAB_STEP
+    tab.x = TAB_X_LEFT1
     tab.tabName = tabNames[i]
     tab.pageIndex = pageIndex
 
@@ -315,22 +357,22 @@ for i = 1, 4 do
 
     local left = CreateFrame("Frame", nil, panel, "BackdropTemplate")
     left:SetSize(400, 540)
-    left:SetPoint("TOPLEFT", 95, -80)
+    left:SetPoint("TOPLEFT", 95, -130)
     panel.LeftPage = left
 
     local right = CreateFrame("Frame", nil, panel, "BackdropTemplate")
     right:SetSize(400, 540)
-    right:SetPoint("TOPRIGHT", -95, -80)
+    right:SetPoint("TOPRIGHT", -95, -130)
     panel.RightPage = right
 end
 
--- 按新书页的留白微调：设定页和职业流派页整体下移一行（20px）
-AP_Panels[1].LeftPage:SetPoint("TOPLEFT", 95, -100)
-AP_Panels[1].RightPage:SetPoint("TOPRIGHT", -95, -100)
-AP_Panels[2].LeftPage:SetPoint("TOPLEFT", 95, -100)
-AP_Panels[2].RightPage:SetPoint("TOPRIGHT", -95, -100)
--- 核心培养右页整体往右两个字宽（28px）、往下 20px
-AP_Panels[4].RightPage:SetPoint("TOPRIGHT", -67, -100)
+-- 所有页面整体下移 2.5 行（50px）：设定页和职业流派页在基础位置再往下
+AP_Panels[1].LeftPage:SetPoint("TOPLEFT", 95, -150)
+AP_Panels[1].RightPage:SetPoint("TOPRIGHT", -95, -150)
+AP_Panels[2].LeftPage:SetPoint("TOPLEFT", 95, -150)
+AP_Panels[2].RightPage:SetPoint("TOPRIGHT", -95, -150)
+-- 核心培养右页整体往右两个字宽（28px）、同样下移
+AP_Panels[4].RightPage:SetPoint("TOPRIGHT", -67, -150)
 
 -- ==========================================
 -- 设定页左页：插件简介 / 版本 / 作者 / 链接
@@ -439,10 +481,30 @@ aboutDanmakuToggle:SetScript("OnClick", function(self)
     if AP_SetDanmakuEnabled then AP_SetDanmakuEnabled(self:GetChecked()) end
 end)
 
--- 分割线：排在三个开关下面，后面的版本/作者信息自动跟着下移
+-- 书页主题切换：中立 / 善良 / 邪恶
+local themeBtn = CreateFrame("Button", "AP_ThemeButton", aboutPage, "UIPanelButtonTemplate")
+themeBtn:SetSize(170, 24)
+themeBtn:SetPoint("TOPLEFT", aboutDanmakuToggle, "BOTTOMLEFT", 0, -10)
+local function RefreshThemeButton()
+    local key = (AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral"
+    local t = AP_Themes[key] or AP_Themes.neutral
+    themeBtn:SetText("书页主题：" .. t.name)
+end
+themeBtn:SetScript("OnClick", function()
+    local key = (AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral"
+    local idx = 1
+    for i, k in ipairs(THEME_ORDER) do
+        if k == key then idx = i end
+    end
+    AP_ApplyTheme(THEME_ORDER[idx % #THEME_ORDER + 1])
+    RefreshThemeButton()
+end)
+RefreshThemeButton()
+
+-- 分割线：排在三个开关和主题按钮下面，后面的版本/作者信息自动跟着下移
 local aboutLine = aboutPage:CreateTexture(nil, "ARTWORK")
 aboutLine:SetSize(330, 1)
-aboutLine:SetPoint("TOPLEFT", aboutDanmakuToggle, "BOTTOMLEFT", 0, -6)
+aboutLine:SetPoint("TOPLEFT", themeBtn, "BOTTOMLEFT", 0, -8)
 aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 

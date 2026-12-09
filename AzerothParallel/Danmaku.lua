@@ -138,9 +138,9 @@ local rightRoot = settingPanel.RightPage
 -- 设定页右缘的四个子书签：模仿职业流派的燕尾丝带，但尺寸更小、颜色压暗。
 -- 四个书签文字统一 14 号无描边：激活的白色，未激活的深褐色。
 local RIBBON_TEXTURE = "Interface\\AddOns\\AzerothParallel\\Media\\Ribbon.tga"
-local SUB_W, SUB_H, SUB_STEP = 116, 36, 58
+local SUB_W, SUB_H, SUB_STEP = 116, 36, 64
 -- 子书签移到书图右侧自带的四条彩色书签位置
-local SUB_X, SUB_Y0 = 950, 172
+local SUB_X, SUB_Y0 = 930, 194
 local SUB_POP_SELECTED, SUB_POP_HOVER = 10, 5
 
 local RIGHT_CONTENT_TOP = -10 -- 顶部不再有横向分页按钮，内容贴着书页顶往下排
@@ -195,10 +195,6 @@ local function RefreshTabButtons()
 end
 
 local function SelectRightTab(key)
-    -- 聊天弹幕总开关关着时，这个子书签不可激活，统一退回第一个「命运抉择」
-    if key == "danmaku" and not EnsureDanmakuSetting().enabled then
-        key = "fate"
-    end
     activeRightTab = key
     for k, page in pairs(rightPages) do
         if k == key then page:Show() else page:Hide() end
@@ -268,7 +264,6 @@ local function NewSubRibbon(key, label, color, baseY)
     btn.label = text
 
     btn:SetScript("OnClick", function()
-        if btn.disabled then return end
         SelectRightTab(key)
     end)
     rightTabButtons[key] = btn

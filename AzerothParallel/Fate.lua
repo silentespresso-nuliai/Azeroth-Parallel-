@@ -5107,7 +5107,7 @@ local fateHeader = (function()
 local NAME_W = 340
 local namePlate = CreateFrame("Frame", nil, rightPage, "BackdropTemplate")
 namePlate:SetSize(NAME_W, 44)
-namePlate:SetPoint("TOP", rightPage, "TOP", 0, -14)
+namePlate:SetPoint("TOP", rightPage, "TOP", 0, 6)
 
 local nameLine = namePlate:CreateTexture(nil, "ARTWORK")
 nameLine:SetTexture("Interface\\Buttons\\WHITE8x8")
@@ -5197,7 +5197,7 @@ RefreshNameDisplay()
 -- 2D 头像：黑底由客户端绘制，无法去掉；以后有透明素材可换成 SetTexture
 local portrait = AP_MainFrame:CreateTexture(nil, "ARTWORK")
 portrait:SetSize(70, 70)
-portrait:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 512, -72)
+portrait:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 510, -79)
 portrait:Hide()
 pcall(portrait.SetMaskTexture, portrait, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
 -- 2D 头像的黑底来自客户端，无法用代码去掉；
@@ -5219,7 +5219,7 @@ end
 local glow = AP_MainFrame:CreateTexture(nil, "BORDER")
 glow:SetTexture("Interface\\Buttons\\UI-Quickslot2")
 glow:SetSize(126, 126)
-glow:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 508, -70)
+glow:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 510, -79)
 glow:SetBlendMode("ADD")
 glow:SetVertexColor(1, 0.88, 0.35, 1)
 glow:Hide()
@@ -5227,7 +5227,7 @@ glow:Hide()
 -- 向外扩散的光晕：不断变大、变淡
 local glowHalo = AP_MainFrame:CreateTexture(nil, "BORDER")
 glowHalo:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-glowHalo:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 508, -70)
+glowHalo:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 510, -79)
 glowHalo:SetBlendMode("ADD")
 glowHalo:SetVertexColor(1, 0.86, 0.40, 1)
 glowHalo:Hide()
@@ -5252,7 +5252,7 @@ end)
 -- 金色闪耀点：围绕头像缓慢旋转、明灭的小星星，比单纯的光圈更明显
 local sparkHost = CreateFrame("Frame", nil, AP_MainFrame)
 sparkHost:SetSize(1, 1)
-sparkHost:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 508, -70)
+sparkHost:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 510, -79)
 sparkHost:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 18)
 sparkHost:Hide()
 local portraitSparks = {}
@@ -5281,7 +5281,7 @@ end)
 -- 头像点击：有待选时直接打开抉择（替代原来名字旁边的「开启抉择」按钮）
 local portraitBtn = CreateFrame("Button", nil, AP_MainFrame)
 portraitBtn:SetSize(84, 84)
-portraitBtn:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 508, -70)
+portraitBtn:SetPoint("CENTER", AP_MainFrame, "TOPLEFT", 510, -79)
 portraitBtn:SetFrameLevel(AP_MainFrame:GetFrameLevel() + 20)
 portraitBtn:Hide()
 portraitBtn:SetScript("OnClick", function()
@@ -5365,9 +5365,9 @@ local ATTR_FLAVOR = {
 local historyMode = false
 
 local ROW_W, ROW_H, ROW_GAP = 126, 26, 6
-local ROW_X, ROW_Y = 244, -68
+local ROW_X, ROW_Y = 244, -48
 local RADAR_SIZE = 232
-local RADAR_X, RADAR_Y = 4, -68
+local RADAR_X, RADAR_Y = 4, -58
 
 local function ChoiceBoxValue(record)
     if not record then return "尚未选择" end
@@ -6160,7 +6160,7 @@ if corePanel then
     local lockBg = lockLayer:CreateTexture(nil, "BACKGROUND")
     lockBg:SetAllPoints()
     lockBg:SetTexture(AP_Theme.media .. "Book2.tga")
-    lockBg:SetTexCoord(0, 1024 / 1024, 0, 707 / 1024)
+    lockBg:SetTexCoord(0, 1024 / 1024, 0, 798 / 1024)
     lockBg:SetVertexColor(1, 1, 1)
 
     local lockTitle = lockLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")

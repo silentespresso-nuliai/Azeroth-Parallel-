@@ -35,7 +35,7 @@ globals = {
     "AP_ShowSecondTraitCard", "AP_ShowWeaponAwakenCard",
     "AP_ShowWeaponQuestCard", "AP_Spotlight",
     "AP_SuppressSpotlightAt", "AP_SuppressSpotlightSpell",
-    "AP_Tabs", "AP_Terms", "AP_Theme", "AP_TooltipAlias",
+    "AP_Tabs", "AP_Terms", "AP_Theme", "AP_Themes", "AP_ApplyTheme", "AP_TooltipAlias",
     "AP_UpdateFatePortrait",
     "SLASH_APEMOTE1", "SLASH_AZEROTHPARALLEL1", "SLASH_AZEROTHPARALLEL2",
 }
