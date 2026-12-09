@@ -1225,6 +1225,29 @@ newUI.BRANCH_TEXTURES = {
     StandardWarlock = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_StandardWarlock.tga",
     SuccubusFan = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_SuccubusFan.tga",
     LegionCultist = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warlock_LegionCultist.tga",
+    -- 法师
+    StandardMage = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Mage_StandardMage.tga",
+    VioletEye = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Mage_VioletEye.tga",
+    WildMage = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Mage_WildMage.tga",
+    TirisfalGuardian = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Mage_TirisfalGuardian.tga",
+    Magister = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Mage_Magister.tga",
+    MercenaryMage = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Mage_MercenaryMage.tga",
+    -- 战士
+    StandardWarrior = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warrior_StandardWarrior.tga",
+    HordeWarrior = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warrior_HordeWarrior.tga",
+    MercenaryWarrior = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warrior_MercenaryWarrior.tga",
+    TavernBrawler = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Warrior_TavernBrawler.tga",
+    -- 潜行者
+    SI7 = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Rogue_SI7.tga",
+    Uncrowned = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Rogue_Uncrowned.tga",
+    Pirate = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Rogue_Pirate.tga",
+    Scoundrel = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Rogue_Scoundrel.tga",
+    -- 猎人
+    Rifleman = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_Rifleman.tga",
+    Sentinel = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_Sentinel.tga",
+    ShadowHunter = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_ShadowHunter.tga",
+    Ranger = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_Ranger.tga",
+    WildHunter = "Interface\\AddOns\\AzerothParallel\\Media\\branch\\Hunter_WildHunter.tga",
 }
 newUI.branchArt = LeftPage:CreateTexture(nil, "ARTWORK")
 newUI.branchArt:SetSize(170, 254)
