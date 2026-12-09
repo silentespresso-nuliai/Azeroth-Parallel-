@@ -1314,11 +1314,7 @@ MakeDragHandle(statsBar)
 -- 12.0 起，战斗中的 UnitStat / UnitArmor 等会返回 secret 值：
 -- 不能比较、不能做数学运算，但可以直接交给 FontString:SetText 显示。
 -- 策略：能安全显示就显示实时值；显示不了就退回上一次非战斗时读到的值。
-local function IsSecretValue(value)
-    if type(issecretvalue) ~= "function" then return false end
-    local ok, secret = pcall(issecretvalue, value)
-    return ok and secret
-end
+-- IsSecretValue 直接复用文件上方那一份，这里不再重复定义，避免两份实现走样。
 
 -- 返回：普通数值 / isSecret 布尔 / secret 原值（原值不做任何运算）
 local function ReadStat(index)

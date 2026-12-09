@@ -5697,12 +5697,10 @@ local function SetRadarLine(tex, x1, y1, x2, y2)
     if tex.SetRotation then pcall(tex.SetRotation, tex, RadarAngle(dy, dx)) end
 end
 
-local radarLines = {}
-for i = 1, 4 do
+for _ = 1, 4 do
     local tex = radar:CreateTexture(nil, "OVERLAY")
     tex:SetTexture("Interface\\Buttons\\WHITE8x8")
     tex:SetVertexColor(lineColor[1], lineColor[2], lineColor[3], 1)
-    radarLines[i] = tex
 end
 
 -- 四轴标签

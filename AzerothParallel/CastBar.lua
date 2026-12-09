@@ -52,12 +52,13 @@ local function SetMatchingRegions(frame, officialName, alias, depth)
             if region and region.SetText and region.GetText then
                 local okText, text = pcall(region.GetText, region)
                 if okText and text and not IsSecret(text) then
-                    local okMatch, matched = pcall(function()
-                        local plain = StripColorCodes(text)
-                        if plain == "" then return false end
-                        if plain == officialName then return true end
-                        local base = plain:match("^([^（(]+)")
-                        return base == officialName
+                    -- 把去掉颜色码后的纯文本一起返回，外面才能判断是否已经是别名
+                    local okMatch, matched, plain = pcall(function()
+                        local stripped = StripColorCodes(text)
+                        if stripped == "" then return false, stripped end
+                        if stripped == officialName then return true, stripped end
+                        local base = stripped:match("^([^（(]+)")
+                        return base == officialName, stripped
                     end)
                     if okMatch and matched then
                         -- 区域文字本来就是别名时不用再写一遍

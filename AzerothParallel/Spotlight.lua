@@ -702,7 +702,6 @@ local function MakeFlashEdge()
 end
 
 -- 上、下两条横边
-local flashEdges = {}
 local topEdge = MakeFlashEdge()
 topEdge:SetPoint("TOPLEFT", flash, "TOPLEFT", 0, 0)
 topEdge:SetPoint("TOPRIGHT", flash, "TOPRIGHT", 0, 0)
@@ -720,7 +719,7 @@ local rightEdge = MakeFlashEdge()
 rightEdge:SetPoint("TOPRIGHT", flash, "TOPRIGHT", 0, 0)
 rightEdge:SetPoint("BOTTOMRIGHT", flash, "BOTTOMRIGHT", 0, 0)
 rightEdge:SetWidth(FLASH_THICKNESS)
-flashEdges = { topEdge, bottomEdge, leftEdge, rightEdge }
+local flashEdges = { topEdge, bottomEdge, leftEdge, rightEdge }
 
 local flashGroups = {}
 for i, tex in ipairs(flashEdges) do
@@ -1029,11 +1028,10 @@ local function ShowRemoteHighlight(name, label, classToken, unitToken, forcedInd
     slot.frame:SetBackdropBorderColor(color.r, color.g, color.b, 0.9)
     slot.accent:SetColorTexture(color.r, color.g, color.b, 1)
 
-    if unitToken and type(SetPortraitTexture) == "function"
-        and pcall(SetPortraitTexture, slot.portrait, unitToken) then
-        -- 找到队友单位：显示他的真实头像
-    else
-        -- 找不到单位：显示职业图标
+    -- 先试着画队友的真实头像；找不到单位就退回职业图标
+    local usedPortrait = unitToken and type(SetPortraitTexture) == "function"
+        and pcall(SetPortraitTexture, slot.portrait, unitToken)
+    if not usedPortrait then
         local icon = "Interface\\Icons\\ClassIcon_" .. tostring(classToken)
         if not pcall(slot.portrait.SetTexture, slot.portrait, icon) then
             slot.portrait:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
@@ -1575,7 +1573,7 @@ if panel and panel.LeftPage and panel.RightPage then
     orbShadowDeep:SetPoint("TOP", orbFrame, "TOP", 0, ORB_DIAMETER + 3)
     orbShadowDeep:SetVertexColor(0, 0, 0, 0.12)
 
-    local orbOutline, orbGlass, orbLiquid, orbShine = {}, {}, {}, {}
+    local orbOutline, orbLiquid = {}, {}
     for i = 1, ORB_BARS do
         -- cy 是这条横条中心相对球心的高度；越靠近球顶/球底，弦长越短
         local cy = (i - 0.5) * ORB_BAR_H - ORB_R
@@ -1596,7 +1594,6 @@ if panel and panel.LeftPage and panel.RightPage then
         glass:SetSize(math.max(1, half * 2 - 1), ORB_BAR_H + 0.6)
         glass:SetPoint("TOP", orbFrame, "TOP", 0, y)
         glass:SetVertexColor(0.09, 0.07, 0.05, 0.92)
-        orbGlass[i] = glass
 
         -- 3) 液体：比玻璃再窄一点，留出玻璃壁的厚度
         local liquid = orbFrame:CreateTexture(nil, "ARTWORK")
@@ -1614,7 +1611,6 @@ if panel and panel.LeftPage and panel.RightPage then
             shine:SetSize(math.max(2, half * 0.45), ORB_BAR_H + 0.6)
             shine:SetPoint("TOP", orbFrame, "TOP", -half * 0.45, y)
             shine:SetVertexColor(1, 1, 1, 0.09)
-            orbShine[i] = shine
         end
     end
 

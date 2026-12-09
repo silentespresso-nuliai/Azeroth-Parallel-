@@ -38,11 +38,6 @@ local function BuildAliasMap()
     local spotlightDB = AP_DB.spotlight
     local coreSpell = spotlightDB and spotlightDB.coreSpell
     local coreAlias = spotlightDB and spotlightDB.coreAlias
-    local coreLevel = 0
-    if coreSpell then
-        local prof = AP_DB.flavor.skillProf or {}
-        coreLevel = math.min(30, math.floor(((prof[coreSpell] or 0) / 10)) + 1)
-    end
 
     local map = {}
     if AP_FlavorManager and AP_FlavorManager.GetTermList then
