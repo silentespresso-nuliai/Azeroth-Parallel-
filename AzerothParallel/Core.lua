@@ -159,6 +159,9 @@ function AP_ApplyTheme(key)
     end
     -- 不同主题的圆环位置略有差异，允许主题单独微调头像高度
     if AP_ApplyPortraitOffset then AP_ApplyPortraitOffset(t.portraitY or 0) end
+    -- 设定页的「书页主题」按钮文字也跟着当前主题走。
+    -- 插件加载时按钮还没创建，所以这里先判断函数是否存在。
+    if AP_RefreshThemeButton then AP_RefreshThemeButton() end
     return t
 end
 
@@ -232,6 +235,9 @@ local function SelectTab(index)
     if index == 3 and AP_Fate and AP_Fate.RefreshPending then AP_Fate.RefreshPending() end
     -- 每次进入设定页，右页子书签都回到第一个「命运抉择」
     if index == 1 and AP_SelectSettingsTab then AP_SelectSettingsTab("fate") end
+    -- 「书页主题」按钮只存在于设定页左页，而且只给调试身份用。
+    -- 每次进入设定页刷新一次，普通玩家始终看不到这个按钮。
+    if index == 1 and AP_RefreshThemeButton then AP_RefreshThemeButton() end
 
     -- 职业流派书签 5 级才解锁；没到等级时点了只提示，不切页
     if index == 2 then
@@ -495,7 +501,13 @@ end)
 local themeBtn = CreateFrame("Button", "AP_ThemeButton", aboutPage, "UIPanelButtonTemplate")
 themeBtn:SetSize(170, 24)
 themeBtn:SetPoint("TOPLEFT", aboutDanmakuToggle, "BOTTOMLEFT", 0, -10)
-local function RefreshThemeButton()
+-- 抬高一层：左页后来创建的开关和文字不会盖住这个按钮
+themeBtn:SetFrameLevel(aboutPage:GetFrameLevel() + 10)
+function AP_RefreshThemeButton()
+    -- 主题切换是作者调试用的功能：只有 /AP admin 调试身份开启时才显示，
+    -- 普通玩家只能看到当前主题，不能自己切换。
+    local isAdmin = AP_DB and AP_DB.fate and AP_DB.fate.admin
+    themeBtn:SetShown(isAdmin and true or false)
     local key = (AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral"
     local t = AP_Themes[key] or AP_Themes.neutral
     themeBtn:SetText("书页主题：" .. t.name)
@@ -507,9 +519,9 @@ themeBtn:SetScript("OnClick", function()
         if k == key then idx = i end
     end
     AP_ApplyTheme(THEME_ORDER[idx % #THEME_ORDER + 1])
-    RefreshThemeButton()
+    AP_RefreshThemeButton()
 end)
-RefreshThemeButton()
+AP_RefreshThemeButton()
 
 -- 分割线：排在三个开关和主题按钮下面，后面的版本/作者信息自动跟着下移
 local aboutLine = aboutPage:CreateTexture(nil, "ARTWORK")

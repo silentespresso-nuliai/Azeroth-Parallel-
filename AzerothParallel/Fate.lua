@@ -4257,6 +4257,29 @@ local function GetFateAlignment(totals)
     return order .. moral
 end
 
+-- 书页主题的映射规则：善良阵营用「善良」书，邪恶阵营用「邪恶」书，其余用「中立」书。
+local function ThemeKeyForAlignment(alignKey)
+    if alignKey == "LG" or alignKey == "NG" or alignKey == "CG" then return "good" end
+    if alignKey == "LE" or alignKey == "NE" or alignKey == "CE" then return "evil" end
+    return "neutral"
+end
+
+-- 把书页主题同步成当前九宫格阵营。
+-- 普通玩家没有手动切换入口，主题完全由阵营决定；
+-- 调试身份（/AP admin）下先不覆盖，方便用设定页按钮预览三套书图。
+-- 还没有完成 30 级阵营奇遇时，统一回到中立。
+function AP_SyncAlignmentTheme(totals)
+    if not (AP_DB and AP_DB.fate) then return end
+    if AP_DB.fate.admin then return end
+    local hasAlign = AP_DB.fate.choices and AP_DB.fate.choices[30] ~= nil
+    local themeKey = "neutral"
+    if hasAlign then
+        totals = totals or AP_GetFateAttributeTotals(true)
+        themeKey = ThemeKeyForAlignment(GetFateAlignment(totals))
+    end
+    if AP_ApplyTheme then AP_ApplyTheme(themeKey) end
+end
+
 -- 命运抉择属性总值的统一计算。
 -- includeBase=false 时保持灵魂武器原来的“只算抉择加成”行为；
 -- includeBase=true 时额外加上种族初始值，供设定页四属性框使用。
@@ -5875,6 +5898,9 @@ local function RefreshChoiceBoxes()
 
     -- 第二命中注定框：第 40 年抉择完成后才出现
     if AP_RefreshSecondTraitBox then AP_RefreshSecondTraitBox() end
+
+    -- 四维变化会改变九宫格阵营，书页主题跟着一起换。
+    AP_SyncAlignmentTheme(totals)
 end
 
 RefreshChoiceBoxes()
@@ -8269,6 +8295,10 @@ AP_Fate = {
         if fateHeader and fateHeader.RefreshChoiceBoxes then
             fateHeader.RefreshChoiceBoxes()
         end
+        -- 书页主题切换按钮只对调试身份开放，开关后立刻显示 / 隐藏。
+        if AP_RefreshThemeButton then AP_RefreshThemeButton() end
+        -- 关闭调试身份后，书页主题立刻回到当前阵营对应的主题。
+        AP_SyncAlignmentTheme()
         if AP_DB.fate.admin then
             print("|cffffd700[AP]|r 命运调试身份已开启。输入 /AP fate 打开调试面板。")
         else
