@@ -60,7 +60,10 @@ local function SetMatchingRegions(frame, officialName, alias, depth)
                         return base == officialName
                     end)
                     if okMatch and matched then
-                        pcall(region.SetText, region, alias)
+                        -- 区域文字本来就是别名时不用再写一遍
+                        if alias ~= plain then
+                            pcall(region.SetText, region, alias)
+                        end
                     end
                 end
             end
@@ -81,9 +84,19 @@ local function ApplyAlias(alias, officialName, force)
 
     for _, barName in ipairs(BAR_NAMES) do
         local bar = _G[barName]
+        -- 施法条没显示时完全不改写：没有读条就没有要替换的文字
         if bar and bar.IsShown and bar:IsShown() then
             local fs = FindText(bar)
-            if fs then pcall(fs.SetText, fs, alias) end
+            if fs then
+                -- 文字已经是别名就不再写一次，避免 ticker 每 0.1 秒空刷
+                local okText, oldText = pcall(fs.GetText, fs)
+                local same = false
+                if okText and type(oldText) == "string" and not IsSecret(oldText) then
+                    local okCmp, equal = pcall(function() return oldText == alias end)
+                    same = okCmp and equal
+                end
+                if not same then pcall(fs.SetText, fs, alias) end
+            end
             SetMatchingRegions(bar, officialName, alias, 0)
         end
     end
