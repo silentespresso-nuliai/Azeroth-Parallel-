@@ -2463,10 +2463,16 @@ function UI.Refresh()
         newUI.rightTitle:Show()
         newUI.rightState:Show()
         newUI.rightDivider:Show()
-        newUI.hideRankCheck:Show()
+        -- 只有「自己职业 + 自己当前主流派」才允许控制人物卡的隐藏头衔框；
+        -- 预览本职业其他流派或其他职业时隐藏，避免误以为能修改别人的显示。
+        if isOwnFaction then
+            newUI.hideRankCheck:Show()
+            newUI.hideRankCheck:SetChecked(AP_DB.emote and AP_DB.emote.hideRankFrame and true or false)
+        else
+            newUI.hideRankCheck:Hide()
+        end
         newUI.spellBookBtn:Show()
         newUI.auraPreviewBtn:Show()
-        newUI.hideRankCheck:SetChecked(AP_DB.emote and AP_DB.emote.hideRankFrame and true or false)
 
         if showingSpellBook then
             -- 典籍模式：顶部保留；原“XX·称谓典籍”标题和双分割线都不要
