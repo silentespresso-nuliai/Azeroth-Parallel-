@@ -70,6 +70,10 @@ local PHRASES = {
     "有事就来营地找我。",
 }
 
+-- 预设话术集合：用来识别旧存档里“第一格灌进最近常用”的句子并清理
+local PHRASE_LOOKUP = {}
+for _, line in ipairs(PHRASES) do PHRASE_LOOKUP[line] = true end
+
 -- 玩家种族图标：用各职业都能认出来的种族天赋图标，避免 RaceIcon_* 缺失时变黑块
 local RACE_ICONS = {
     Human = "Interface\\Icons\\Ability_Racial_Perception",
@@ -115,21 +119,26 @@ local EMOTES = {
     },
     {
         name = "打招呼",
-        desc = "向周围的人打个招呼。",
+        desc = "向周围的人打个招呼；右键挥手告别。",
         emote = "HELLO",
+        -- 右键动作：图标仍显示左键的主功能，右键内容只写在鼠标提示里
+        right = { name = "再见", emote = "BYE" },
         -- 用内置气球图标代替种族图标，避免部分客户端显示成问号
         icon = "Interface\\Icons\\INV_Misc_Balloon_01"
     },
     {
-        name = "再见",
-        desc = "挥手告别。",
-        emote = "BYE",
-        icon = "Interface\\Icons\\Spell_Nature_AstralRecal"
+        name = "呼救",
+        desc = "大声呼救；右键向周围的人道谢。",
+        emote = "HELPME",
+        right = { name = "感谢", emote = "THANK" },
+        -- 图标沿用第二行第二个自定义槽原来的欢呼图标
+        icon = "Interface\\Icons\\Ability_Warrior_RallyingCry"
     },
     {
         name = "魔法耗尽",
-        desc = "表示你的魔法值耗尽了。",
+        desc = "表示魔法值耗尽；右键呼叫治疗。",
         emote = "OOM",
+        right = { name = "需要治疗", emote = "HEALME" },
         icon = "Interface\\Icons\\Spell_Shadow_ManaBurn"
     },
 }
@@ -137,7 +146,7 @@ local EMOTES = {
 -- 5 个自定义槽的默认图标：前 2 个是 /e 表情，后 3 个是说话
 local CUSTOM_ICONS = {
     "Interface\\Icons\\INV_Misc_Drum_01",             -- 自定义表情 1（跳舞感）
-    "Interface\\Icons\\Ability_Warrior_RallyingCry",  -- 自定义表情 2（欢呼感）
+    "Interface\\Icons\\Spell_Holy_PureOfHeart",       -- 自定义表情 2（爱心）
     "Interface\\Icons\\INV_Misc_Note_04",
     "Interface\\Icons\\INV_Misc_Note_05",
     "Interface\\Icons\\INV_Misc_Note_06",
@@ -147,6 +156,10 @@ local CUSTOM_ICONS = {
 local RESERVED_EMOTES = {}
 for _, entry in ipairs(EMOTES) do
     if entry.emote then RESERVED_EMOTES[entry.emote] = true end
+    -- 右键动作也属于固定按钮，同样不再出现在「最近常用」里
+    if entry.right and entry.right.emote then
+        RESERVED_EMOTES[entry.right.emote] = true
+    end
 end
 
 -- 判断某个表情是否已被固定按钮或自定义槽（写成 /dance 这种）占用
@@ -188,6 +201,8 @@ end
 EMOTE_NAMES["HELLO"] = "打招呼"
 EMOTE_NAMES["BYE"] = "再见"
 EMOTE_NAMES["OOM"] = "魔法耗尽"
+EMOTE_NAMES["HELPME"] = "呼救"
+EMOTE_NAMES["HEALME"] = "需要治疗"
 
 -- 手动在聊天框输入 /sleep 这类表情时的中文名，用来补进「最近常用」
 local EXTRA_EMOTE_NAMES = {
@@ -246,6 +261,18 @@ local function GetRecentItems()
     local db = EnsureEmoteDB()
     local recent = db.recentEmotes or {}
 
+    -- 旧版本会把第一格「要说的话」的预设句子记进来；这里顺手清掉，
+    -- 只删能对上预设名单的 s: 条目，自定义内容和默认表情不动。
+    for i = #recent, 1, -1 do
+        local key = recent[i]
+        if type(key) == "string" then
+            local kind, value = key:match("^([es]):(.+)$")
+            if kind == "s" and PHRASE_LOOKUP[value] then
+                table.remove(recent, i)
+            end
+        end
+    end
+
     local function Add(key)
         if #items >= 10 then return end
         if type(key) ~= "string" or key == "" or seen[key] then return end
@@ -253,6 +280,8 @@ local function GetRecentItems()
         -- "e:..." 是 /e 文本，"s:..." 是说话文本，点击时按原频道重发
         local kind, value = key:match("^([es]):(.+)$")
         if kind then
+            -- 旧存档残留的预设句子不显示
+            if kind == "s" and PHRASE_LOOKUP[value] then return end
             seen[key] = true
             local textKind = (kind == "e") and "EMOTE" or "SAY"
             items[#items + 1] = { text = value, textKind = textKind }
@@ -405,13 +434,16 @@ local function Utf8Truncate(text, maxBytes)
     return text
 end
 
+-- 返回实际发出去的文本（可能被截断），自定义槽用它记录「最近常用」。
 local function SafeSendChat(text, chatType)
     local msg = Utf8Truncate(text, 200)
     local ok = pcall(SendChatMessage, msg, chatType)
     if not ok then
         -- 某些客户端限制更严，再缩到 120 字节重试一次
-        pcall(SendChatMessage, Utf8Truncate(text, 120), chatType)
+        msg = Utf8Truncate(text, 120)
+        pcall(SendChatMessage, msg, chatType)
     end
+    return msg
 end
 
 -- 自定义按钮的内容如果以 / 开头，就当作表情执行。
@@ -428,7 +460,13 @@ local function RunSlashText(text)
         -- 某些客户端不接受显式的 nil 目标，再试一次单参数调用
         ok = pcall(DoEmote, token)
     end
-    if ok then return end
+    if ok then
+        -- 自定义槽里的 /表情 也是玩家自己填的内容，成功后记进最近常用
+        if EMOTE_NAMES[token] and not IsReservedEmote(token) then
+            RecordEmote(token)
+        end
+        return
+    end
 
     print("|cffffd700[AP]|r 无法执行：" .. text ..
         "。自定义栏只支持 /表情 类命令，例如 /moon、/dance。")
@@ -444,11 +482,18 @@ local function Perform(entry)
             -- 以 / 开头：仍然当作表情命令执行
             RunSlashText(entry.text)
         elseif entry.customIsEmote then
-            -- 自定义表情槽：等同于 /e 文本
-            SafeSendChat(entry.text, "EMOTE")
+            -- 自定义表情槽：等同于 /e 文本；只有自定义槽实际发出的内容才进「最近常用」
+            local sentEmote = SafeSendChat(entry.text, "EMOTE")
+            if sentEmote and sentEmote ~= "" then
+                RecordRecentEntry("e:" .. sentEmote)
+            end
         else
-            -- 自定义说话槽：在说话频道带 RP 前缀
-            SafeSendChat(RP_PREFIX .. entry.text, "SAY")
+            -- 自定义说话槽：在说话频道带 RP 前缀；记录时去掉前缀
+            local sentSay = SafeSendChat(RP_PREFIX .. entry.text, "SAY")
+            if sentSay and sentSay ~= "" then
+                local sayBody = sentSay:sub(#RP_PREFIX + 1)
+                if sayBody ~= "" then RecordRecentEntry("s:" .. sayBody) end
+            end
         end
     elseif entry.lines and #entry.lines > 0 then
         -- 兜底：随机挑一句，并且不和上一句重复（「要说的话」实际走的是选择列表）
@@ -1769,6 +1814,11 @@ for i = 1, #initialEntries do
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(now.name, 1, 0.85, 0.3)
         if now.desc then GameTooltip:AddLine(now.desc, 1, 1, 1, true) end
+        -- 有右键动作时，把左右键分别写清楚，避免玩家不知道右键还能用
+        if now.right then
+            GameTooltip:AddLine("左键：" .. now.name .. "　右键：" .. now.right.name,
+                0.72, 0.86, 1, true)
+        end
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function(self)
@@ -1776,17 +1826,27 @@ for i = 1, #initialEntries do
         GameTooltip:Hide()
     end)
 
-    btn:SetScript("OnClick", function()
+    -- 右键也要能触发 OnClick；不注册的话客户端会忽略右键
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+    btn:SetScript("OnClick", function(_, button)
         if GetTime() - lastUse < GLOBAL_CD then return end
         local now = GetEntries()[i]
         if not now then return end
 
+        -- 右键：只有配置了 right 的按钮才响应，其余按钮右键不做任何事
+        local action = now
+        if button == "RightButton" then
+            action = now.right
+            if not action then return end
+        end
+
         -- 「要说的话」和「最近常用」：先弹出列表，选完才算真正使用
-        if now.pick or now.recent then
+        if action.pick or action.recent then
             if picker:IsShown() then
                 picker:Hide()
             else
-                UI.OpenPicker(now)
+                UI.OpenPicker(action)
             end
             return
         end
@@ -1794,14 +1854,14 @@ for i = 1, #initialEntries do
         if picker then picker:Hide() end
 
         -- 自定义按钮但还没填内容：提示去哪儿设置，不进入冷却
-        if now.customSlot and (not now.text or now.text == "") then
-            print("|cffffd700[AP]|r「" .. now.name ..
+        if action.customSlot and (not action.text or action.text == "") then
+            print("|cffffd700[AP]|r「" .. action.name ..
                 "」还没有内容，请打开 /AP →「设定」→「表情动作」填写。")
             return
         end
 
         StartCooldown()
-        Perform(now)
+        Perform(action)
     end)
 
     buttons[i] = btn
@@ -2309,19 +2369,8 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         lastBlock = BuildCustomEditor(slot, lastBlock)
     end
 
-    -- 「记录手动输入的话」开关：默认关。
-    -- 关着时只记录表情卡片自己发出的说话（带 RP 前缀）；
-    -- 勾上后，玩家在聊天框手动 /s 的内容也会进「最近常用」。
-    local manualSayCheck = CreateFrame("CheckButton", "AP_RecordManualSayCheck", page, "ChatConfigCheckButtonTemplate")
-    manualSayCheck:SetPoint("TOP", lastBlock, "BOTTOM", 0, -8)
-    local manualSayText = _G[manualSayCheck:GetName() .. "Text"]
-    manualSayText:SetText("记录手动输入的话")
-    manualSayText:SetFont(manualSayText:GetFont(), 13, "")
-    manualSayText:SetTextColor(0.08, 0.42, 0.08)
-    manualSayCheck:SetChecked(false)
-    manualSayCheck:SetScript("OnClick", function(self)
-        EnsureEmoteDB().recordManualSay = self:GetChecked() and true or false
-    end)
+    -- 「最近常用」只记录 5 个自定义槽里实际发出的内容（不足时用默认名单补齐）；
+    -- 第一格预设话术和聊天框手动输入都不再进入。原来的「记录手动输入的话」开关已移除。
 
     -- 正面形象分页已取消：checkbox 由 Core.lua 创建在左页，
     -- 这里只在登录后把存档里的开关状态同步回那个 checkbox。
@@ -2340,9 +2389,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         if aboutToggle then aboutToggle:SetChecked(card:IsShown()) end
         local modelToggle = _G.AP_ModelToggle
         if modelToggle then modelToggle:SetChecked(EnsureEmoteDB().showModel and true or false) end
-        if manualSayCheck then
-            manualSayCheck:SetChecked(EnsureEmoteDB().recordManualSay and true or false)
-        end
+
     end
 
     local loginFrame = CreateFrame("Frame")
@@ -2372,40 +2419,5 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     end
 end
 
--- ==========================================
--- 手动输入的表情 / 聊天也记进「最近常用」
--- ==========================================
--- 只挂安全后置钩子：原函数保持不动，钩子里也绝不调用 DoEmote / SendChatMessage，
--- 所以不会递归，也不会影响任何发送行为。
--- 注意：DoEmote 的 token 各客户端大小写不一致，统一转成大写再查表。
-
-if type(hooksecurefunc) == "function" and type(DoEmote) == "function" then
-    -- 聊天框敲 /sleep、/dance 这类命令，客户端最终会调用 DoEmote
-    hooksecurefunc("DoEmote", function(token)
-        if type(token) ~= "string" then return end
-        local key = token:upper()
-        if EMOTE_NAMES[key] and not IsReservedEmote(key) then
-            RecordEmote(key)
-        end
-    end)
-end
-
-if type(hooksecurefunc) == "function" and type(SendChatMessage) == "function" then
-    -- 手动 /e 和 /s 发送的文本也记进「最近常用」；只处理 EMOTE / SAY 两种频道
-    hooksecurefunc("SendChatMessage", function(msg, chatType)
-        if type(msg) ~= "string" or msg == "" then return end
-        if chatType == "EMOTE" then
-            -- /e：包括表情卡片和玩家手动输入的，保持原来的记录范围
-            RecordRecentEntry("e:" .. msg)
-        elseif chatType == "SAY" then
-            if msg:sub(1, #RP_PREFIX) == RP_PREFIX then
-                -- 带 RP 前缀 = 表情卡片自己发出的说话，总是记录
-                local text = msg:sub(#RP_PREFIX + 1)
-                if text ~= "" then RecordRecentEntry("s:" .. text) end
-            elseif EnsureEmoteDB().recordManualSay then
-                -- 手动输入的 /s：只有勾选「记录手动输入的话」才记录
-                RecordRecentEntry("s:" .. msg)
-            end
-        end
-    end)
-end
+-- 「最近常用」只由 5 个自定义槽实际发出的内容填充（不足时用默认名单补齐）。
+-- 第一格「要说的话」的预设句子、以及聊天框手动输入的内容都不再进入。
