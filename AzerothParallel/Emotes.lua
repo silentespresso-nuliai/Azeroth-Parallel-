@@ -1413,7 +1413,7 @@ local STAT_DEFS = {
     { key = "int",   label = AP_L["EMOTE_STAT_INT"] },
     { key = "spi",   label = AP_L["EMOTE_STAT_SPI"] },
     { key = "mana",  label = AP_L["EMOTE_STAT_MANA"], desc = AP_L["EMOTE_STAT_MANA_DESC"] },
-    { key = "armor", label = AP_L["EMOTE_STAT_ARMOR"] },
+    { key = "armor", label = AP_L["EMOTE_STAT_ARMOR"], desc = AP_L["EMOTE_STAT_ARMOR_DESC"] },
     { key = "dura",  label = AP_L["EMOTE_STAT_DURA"], desc = AP_L["EMOTE_STAT_DURA_DESC"] },
 }
 

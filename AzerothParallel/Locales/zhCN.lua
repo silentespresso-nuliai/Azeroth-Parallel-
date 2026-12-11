@@ -186,6 +186,7 @@ AP_Locales.zhCN = {
     EMOTE_STAT_ARMOR = "护甲",
     EMOTE_STAT_DURA = "耐久",
     EMOTE_STAT_MANA_DESC = "每秒自动回复的法力。",
+    EMOTE_STAT_ARMOR_DESC = "当前有效护甲。",
     EMOTE_STAT_DURA_DESC = "已装备物品的平均剩余耐久度。",
     EMOTE_MINI_CORE = "核心奥义：打开核心页",
     EMOTE_MINI_CORE_LOCKED = "核心奥义：打开核心页（第十五年后）",
