@@ -1395,7 +1395,8 @@ if panel and panel.LeftPage and panel.RightPage then
     chooseIntro:SetText(AP_L["SPOT_CORE_CHOOSE_INTRO"])
 
     local chooseScroll = CreateFrame("ScrollFrame", nil, chooseFrame, "UIPanelScrollFrameTemplate")
-    chooseScroll:SetPoint("TOPLEFT", chooseFrame, "TOPLEFT", 30, -118)
+    -- 英文说明比中文长，会折成两行；列表从 -150 开始，避免第二行被第一个技能按钮压住
+    chooseScroll:SetPoint("TOPLEFT", chooseFrame, "TOPLEFT", 30, -150)
     chooseScroll:SetSize(340, 340)
     local chooseChild = CreateFrame("Frame", nil, chooseScroll)
     chooseChild:SetWidth(320)
