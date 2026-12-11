@@ -435,4 +435,10 @@ AP_Locales.enUS = {
     SPOT_OVERLAY_PREVIEW_TEAMMATE = "Preview ally %d",
     SPOT_OVERLAY_EGG_NAME = "Arthas",
     SPOT_OVERLAY_EGG_LABEL = "Die, father",
+
+    -- --------------------------------------
+    -- Network sharing
+    -- --------------------------------------
+    NETWORK_ENABLED = "RP name sharing enabled (party/raid/guild).",
+    NETWORK_DISABLED = "RP name sharing disabled; no data will be sent or received.",
 }

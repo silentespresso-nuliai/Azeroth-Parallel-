@@ -436,4 +436,10 @@ AP_Locales.zhCN = {
     SPOT_OVERLAY_PREVIEW_TEAMMATE = "试放队友 %d",
     SPOT_OVERLAY_EGG_NAME = "阿尔萨斯",
     SPOT_OVERLAY_EGG_LABEL = "去死吧，父亲",
+
+    -- --------------------------------------
+    -- 网络互通
+    -- --------------------------------------
+    NETWORK_ENABLED = "姓名版互通已开启（小队/团队/公会）。",
+    NETWORK_DISABLED = "姓名版互通已关闭，不再发送或接收数据。",
 }
