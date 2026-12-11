@@ -182,6 +182,31 @@ AP_BirthTraitByClass = {
     SHAMAN  = { "elementalfriend", "ancestorblessing" },
 }
 
+-- 英文悬停辅助函数挂在 AP_FateText 表上，避免增加 Fate.lua 顶层 local 数量
+-- （Lua 5.1 单个文件最多 200 个顶层 local，之前已经顶到上限）。
+AP_FateText = AP_FateText or {}
+
+-- 按职业 + 年份 + 中文选项标题查译文；查不到再退回通用条目。
+function AP_FateText.GetOption(classToken, level, chineseTitle)
+    local texts = AP_FateText[AP_LocaleCode] or AP_FateText.enUS
+    if not texts or not chineseTitle then return nil end
+    local classText = texts[classToken]
+    local levelText = classText and classText.levels and classText.levels[level]
+    local entry = levelText and levelText[chineseTitle]
+    if entry then return entry end
+    return texts.common and texts.common[chineseTitle]
+end
+
+-- 出生资质：在中文提示末尾追加英文名与一句摘要，不翻译效果数值。
+function AP_FateText.AppendTraitTooltip(traitId)
+    local texts = AP_FateText[AP_LocaleCode] or AP_FateText.enUS
+    local entry = texts and texts.traits and traitId and texts.traits[traitId]
+    if not entry then return end
+    GameTooltip:AddLine(" ", 1, 1, 1)
+    GameTooltip:AddLine(entry[1], 1, 0.82, 0.25)
+    if entry[2] then GameTooltip:AddLine(entry[2], 0.88, 0.84, 0.75, true) end
+end
+
 function AP_GetBirthTrait()
     local id = AP_DB and AP_DB.fate and AP_DB.fate.birthTrait
     return id and AP_BirthTraits[id] or nil
@@ -5312,13 +5337,13 @@ portraitBtn:SetScript("OnClick", function()
 end)
 portraitBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("命运抉择", 1, 0.82, 0.25)
+    GameTooltip:AddLine(AP_L["FATE_PORTRAIT_TITLE"], 1, 0.82, 0.25)
     if portraitHasPending then
-        GameTooltip:AddLine("左键：你有尚未抉择的命运点数", 1, 1, 1, true)
+        GameTooltip:AddLine(AP_L["FATE_PORTRAIT_PENDING"], 1, 1, 1, true)
     else
-        GameTooltip:AddLine("当前没有待选的命运点数", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine(AP_L["FATE_PORTRAIT_NONE"], 0.7, 0.7, 0.7, true)
     end
-    GameTooltip:AddLine("右键：显示你的命运抉择履历", 1, 1, 1, true)
+    GameTooltip:AddLine(AP_L["FATE_PORTRAIT_HISTORY"], 1, 1, 1, true)
     GameTooltip:Show()
 end)
 portraitBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -5520,18 +5545,21 @@ AP_RefreshBirthTraitBox()
 traitRow:EnableMouse(true)
 traitRow:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("命中注定", TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3])
-    GameTooltip:AddLine("你降生在艾泽拉斯，有些东西自你出生起便已注定。", 1, 1, 1, true)
-    GameTooltip:AddLine("命运的骰子已经掷下，不可撤销，无法重来。", 1, 1, 1, true)
+    GameTooltip:AddLine(AP_L["FATE_TRAIT_TITLE"], TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3])
+    GameTooltip:AddLine(AP_L["FATE_TRAIT_INTRO1"], 1, 1, 1, true)
+    GameTooltip:AddLine(AP_L["FATE_TRAIT_INTRO2"], 1, 1, 1, true)
     local trait = AP_GetBirthTrait and AP_GetBirthTrait()
     if trait then
         GameTooltip:AddLine(" ", 1, 1, 1)
         local tc = GetBirthTraitColor(trait)
         GameTooltip:AddLine("【" .. trait.name .. "】", tc[1], tc[2], tc[3])
-        GameTooltip:AddLine("效果：" .. trait.effect, 1, 1, 1, true)
+        GameTooltip:AddLine(AP_L["FATE_BIRTH_EFFECT_PREFIX"] .. trait.effect, 1, 1, 1, true)
         GameTooltip:AddLine(trait.text, 0.88, 0.84, 0.75, true)
+        if AP_LocaleCode ~= "zhCN" and AP_DB.fate then
+            AP_FateText.AppendTraitTooltip(AP_DB.fate.birthTrait)
+        end
     else
-        GameTooltip:AddLine("点击后按「算命」掀开命运。", 1, 1, 1, true)
+        GameTooltip:AddLine(AP_L["FATE_TRAIT_CLICK"], 1, 1, 1, true)
     end
     GameTooltip:Show()
 end)
@@ -5682,12 +5710,15 @@ end
 secondTraitRow:EnableMouse(true)
 secondTraitRow:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("逆天改命", TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3])
+    GameTooltip:AddLine(AP_L["FATE_BIRTH_TITLE_SECOND"], TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3])
     local trait = AP_GetSecondBirthTrait and AP_GetSecondBirthTrait()
     if trait then
         GameTooltip:AddLine("【" .. trait.name .. "】", 1, 0.9, 0.3)
-        GameTooltip:AddLine("效果：" .. trait.effect, 1, 1, 1, true)
+        GameTooltip:AddLine(AP_L["FATE_BIRTH_EFFECT_PREFIX"] .. trait.effect, 1, 1, 1, true)
         GameTooltip:AddLine(trait.text, 0.88, 0.84, 0.75, true)
+        if AP_LocaleCode ~= "zhCN" and AP_DB.fate then
+            AP_FateText.AppendTraitTooltip(AP_DB.fate.secondBirthTrait)
+        end
     else
         GameTooltip:AddLine("第四十年，命运又写下了一行字。", 1, 1, 1, true)
         GameTooltip:AddLine("点击后翻开。", 1, 1, 1, true)
@@ -6587,6 +6618,28 @@ for i = 1, 7 do
     btn:SetScript("OnLeave", function()
         UpdateOptionVisuals()
     end)
+
+    -- 英文悬停：只追加英文标题与一句摘要，中文卡片保持原样
+    btn:HookScript("OnEnter", function(self)
+        if AP_LocaleCode == "zhCN" then return end
+        local opt = self.optionData
+        if not opt or not opt.title then return end
+        local entry
+        if opt.effect == "crisis" then
+            -- 危机事件名是随机的，英文侧先给一个通用说明
+            local texts = AP_FateText and (AP_FateText[AP_LocaleCode] or AP_FateText.enUS)
+            entry = texts and texts.common and texts.common.crisis
+        else
+            local _, classToken = UnitClass("player")
+            entry = AP_FateText.GetOption(classToken, self.optionLevel, opt.title)
+        end
+        if not entry then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(entry[1], 1, 0.82, 0.25)
+        if entry[2] then GameTooltip:AddLine(entry[2], 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+    btn:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
     optionButtons[i] = btn
 end
@@ -7703,6 +7756,8 @@ local function ShowChoice(level, factionOverride, groupOverride)
                 btn.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
             end
             btn.optionEffect = opt.effect
+            btn.optionData = opt
+            btn.optionLevel = level
             if opt.hint then
                 btn.hint:SetText(opt.hint)
                 btn.hint:Show()
@@ -8125,7 +8180,7 @@ local birthTitle = birthCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHug
 birthTitle:SetPoint("TOP", birthCard, "TOP", 0, -18)
 birthTitle:SetFont(birthTitle:GetFont(), 22, "OUTLINE")
 birthTitle:SetTextColor(0.95, 0.78, 0.30)
-birthTitle:SetText("命中注定")
+birthTitle:SetText(AP_L["FATE_TRAIT_TITLE"])
 
 local birthIntro = birthCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 birthIntro:SetPoint("TOP", birthTitle, "BOTTOM", 0, -10)
@@ -8134,7 +8189,7 @@ birthIntro:SetJustifyH("CENTER")
 birthIntro:SetSpacing(4)
 birthIntro:SetFont(birthIntro:GetFont(), 13, "")
 birthIntro:SetTextColor(0.88, 0.82, 0.72)
-birthIntro:SetText("你降生在艾泽拉斯，有些东西自你出生起便已注定。\n命运的骰子已经掷下，不可撤销，无法重来。")
+birthIntro:SetText(AP_L["FATE_TRAIT_INTRO1"] .. "\n" .. AP_L["FATE_TRAIT_INTRO2"])
 
 local birthResult = birthCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
 birthResult:SetPoint("TOP", birthIntro, "BOTTOM", 0, -14)
@@ -8178,13 +8233,18 @@ end
 local function RenderBirthTrait(trait)
     SetBirthTitle(true)
     birthDice:Show()
-    birthResult:SetText("你获得了【" .. trait.name .. "】")
+    local traitId = AP_DB.fate and ((birthMode == "second") and AP_DB.fate.secondBirthTrait
+        or AP_DB.fate.birthTrait)
+    local texts = AP_FateText and (AP_FateText[AP_LocaleCode] or AP_FateText.enUS)
+    local entry = texts and texts.traits and traitId and texts.traits[traitId]
+    local displayName = (AP_LocaleCode ~= "zhCN" and entry and entry[1]) or trait.name
+    birthResult:SetText(string.format(AP_L["FATE_BIRTH_RESULT"], displayName))
     birthResult:Show()
-    birthEffect:SetText("效果：" .. trait.effect)
+    birthEffect:SetText(AP_L["FATE_BIRTH_EFFECT_PREFIX"] .. trait.effect)
     birthEffect:Show()
-    birthFlavor:SetText(trait.text)
+    birthFlavor:SetText((AP_LocaleCode ~= "zhCN" and entry and entry[2]) or trait.text)
     birthFlavor:Show()
-    birthConfirm:SetText(trait.crippled and "我命由我不由天！" or "好的开始")
+    birthConfirm:SetText(trait.crippled and AP_L["FATE_BIRTH_CRIPPLED"] or AP_L["FATE_BIRTH_GOOD_START"])
     birthConfirm:Show()
     birthPhase = "done"
 end
@@ -8195,7 +8255,7 @@ local function RenderBirthAsk()
     birthResult:Hide()
     birthEffect:Hide()
     birthFlavor:Hide()
-    birthConfirm:SetText(birthMode == "second" and "逆天改命" or "算命")
+    birthConfirm:SetText(birthMode == "second" and AP_L["FATE_BIRTH_DEFY"] or AP_L["FATE_BIRTH_FORTUNE"])
     birthConfirm:Show()
     birthPhase = "ask"
 end
@@ -8232,7 +8292,7 @@ birthConfirm:SetScript("OnClick", function()
     birthConfirm:Hide()
     SetBirthTitle(true)
     birthDice:Show()
-    birthResult:SetText("命运正在掷下……")
+    birthResult:SetText(AP_L["FATE_BIRTH_ROLLING"])
     birthResult:Show()
     birthEffect:Hide()
     birthFlavor:Hide()
@@ -8265,12 +8325,12 @@ function AP_ShowBirthTraitCard(mode)
     local trait
     if birthMode == "second" then
         trait = AP_GetSecondBirthTrait and AP_GetSecondBirthTrait()
-        birthTitle:SetText("逆天改命")
-        birthIntro:SetText("第四十年，命运又写下了一行字。\n这一次，它会把你带向哪里？")
+        birthTitle:SetText(AP_L["FATE_BIRTH_TITLE_SECOND"])
+        birthIntro:SetText(AP_L["FATE_BIRTH_INTRO_SECOND"])
     else
         trait = AP_GetBirthTrait and AP_GetBirthTrait()
-        birthTitle:SetText("命中注定")
-        birthIntro:SetText("你降生在艾泽拉斯，有些东西自你出生起便已注定。\n命运的骰子已经掷下，不可撤销，无法重来。")
+        birthTitle:SetText(AP_L["FATE_TRAIT_TITLE"])
+        birthIntro:SetText(AP_L["FATE_TRAIT_INTRO1"] .. "\n" .. AP_L["FATE_TRAIT_INTRO2"])
     end
     if trait then
         RenderBirthTrait(trait)

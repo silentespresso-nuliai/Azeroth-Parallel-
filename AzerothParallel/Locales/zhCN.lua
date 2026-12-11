@@ -442,4 +442,25 @@ AP_Locales.zhCN = {
     -- --------------------------------------
     NETWORK_ENABLED = "姓名版互通已开启（小队/团队/公会）。",
     NETWORK_DISABLED = "姓名版互通已关闭，不再发送或接收数据。",
+
+    -- --------------------------------------
+    -- 命运抉择：头像提示与命中注定卡片
+    -- --------------------------------------
+    FATE_PORTRAIT_TITLE = "命运抉择",
+    FATE_PORTRAIT_PENDING = "左键：你有尚未抉择的命运点数",
+    FATE_PORTRAIT_NONE = "当前没有待选的命运点数",
+    FATE_PORTRAIT_HISTORY = "右键：显示你的命运抉择履历",
+    FATE_TRAIT_TITLE = "命中注定",
+    FATE_TRAIT_INTRO1 = "你降生在艾泽拉斯，有些东西自你出生起便已注定。",
+    FATE_TRAIT_INTRO2 = "命运的骰子已经掷下，不可撤销，无法重来。",
+    FATE_TRAIT_CLICK = "点击后按「算命」掀开命运。",
+    FATE_BIRTH_TITLE_SECOND = "逆天改命",
+    FATE_BIRTH_INTRO_SECOND = "第四十年，命运又写下了一行字。\n这一次，它会把你带向哪里？",
+    FATE_BIRTH_ROLLING = "命运正在掷下……",
+    FATE_BIRTH_RESULT = "你获得了【%s】",
+    FATE_BIRTH_EFFECT_PREFIX = "效果：",
+    FATE_BIRTH_FORTUNE = "算命",
+    FATE_BIRTH_DEFY = "逆天改命",
+    FATE_BIRTH_GOOD_START = "好的开始",
+    FATE_BIRTH_CRIPPLED = "我命由我不由天！",
 }

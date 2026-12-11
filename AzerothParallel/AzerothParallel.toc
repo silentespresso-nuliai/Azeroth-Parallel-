@@ -15,6 +15,7 @@ Locales\Locales.lua
 Locales\zhCN.lua
 Locales\enUS.lua
 Locales\FactionText_enUS.lua
+Locales\FateText_enUS.lua
 Core.lua
 Danmaku.lua
 CombatEntry.lua

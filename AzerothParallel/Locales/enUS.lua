@@ -441,4 +441,25 @@ AP_Locales.enUS = {
     -- --------------------------------------
     NETWORK_ENABLED = "RP name sharing enabled (party/raid/guild).",
     NETWORK_DISABLED = "RP name sharing disabled; no data will be sent or received.",
+
+    -- --------------------------------------
+    -- Fate: portrait tooltip and birth-trait card
+    -- --------------------------------------
+    FATE_PORTRAIT_TITLE = "Fate Choices",
+    FATE_PORTRAIT_PENDING = "Left-click: you have unspent fate points",
+    FATE_PORTRAIT_NONE = "No fate points available",
+    FATE_PORTRAIT_HISTORY = "Right-click: show your fate choice history",
+    FATE_TRAIT_TITLE = "Fated at Birth",
+    FATE_TRAIT_INTRO1 = "You were born in Azeroth, and some things were decided before your first breath.",
+    FATE_TRAIT_INTRO2 = "The dice of fate have been cast; they cannot be taken back or rolled again.",
+    FATE_TRAIT_CLICK = "Click, then choose Fortune to reveal your fate.",
+    FATE_BIRTH_TITLE_SECOND = "Defy Fate",
+    FATE_BIRTH_INTRO_SECOND = "In the fortieth year, fate wrote another line.\nWhere will it take you this time?",
+    FATE_BIRTH_ROLLING = "The dice of fate are rolling...",
+    FATE_BIRTH_RESULT = "You received [%s]",
+    FATE_BIRTH_EFFECT_PREFIX = "Effect: ",
+    FATE_BIRTH_FORTUNE = "Fortune",
+    FATE_BIRTH_DEFY = "Defy Fate",
+    FATE_BIRTH_GOOD_START = "A Good Start",
+    FATE_BIRTH_CRIPPLED = "I Make My Own Fate!",
 }
