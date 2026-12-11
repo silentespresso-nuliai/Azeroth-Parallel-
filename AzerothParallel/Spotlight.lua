@@ -279,7 +279,7 @@ end
 
 -- 显示名：流派名·特效名（特效没有名字时只用流派名）
 local function EffectFactionLabel(faction)
-    if not faction then return "已关闭" end
+    if not faction then return AP_L["SPOT_CORE_DISABLED"] end
     local classToken = AP_DB.flavor and AP_DB.flavor.currentClass
     local theme = AP_Aura and AP_Aura.GetTheme and AP_Aura.GetTheme(classToken, faction.id)
     if theme and theme.name and theme.name ~= "" then
@@ -321,7 +321,7 @@ local function GetDisplayName()
     if type(name) == "string" and name ~= "" and not IsSecret(name) then return name end
     local ok, unitName = pcall(UnitName, "player")
     if ok and type(unitName) == "string" then return unitName end
-    return "无名冒险者"
+    return AP_L["SPOT_OVERLAY_UNKNOWN_NAME"]
 end
 
 -- 把官方技能名换成“称谓典籍”里当前流派的专属称呼。
@@ -386,6 +386,17 @@ local function GetCoreDisplayLabel(officialName, fallback)
     local alias = AP_DB.spotlight.coreAlias
     if core and type(alias) == "string" and alias ~= "" then
         return alias
+    end
+    -- 英文环境不翻译流派别名，直接用客户端官方技能名；取不到就退回传入名字
+    if AP_LocaleCode ~= "zhCN" then
+        local spellID = AP_DB.spotlight.coreSpellID
+        if spellID and type(GetSpellInfo) == "function" then
+            local ok, localized = pcall(GetSpellInfo, spellID)
+            if ok and type(localized) == "string" and localized ~= "" and not IsSecret(localized) then
+                return localized
+            end
+        end
+        return officialName or fallback
     end
     return ResolveFactionAlias(officialName, fallback)
 end
@@ -571,7 +582,7 @@ mainText:SetText("")
 local subText = spot:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("BOTTOM", spot, "BOTTOM", 80, 16)
 subText:SetFont(subText:GetFont(), 12, "OUTLINE")
-subText:SetText("|cff888888—— 高 光 时 刻 ——|r")
+subText:SetText("|cff888888" .. AP_L["SPOT_OVERLAY_HEADER"] .. "|r")
 
 -- 速度线：纯色细条，每条约自己宽度向左滑动并淡出。
 -- 不用旋转贴图（WoW 的纯色纹理旋转后看不出形状），改用“多条错位细线”制造速度感。
@@ -795,8 +806,8 @@ local function ShowHighlight(name, label, classToken, unitToken, soundKind, imag
     -- 名字和技能短名都会直接拼进 FontString，先清一遍，防止存档里的奇怪字符破坏排版
     name = Sanitize(name, 40)
     label = Sanitize(label, 20)
-    if name == "" then name = "无名冒险者" end
-    if label == "" then label = "爆发" end
+    if name == "" then name = AP_L["SPOT_OVERLAY_UNKNOWN_NAME"] end
+    if label == "" then label = AP_L["SPOT_CORE_FALLBACK_LABEL"] end
 
     local color = ClassColor(classToken)
     -- 自己触发/试放时用当前流派的主题色；远程队友保持职业色
@@ -829,7 +840,7 @@ local function ShowHighlight(name, label, classToken, unitToken, soundKind, imag
     else
         portraitImage:Hide()
     end
-    mainText:SetText("【" .. name .. "】开启了\n" .. hex .. label .. "|r！")
+    mainText:SetText(string.format(AP_L["SPOT_OVERLAY_MAIN"], name, hex .. label .. "|r"))
 
     -- 先显示再淡入，避免上一轮的淡出把新内容吃成透明
     -- 这里必须把上一轮的淡出动画也停掉，否则它会继续把 alpha 拉向 0
@@ -1038,7 +1049,7 @@ local function ShowRemoteHighlight(name, label, classToken, unitToken, forcedInd
         end
     end
 
-    slot.text:SetText("【" .. name .. "】\n开启了 " .. HexCode(color) .. label .. "|r！")
+    slot.text:SetText(string.format(AP_L["SPOT_OVERLAY_SLOT"], name, HexCode(color) .. label .. "|r"))
     slot.frame:SetAlpha(1)
     slot.frame:Show()
 
@@ -1381,7 +1392,7 @@ if panel and panel.LeftPage and panel.RightPage then
     chooseIntro:SetSpacing(4)
     chooseIntro:SetFont(chooseIntro:GetFont(), 15, "")
     chooseIntro:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    chooseIntro:SetText("|cff8c261a选择一个核心技能长期培养|r\n|cff6b5a45熟练度越高，高光解锁的功能越多；数据与「称谓典籍」共用。|r")
+    chooseIntro:SetText(AP_L["SPOT_CORE_CHOOSE_INTRO"])
 
     local chooseScroll = CreateFrame("ScrollFrame", nil, chooseFrame, "UIPanelScrollFrameTemplate")
     chooseScroll:SetPoint("TOPLEFT", chooseFrame, "TOPLEFT", 30, -118)
@@ -1395,7 +1406,7 @@ if panel and panel.LeftPage and panel.RightPage then
     chooseEmpty:SetPoint("TOP", chooseFrame, "TOP", 0, -200)
     chooseEmpty:SetFont(chooseEmpty:GetFont(), 14, "")
     chooseEmpty:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
-    chooseEmpty:SetText("当前流派的词条里没有可培养的技能。")
+    chooseEmpty:SetText(AP_L["SPOT_CORE_CHOOSE_EMPTY"])
     chooseEmpty:Hide()
 
     -- 核心技能候选过滤：去掉 1 级初始技能、被动/buff、种族技能。
@@ -1564,7 +1575,7 @@ if panel and panel.LeftPage and panel.RightPage then
     coreName:SetJustifyH("CENTER")
     coreName:SetFont(coreName:GetFont(), 28, "OUTLINE")
     coreName:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    coreName:SetText("核心技能")
+    coreName:SetText(AP_L["SPOT_CORE_NAME"])
 
     local classIcon = coreFrame:CreateTexture(nil, "OVERLAY")
     classIcon:SetSize(26, 26)
@@ -1686,7 +1697,7 @@ if panel and panel.LeftPage and panel.RightPage then
     local descEditBtn = CreateFrame("Button", nil, descCard, "UIPanelButtonTemplate")
     descEditBtn:SetSize(22, 20)
     descEditBtn:SetPoint("TOPRIGHT", descCard, "TOPRIGHT", 0, -2)
-    descEditBtn:SetText("改")
+    descEditBtn:SetText(AP_L["SPOT_CORE_EDIT"])
     local descEditText = descEditBtn:GetFontString()
     if descEditText then descEditText:SetFont(descEditText:GetFont(), 10, "") end
 
@@ -1756,7 +1767,7 @@ if panel and panel.LeftPage and panel.RightPage then
     unlockTitle:SetPoint("TOPLEFT", coreFrame, "TOPLEFT", 30, -344)
     unlockTitle:SetFont(unlockTitle:GetFont(), 13, "")
     unlockTitle:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
-    unlockTitle:SetText("等级解锁")
+    unlockTitle:SetText(AP_L["SPOT_CORE_UNLOCK_TITLE"])
 
     local unlockText = coreFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     unlockText:SetPoint("TOPLEFT", coreFrame, "TOPLEFT", 30, -366)
@@ -1873,17 +1884,17 @@ if panel and panel.LeftPage and panel.RightPage then
 
     -- ---------- 右页：等级操作 + 两个总设置 ----------
     local function EnableText()
-        return AP_DB.spotlight.enabled and "已开启" or "已关闭"
+        return AP_DB.spotlight.enabled and AP_L["SPOT_CORE_ENABLED"] or AP_L["SPOT_CORE_DISABLED"]
     end
     local function ScopeText()
-        return AP_DB.spotlight.groupOnly and "仅组队 / 团队" or "所有人"
+        return AP_DB.spotlight.groupOnly and AP_L["SPOT_CORE_SCOPE_GROUP"] or AP_L["SPOT_CORE_SCOPE_ALL"]
     end
 
-    local soundNames = { "随机", "sound1.ogg", "sound2.ogg", "sound3.ogg" }
+    local soundNames = { AP_L["SPOT_CORE_SOUND_RANDOM"], "sound1.ogg", "sound2.ogg", "sound3.ogg" }
     local function SoundButtonText()
         local index = AP_DB.spotlight.soundIndex or 0
-        if index == -1 then return "已关闭" end
-        return soundNames[index + 1] or "随机"
+        if index == -1 then return AP_L["SPOT_CORE_DISABLED"] end
+        return soundNames[index + 1] or AP_L["SPOT_CORE_SOUND_RANDOM"]
     end
     local function CycleSound()
         if GetCoreLevel() < 30 then return end
@@ -1951,7 +1962,7 @@ if panel and panel.LeftPage and panel.RightPage then
     aliasLabel:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -114)
     aliasLabel:SetFont(aliasLabel:GetFont(), 14, "")
     aliasLabel:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    aliasLabel:SetText("15 级 · 修改核心技能名字")
+    aliasLabel:SetText(AP_L["SPOT_CORE_ALIAS_LABEL"])
 
     local aliasInput = CreateFrame("EditBox", nil, right, "BackdropTemplate")
     aliasInput:SetSize(150, 28)
@@ -1978,9 +1989,10 @@ if panel and panel.LeftPage and panel.RightPage then
         aliasInput:SetText(value)
         aliasInput:SetCursorPosition(0)   -- 失焦后从开头显示，不要停在末尾
         if value ~= old then
-            print("|cffffd700[AP]|r 核心技能名字已保存：" .. (value ~= "" and value or "（已清除）"))
+            print("|cffffd700[AP]|r " .. string.format(AP_L["SPOT_CORE_ALIAS_PRINT"],
+                value ~= "" and value or AP_L["SPOT_CORE_ALIAS_CLEARED"]))
         end
-        aliasSavedText:SetText("已保存")
+        aliasSavedText:SetText(AP_L["SPOT_CORE_ALIAS_SAVED"])
         ClearAliasCache()
         RefreshCoreUI()
     end
@@ -1999,20 +2011,20 @@ if panel and panel.LeftPage and panel.RightPage then
     aliasInput:SetScript("OnEditFocusGained", function() aliasSavedText:SetText("") end)
 
     -- ---------- 20 级：高光时刻总开关 ----------
-    local highLightValue, highLightRowBtn = MakeToggleRow(right, "20 级 · 高光时刻", -176,
+    local highLightValue, highLightRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_HIGHLIGHT_ROW"], -176,
         EnableText, function()
             AP_DB.spotlight.enabled = not AP_DB.spotlight.enabled
         end)
 
     -- ---------- 30 级：本地音效 ----------
-    local soundValue, soundRowBtn = MakeToggleRow(right, "30 级 · 本地音效", -220,
+    local soundValue, soundRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_SOUND_ROW"], -220,
         SoundButtonText, CycleSound)
     soundRowBtn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("本地高光音效", 1, 0.82, 0.2)
-        GameTooltip:AddLine("文件放在 AzerothParallel\\Media\\sounds\\ 下", 1, 1, 1)
+        GameTooltip:AddLine(AP_L["SPOT_CORE_SOUND_TOOLTIP_TITLE"], 1, 0.82, 0.2)
+        GameTooltip:AddLine(AP_L["SPOT_CORE_SOUND_TOOLTIP_PATH"], 1, 1, 1)
         GameTooltip:AddLine("sound1.ogg / sound2.ogg / sound3.ogg", 1, 1, 1)
-        GameTooltip:AddLine("点击切换；30 级解锁", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine(AP_L["SPOT_CORE_SOUND_TOOLTIP_CLICK"], 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     soundRowBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2020,24 +2032,24 @@ if panel and panel.LeftPage and panel.RightPage then
     -- ---------- 40 级：流派施放特效 ----------
     local function AuraText()
         if not (AP_Aura and AP_Aura.IsUnlocked and AP_Aura.IsUnlocked()) then
-            return "未解锁"
+            return AP_L["SPOT_CORE_UNLOCKED"]
         end
-        return (AP_Aura.IsEnabled and AP_Aura.IsEnabled()) and "已开启" or "已关闭"
+        return (AP_Aura.IsEnabled and AP_Aura.IsEnabled()) and AP_L["SPOT_CORE_ENABLED"] or AP_L["SPOT_CORE_DISABLED"]
     end
 
-    local auraValue, auraRowBtn = MakeToggleRow(right, "40 级 · 施放特效", -262,
+    local auraValue, auraRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_AURA_ROW"], -262,
         AuraText, function()
             if AP_Aura and AP_Aura.Toggle then AP_Aura.Toggle() end
         end)
 
     local function HeadAuraText()
         if not (AP_HeadAura and AP_HeadAura.IsUnlocked and AP_HeadAura.IsUnlocked()) then
-            return "未解锁"
+            return AP_L["SPOT_CORE_UNLOCKED"]
         end
-        return (AP_HeadAura.IsEnabled and AP_HeadAura.IsEnabled()) and "已开启" or "已关闭"
+        return (AP_HeadAura.IsEnabled and AP_HeadAura.IsEnabled()) and AP_L["SPOT_CORE_ENABLED"] or AP_L["SPOT_CORE_DISABLED"]
     end
 
-    local headAuraValue, headAuraRowBtn = MakeToggleRow(right, "50 级 · 头顶特效", -304,
+    local headAuraValue, headAuraRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_HEADAURA_ROW"], -304,
         HeadAuraText, function()
             if AP_HeadAura and AP_HeadAura.Toggle then AP_HeadAura.Toggle() end
         end)
@@ -2046,7 +2058,7 @@ if panel and panel.LeftPage and panel.RightPage then
     -- 兼修只是多开一个流派的声望，称谓和身份不变；这里决定 40/50 特效用谁的风格
     local function EffectFactionText()
         local selected = GetSelectedEffectFaction()
-        if not selected then return "已关闭" end
+        if not selected then return AP_L["SPOT_CORE_DISABLED"] end
         for _, f in ipairs(GetEffectFactionOptions()) do
             if f.id == selected then return EffectFactionLabel(f) end
         end
@@ -2073,18 +2085,18 @@ if panel and panel.LeftPage and panel.RightPage then
         AP_DB.spotlight.coreEffectFaction = nextID
     end
 
-    local effectFactionValue, effectFactionRowBtn = MakeToggleRow(right, "核心特效", -346,
+    local effectFactionValue, effectFactionRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_EFFECT_ROW"], -346,
         EffectFactionText, CycleEffectFaction)
 
     -- ---------- 触发范围 / 释放间隔 ----------
-    local scopeValue, scopeRowBtn = MakeToggleRow(right, "触发范围", -30, ScopeText, function()
+    local scopeValue, scopeRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_SCOPE_ROW"], -30, ScopeText, function()
         AP_DB.spotlight.groupOnly = not AP_DB.spotlight.groupOnly
     end)
 
     local function CooldownText()
         local minutes = AP_DB.spotlight.cooldownMinutes or 1
-        if minutes <= 0 then return "无限制" end
-        return minutes .. " 分钟"
+        if minutes <= 0 then return AP_L["SPOT_CORE_COOLDOWN_UNLIMITED"] end
+        return string.format(AP_L["SPOT_CORE_COOLDOWN_LIMITED"], minutes)
     end
     local function CycleCooldown()
         local value = (AP_DB.spotlight.cooldownMinutes or 1) + 1
@@ -2092,7 +2104,7 @@ if panel and panel.LeftPage and panel.RightPage then
         AP_DB.spotlight.cooldownMinutes = value
     end
 
-    local cooldownValue, cooldownRowBtn = MakeToggleRow(right, "释放间隔", -62,
+    local cooldownValue, cooldownRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_COOLDOWN_ROW"], -62,
         CooldownText, CycleCooldown)
 
     -- ---------- 视图刷新 ----------
@@ -2125,7 +2137,13 @@ if panel and panel.LeftPage and panel.RightPage then
                 btn.term = term
                 -- 扫描不到 ID 时按技能名再查一次，保证选完就能显示技能原图标
                 btn.spellID = (info and info.spellID) or TrySpellIDByName(term.official)
-                btn:SetText((term.alias or term.official) .. "（" .. term.official .. "）")
+                if AP_LocaleCode == "zhCN" then
+                    btn:SetText((term.alias or term.official) .. "（" .. term.official .. "）")
+                else
+                    -- 英文环境不显示流派别名；优先用客户端官方技能名
+                    local label = btn.spellID and FetchSpellName(btn.spellID) or term.official
+                    btn:SetText(label)
+                end
                 btn:Show()
             else
                 btn.term = nil
@@ -2165,12 +2183,18 @@ if panel and panel.LeftPage and panel.RightPage then
             maxProf = math.max(5, playerLevel * 5)
         end
 
-        local displayName = ResolveFactionAlias(official, official) or official
+        local displayName
+        if AP_LocaleCode == "zhCN" then
+            displayName = ResolveFactionAlias(official, official) or official
+        else
+            -- 英文环境不翻译流派别名，直接用客户端官方技能名
+            displayName = FetchSpellName(AP_DB.spotlight.coreSpellID) or official
+        end
         if (AP_DB.spotlight.coreAlias or "") ~= "" then
             displayName = AP_DB.spotlight.coreAlias
         end
         coreName:SetText("【" .. displayName .. "】")
-        coreLevelText:SetText("核心 Lv." .. level .. " / 50    熟练度 " .. points .. "/" .. maxProf)
+        coreLevelText:SetText(string.format(AP_L["SPOT_CORE_LEVEL"], level, points, maxProf))
         -- 球池：等级决定液面高度，职业/流派色决定液体颜色
         local orbColorR, orbColorG, orbColorB = GetCoreThemeColor()
         SetOrbLevel(level, orbColorR, orbColorG, orbColorB)
@@ -2196,7 +2220,7 @@ if panel and panel.LeftPage and panel.RightPage then
             descLabel:Show()
             descEditBtn:Show()
             if descText == "" then
-                descLabel:SetText("还没有对当前核心技能进行描述。")
+                descLabel:SetText(AP_L["SPOT_CORE_DESC_EMPTY"])
                 descLabel:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
             else
                 descLabel:SetText(descText)
@@ -2212,29 +2236,24 @@ if panel and panel.LeftPage and panel.RightPage then
         classIcon:SetPoint("RIGHT", coreName, "CENTER", -nameWidth / 2 - 8, 0)
 
         local function LevelState(n)
-            if level >= n then return "|cff3f6b2e已解锁|r" end
-            return "|cff8c261a还需 " .. (n - level) .. " 级|r"
+            if level >= n then return AP_L["SPOT_CORE_LEVEL_UNLOCKED"] end
+            return string.format(AP_L["SPOT_CORE_LEVEL_REMAIN"], n - level)
         end
-        unlockText:SetText(
-            "15 级 · 修改核心技能名字    " .. LevelState(15) .. "\n" ..
-            "20 级 · 高光时刻    " .. LevelState(20) .. "\n" ..
-            "30 级 · 本地音效    " .. LevelState(30) .. "\n" ..
-            "40 级 · 施放特效    " .. LevelState(40) .. "\n" ..
-            "50 级 · 头顶特效    " .. LevelState(50)
-        )
+        unlockText:SetText(string.format(AP_L["SPOT_CORE_UNLOCK_LINES"],
+            LevelState(15), LevelState(20), LevelState(30), LevelState(40), LevelState(50)))
 
         local showAlias = level >= 15
         if showAlias then
             aliasLabel:Show()
             aliasInput:Show()
             aliasSavedText:Show()
-            aliasLabel:SetText("15 级 · 修改核心技能名字")
+            aliasLabel:SetText(AP_L["SPOT_CORE_ALIAS_LABEL"])
             if not aliasInput:HasFocus() then
                 aliasInput:SetText(AP_DB.spotlight.coreAlias or "")
                 aliasInput:SetCursorPosition(0)
             end
             if (AP_DB.spotlight.coreAlias or "") ~= "" then
-                aliasSavedText:SetText("已保存")
+                aliasSavedText:SetText(AP_L["SPOT_CORE_ALIAS_SAVED"])
             else
                 aliasSavedText:SetText("")
             end
@@ -2275,9 +2294,9 @@ if panel and panel.LeftPage and panel.RightPage then
 
     -- 重练：清空该技能的熟练度和核心技能选择
     StaticPopupDialogs["AP_SPOTLIGHT_RESET_CORE"] = {
-        text = "确定重练「%s」吗？\n\n该技能的熟练度会全部清零，核心技能选择也会解除。",
-        button1 = "重练",
-        button2 = "取消",
+        text = AP_L["SPOT_CORE_RESET_CONFIRM"],
+        button1 = AP_L["SPOT_CORE_RESET"],
+        button2 = AP_L["SPOT_CORE_CANCEL"],
         OnAccept = function()
             EnsureDB()
             local official = GetCoreSpellName()
@@ -2313,11 +2332,11 @@ if panel and panel.LeftPage and panel.RightPage then
     previewBtn = CreateFrame("Button", nil, left, "UIPanelButtonTemplate")
     previewBtn:SetSize(150, 30)
     previewBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 30, 40)
-    previewBtn:SetText("试放我的高光")
+    previewBtn:SetText(AP_L["SPOT_CORE_PREVIEW"])
     previewBtn:SetScript("OnClick", function()
         local level = GetCoreLevel()
         if level < 20 then
-            print("|cffffd700[AP]|r 核心技能到 20 级才能试放高光。")
+            print("|cffffd700[AP]|r " .. AP_L["SPOT_CORE_PREVIEW_LOCKED"])
             return
         end
 
@@ -2332,7 +2351,7 @@ if panel and panel.LeftPage and panel.RightPage then
         else
             local list = SPELL_DATA[classToken]
             local info = list and list[1]
-            label = info and info.label or "爆发"
+            label = info and info.label or AP_L["SPOT_CORE_FALLBACK_LABEL"]
             official = info and info.official
             previewID = info and info.id
         end
@@ -2358,7 +2377,7 @@ if panel and panel.LeftPage and panel.RightPage then
         local function ShowTeammate(n, delay)
             After(delay, function()
                 local idx = order[n - 1] or 5
-                ShowRemoteHighlight("试放队友 " .. n, displayLabel, classToken, nil, idx)
+                ShowRemoteHighlight(string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], n), displayLabel, classToken, nil, idx)
                 PlaySpotSound("EPIC", true)
             end)
         end
@@ -2366,7 +2385,7 @@ if panel and panel.LeftPage and panel.RightPage then
         ShowTeammate(3, 1.8)
         ShowTeammate(4, 2.7)
         After(3.6, function()
-            ShowRemoteHighlight("阿尔萨斯", "去死吧，父亲", "DEATHKNIGHT", nil, 5)
+            ShowRemoteHighlight(AP_L["SPOT_OVERLAY_EGG_NAME"], AP_L["SPOT_OVERLAY_EGG_LABEL"], "DEATHKNIGHT", nil, 5)
             PlaySpotSound("EPIC", true)
         end)
         After(6.5, function()
@@ -2381,11 +2400,11 @@ if panel and panel.LeftPage and panel.RightPage then
     posBtn:SetSize(140, 28)
     posBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 192, 41)
     posBtn:SetFrameLevel(left:GetFrameLevel() + 30)
-    posBtn:SetText(AP_DB.spotlight.position == "TOPLEFT" and "位置：左上" or "位置：右上")
+    posBtn:SetText(AP_DB.spotlight.position == "TOPLEFT" and AP_L["SPOT_CORE_POS_LEFT"] or AP_L["SPOT_CORE_POS_RIGHT"])
     posBtn:SetScript("OnClick", function(self)
         AP_DB.spotlight.position = (AP_DB.spotlight.position == "TOPLEFT") and "TOPRIGHT" or "TOPLEFT"
         ApplyPosition()
-        self:SetText(AP_DB.spotlight.position == "TOPLEFT" and "位置：左上" or "位置：右上")
+        self:SetText(AP_DB.spotlight.position == "TOPLEFT" and AP_L["SPOT_CORE_POS_LEFT"] or AP_L["SPOT_CORE_POS_RIGHT"])
     end)
 
     -- 两个按钮创建完成后再刷一次，决定未选核心技能时是否隐藏
@@ -2396,13 +2415,13 @@ if panel and panel.LeftPage and panel.RightPage then
     rightTitle:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -30)
     rightTitle:SetFont(rightTitle:GetFont(), 22, "")
     rightTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    rightTitle:SetText("核心技能与触发")
+    rightTitle:SetText(AP_L["SPOT_CORE_RIGHT_TITLE"])
 
     local hint = right:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     hint:SetPoint("TOPLEFT", rightTitle, "BOTTOMLEFT", 0, -10)
     hint:SetFont(hint:GetFont(), 13, "")
     hint:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
-    hint:SetText("|cff6b5a45左页选定核心技能后，只会响应那一个技能|r")
+    hint:SetText(AP_L["SPOT_CORE_RIGHT_HINT"])
 
     local listText = right:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     listText:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -105)
@@ -2417,12 +2436,25 @@ if panel and panel.LeftPage and panel.RightPage then
     listText:Hide()
     listText:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 
+    -- 英文客户端提示：核心页英文化仍在开发中，部分技能名暂时还是中文
+    local wipNotice = right:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    wipNotice:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 30, 14)
+    wipNotice:SetWidth(340)
+    wipNotice:SetJustifyH("LEFT")
+    wipNotice:SetSpacing(3)
+    wipNotice:SetFont(wipNotice:GetFont(), 12, "")
+    wipNotice:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
+    if AP_LocaleCode ~= "zhCN" then
+        wipNotice:SetText(AP_L["SPOT_CORE_ENGLISH_WIP"])
+    else
+        wipNotice:Hide()
+    end
+
     RefreshSkillList = function()
         -- 自定义大招优先：开了自定义就只显示这一条，避免玩家以为默认表也在生效
         local custom = GetCustomSpell()
         if custom then
-            listText:SetText("|cff8c261a核心技能培养中|r\n\n只会响应这一个技能：\n|cff3a2414"
-                .. custom .. "|r\n\n|cff6b5a45想换技能，请在左页点「×」重练。|r")
+            listText:SetText(string.format(AP_L["SPOT_CORE_LIST_CUSTOM"], custom))
             return
         end
 
@@ -2437,7 +2469,7 @@ if panel and panel.LeftPage and panel.RightPage then
             end
         end
         if #lines == 0 then
-            listText:SetText("|cff6b5a45当前职业还没有配置高光技能。|r")
+            listText:SetText(AP_L["SPOT_CORE_LIST_EMPTY"])
         else
             listText:SetText(table.concat(lines, "\n"))
         end
@@ -2481,7 +2513,7 @@ AP_Spotlight = {
         EnsureDB()
         local official = GetCoreSpellName()
         if not official then
-            print("|cffffd700[AP]|r 请先在「核心奥义」左页选择一个核心技能。")
+            print("|cffffd700[AP]|r " .. AP_L["SPOT_CORE_NEED_SELECT"])
             return
         end
         AP_DB.flavor = AP_DB.flavor or {}
@@ -2494,11 +2526,12 @@ AP_Spotlight = {
             local previewData = AP_FlavorManager and AP_FlavorManager.GetPreviewFactionData()
             if previewData then AP_FlavorUI.RefreshSpellBook(previewData) end
         end
-        print("|cffffd700[AP]|r「" .. official .. "」熟练度：" .. value)
+        print("|cffffd700[AP]|r " .. string.format(AP_L["SPOT_CORE_PROF_VALUE"], official, value))
     end,
     -- /AP spotlog 会调用这个开关；只影响聊天框里的调试输出，不影响正常触发
     ToggleDebug = function()
         debugEnabled = not debugEnabled
-        print("|cffffd700[AP]|r 高光调试日志：" .. (debugEnabled and "已开启" or "已关闭"))
+        print("|cffffd700[AP]|r " .. string.format(AP_L["SPOT_CORE_DEBUG_TOGGLED"],
+            debugEnabled and AP_L["SPOT_CORE_ENABLED"] or AP_L["SPOT_CORE_DISABLED"]))
     end,
 }
