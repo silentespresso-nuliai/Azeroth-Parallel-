@@ -24,7 +24,7 @@ globals = {
     "AP_GetRaceBaseAttributes", "AP_GetSecondBirthTrait",
     "AP_GetSettingsTab", "AP_HasNeutralFaction", "AP_HeadAura",
     "AP_HideWeaponQuestCards", "AP_IsCrippledTrait", "AP_IsNeutralFactionID",
-    "AP_L", "AP_LocaleCode", "AP_Locales",
+    "AP_L", "AP_LocaleCode", "AP_Locales", "AP_FactionText",
     "AP_MainFrame", "AP_Nameplate", "AP_Network", "AP_OptionsMinimapCheck",
     "AP_Panels", "AP_PeersSettingsPage", "AP_PeersUI",
     "AP_RefreshBirthTraitBox", "AP_RefreshCoreEffectChoice",

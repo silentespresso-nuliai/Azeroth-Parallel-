@@ -52,6 +52,25 @@ end
 -- 这里保留同名局部引用，下面所有逻辑和 UI 代码不需要改。
 local FlavorData = AP_FlavorData
 
+-- ------------------------------------------
+-- 英文流派介绍：
+--   Locales/FactionText_enUS.lua 提供英文名与正文；没有译文的流派回退 Data.lua 中文原文。
+--   第一行是“英文流派名 + 职业后缀”，后面空一行再接四段正文。
+-- ------------------------------------------
+local function GetFactionIntroText(classToken, factionData)
+    local localized = AP_FactionText and AP_FactionText[AP_LocaleCode]
+    local byClass = localized and localized[classToken]
+    local entry = byClass and factionData and byClass[factionData.id]
+    if entry and entry.description and entry.description ~= "" then
+        local title = entry.name
+        if title and title ~= "" then
+            return "|cff8c261a" .. title .. "|r\n\n" .. entry.description
+        end
+        return entry.description
+    end
+    return (factionData and factionData.description) or ""
+end
+
 -- 所有职业流派对所有角色开放；跨阵营选择会走“异类”确认，并在成长上减半。
 
 -- 书页是浅色羊皮纸，正文要用深色“墨水”才能看清。
@@ -2643,7 +2662,7 @@ function UI.Refresh()
     end
 
     badgeIcon:SetTexture(previewData.icon or FALLBACK_ICON)
-    descText:SetText(previewData.description or "")
+    descText:SetText(GetFactionIntroText(AP_DB.flavor.previewClass, previewData))
     scrollChild:SetHeight(descText:GetStringHeight() + 40)
 
     -- 切换到不同流派时，说明文字滚回顶部（声望变化触发的刷新不重置）
