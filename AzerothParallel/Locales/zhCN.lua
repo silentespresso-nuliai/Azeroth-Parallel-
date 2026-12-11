@@ -97,4 +97,34 @@ AP_Locales.zhCN = {
     MSG_RESET_DONE = "已清空当前角色的命运抉择、出生资质、职业流派和核心培养数据。",
     MSG_BRAND_CURRENT = "当前作者区块签名：",
     MSG_BRAND_EXPECTED = "期望签名：",
+
+    -- --------------------------------------
+    -- 设定页右缘子书签
+    -- --------------------------------------
+    SETTINGS_TAB_FATE = "命运抉择",
+    SETTINGS_TAB_DANMAKU = "聊天弹幕",
+    SETTINGS_TAB_EMOTE = "表情动作",
+    SETTINGS_TAB_PEERS = "奇遇社交",
+
+    -- --------------------------------------
+    -- 聊天弹幕分页
+    -- --------------------------------------
+    DANMAKU_TITLE = "聊天弹幕",
+    DANMAKU_CHANNELS_TITLE = "频道过滤",
+    DANMAKU_CHANNEL_SAY = "说 (/s)",
+    DANMAKU_CHANNEL_YELL = "喊 (/y)",
+    DANMAKU_CHANNEL_PARTY = "小队 (/p)",
+    DANMAKU_CHANNEL_RAID = "团队 (/ra)",
+    DANMAKU_CHANNEL_CHANNEL = "频道 (/1, /2)",
+    DANMAKU_CHANNEL_WHISPER = "密语",
+    DANMAKU_CHANNEL_GUILD = "公会 (/g)",
+    DANMAKU_PARAMS_TITLE = "参数",
+    DANMAKU_SPEED_FAST = "快(5s)",
+    DANMAKU_SPEED_SLOW = "慢(30s)",
+    DANMAKU_SPEED_LABEL = "飞行时间 (秒)",
+    DANMAKU_SIZE_SMALL = "小",
+    DANMAKU_SIZE_LARGE = "大",
+    DANMAKU_SIZE_LABEL = "字体大小",
+    DANMAKU_TIP = "提示：调节滑块立即生效。",
+    DANMAKU_UNKNOWN_AUTHOR = "未知",
 }

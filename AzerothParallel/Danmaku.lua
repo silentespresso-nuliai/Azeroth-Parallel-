@@ -63,7 +63,7 @@ local function CreateDanmaku(text, author, chatType, languageName)
 
     local langPrefix = ""
     if languageName and languageName ~= "" then langPrefix = "[" .. languageName .. "] " end
-    local displayAuthor = author or "未知"
+    local displayAuthor = author or AP_L["DANMAKU_UNKNOWN_AUTHOR"]
 
     danmaku:SetText(colorPrefix .. langPrefix .. displayAuthor .. ": " .. text .. "|r")
     danmaku:SetJustifyH("LEFT")
@@ -287,10 +287,10 @@ end
 
 -- 四个子书签，从上到下：命运抉择、聊天弹幕、表情动作、奇遇社交
 local subTabDefs = {
-    { key = "fate",    label = "命运抉择", color = { 0.48, 0.28, 0.66 } }, -- 紫
-    { key = "danmaku", label = "聊天弹幕", color = { 0.92, 0.50, 0.18 } }, -- 橙
-    { key = "emote",   label = "表情动作", color = { 0.88, 0.72, 0.30 } }, -- 金
-    { key = "peers",   label = "奇遇社交", color = { 0.34, 0.52, 0.78 } }, -- 蓝
+    { key = "fate",    label = AP_L["SETTINGS_TAB_FATE"], color = { 0.48, 0.28, 0.66 } }, -- 紫
+    { key = "danmaku", label = AP_L["SETTINGS_TAB_DANMAKU"], color = { 0.92, 0.50, 0.18 } }, -- 橙
+    { key = "emote",   label = AP_L["SETTINGS_TAB_EMOTE"], color = { 0.88, 0.72, 0.30 } }, -- 金
+    { key = "peers",   label = AP_L["SETTINGS_TAB_PEERS"], color = { 0.34, 0.52, 0.78 } }, -- 蓝
 }
 for i, def in ipairs(subTabDefs) do
     NewSubRibbon(def.key, def.label, def.color, -(SUB_Y0 + (i - 1) * SUB_STEP))
@@ -328,28 +328,28 @@ AP_CloseDanmakuSettings = function() end
 local entryBtn = CreateFrame("Button", nil, settingPanel.LeftPage, "UIPanelButtonTemplate")
 entryBtn:SetSize(200, 36)
 entryBtn:SetPoint("CENTER", settingPanel.LeftPage, "CENTER", 0, 40)
-entryBtn:SetText("聊天弹幕")
+entryBtn:SetText(AP_L["DANMAKU_TITLE"])
 entryBtn:SetScript("OnClick", function() SelectRightTab("danmaku") end)
 AP_RegisterSettingsEntry(entryBtn)
 
 -- ---------- 聊天弹幕分页内容 ----------
 local dmTitle = danmakuRightPage:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
 dmTitle:SetPoint("TOPLEFT", danmakuRightPage, "TOPLEFT", 30, -2)
-dmTitle:SetText("聊天弹幕")
+dmTitle:SetText(AP_L["DANMAKU_TITLE"])
 dmTitle:SetFont(dmTitle:GetFont(), 20, "")
 dmTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 
 local channelsTitle = danmakuRightPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 channelsTitle:SetPoint("TOPLEFT", danmakuRightPage, "TOPLEFT", 30, -36)
-channelsTitle:SetText("频道过滤")
+channelsTitle:SetText(AP_L["DANMAKU_CHANNELS_TITLE"])
 channelsTitle:SetFont(channelsTitle:GetFont(), 14, "")
 channelsTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 
 local channelsList = {
-    { key = "SAY", name = "说 (/s)" }, { key = "YELL", name = "喊 (/y)" },
-    { key = "PARTY", name = "小队 (/p)" }, { key = "RAID", name = "团队 (/ra)" },
-    { key = "CHANNEL", name = "频道 (/1, /2)" }, { key = "WHISPER", name = "密语" },
-    { key = "GUILD", name = "公会 (/g)" },
+    { key = "SAY", name = AP_L["DANMAKU_CHANNEL_SAY"] }, { key = "YELL", name = AP_L["DANMAKU_CHANNEL_YELL"] },
+    { key = "PARTY", name = AP_L["DANMAKU_CHANNEL_PARTY"] }, { key = "RAID", name = AP_L["DANMAKU_CHANNEL_RAID"] },
+    { key = "CHANNEL", name = AP_L["DANMAKU_CHANNEL_CHANNEL"] }, { key = "WHISPER", name = AP_L["DANMAKU_CHANNEL_WHISPER"] },
+    { key = "GUILD", name = AP_L["DANMAKU_CHANNEL_GUILD"] },
 }
 
 for i, chan in ipairs(channelsList) do
@@ -364,7 +364,7 @@ end
 
 local paramTitle = danmakuRightPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 paramTitle:SetPoint("TOPLEFT", danmakuRightPage, "TOPLEFT", 30, -276)
-paramTitle:SetText("参数")
+paramTitle:SetText(AP_L["DANMAKU_PARAMS_TITLE"])
 paramTitle:SetFont(paramTitle:GetFont(), 14, "")
 paramTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 
@@ -374,9 +374,9 @@ sliderSpeed:SetWidth(300)
 sliderSpeed:SetMinMaxValues(5, 30)
 sliderSpeed:SetValueStep(1)
 sliderSpeed:SetObeyStepOnDrag(true)
-_G[sliderSpeed:GetName() .. "Low"]:SetText("快(5s)")
-_G[sliderSpeed:GetName() .. "High"]:SetText("慢(30s)")
-_G[sliderSpeed:GetName() .. "Text"]:SetText("飞行时间 (秒)")
+_G[sliderSpeed:GetName() .. "Low"]:SetText(AP_L["DANMAKU_SPEED_FAST"])
+_G[sliderSpeed:GetName() .. "High"]:SetText(AP_L["DANMAKU_SPEED_SLOW"])
+_G[sliderSpeed:GetName() .. "Text"]:SetText(AP_L["DANMAKU_SPEED_LABEL"])
 _G[sliderSpeed:GetName() .. "Text"]:SetFont(_G[sliderSpeed:GetName() .. "Text"]:GetFont(), 15, "")
 for _, suffix in ipairs({ "Low", "High", "Text" }) do
     local fs = _G[sliderSpeed:GetName() .. suffix]
@@ -393,9 +393,9 @@ sliderSize:SetWidth(300)
 sliderSize:SetMinMaxValues(10, 40)
 sliderSize:SetValueStep(2)
 sliderSize:SetObeyStepOnDrag(true)
-_G[sliderSize:GetName() .. "Low"]:SetText("小")
-_G[sliderSize:GetName() .. "High"]:SetText("大")
-_G[sliderSize:GetName() .. "Text"]:SetText("字体大小")
+_G[sliderSize:GetName() .. "Low"]:SetText(AP_L["DANMAKU_SIZE_SMALL"])
+_G[sliderSize:GetName() .. "High"]:SetText(AP_L["DANMAKU_SIZE_LARGE"])
+_G[sliderSize:GetName() .. "Text"]:SetText(AP_L["DANMAKU_SIZE_LABEL"])
 _G[sliderSize:GetName() .. "Text"]:SetFont(_G[sliderSize:GetName() .. "Text"]:GetFont(), 15, "")
 for _, suffix in ipairs({ "Low", "High", "Text" }) do
     local fs = _G[sliderSize:GetName() .. suffix]
@@ -410,7 +410,7 @@ local tip = danmakuRightPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSma
 tip:SetPoint("TOPLEFT", sliderSize, "BOTTOMLEFT", 0, -36)
 tip:SetFont(tip:GetFont(), 13, "")
 tip:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
-tip:SetText("|cff6b5a45提示：调节滑块立即生效。|r")
+tip:SetText("|cff6b5a45" .. AP_L["DANMAKU_TIP"] .. "|r")
 
 -- 默认永远是第一个子书签「命运抉择」。
 -- 登录后再把「开启聊天弹幕」的总开关状态和书签禁用状态同步一次，

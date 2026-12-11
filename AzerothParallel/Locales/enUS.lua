@@ -96,4 +96,34 @@ AP_Locales.enUS = {
     MSG_RESET_DONE = "Cleared this character's fate choices, birth trait, class path and core training data.",
     MSG_BRAND_CURRENT = "Current author block signature: ",
     MSG_BRAND_EXPECTED = "Expected signature: ",
+
+    -- --------------------------------------
+    -- Settings page, right-edge sub-tabs
+    -- --------------------------------------
+    SETTINGS_TAB_FATE = "Fate",
+    SETTINGS_TAB_DANMAKU = "Danmaku",
+    SETTINGS_TAB_EMOTE = "Emotes",
+    SETTINGS_TAB_PEERS = "Social",
+
+    -- --------------------------------------
+    -- Chat danmaku page
+    -- --------------------------------------
+    DANMAKU_TITLE = "Chat Danmaku",
+    DANMAKU_CHANNELS_TITLE = "Channels",
+    DANMAKU_CHANNEL_SAY = "Say",
+    DANMAKU_CHANNEL_YELL = "Yell",
+    DANMAKU_CHANNEL_PARTY = "Party",
+    DANMAKU_CHANNEL_RAID = "Raid",
+    DANMAKU_CHANNEL_CHANNEL = "Channel",
+    DANMAKU_CHANNEL_WHISPER = "Whisper",
+    DANMAKU_CHANNEL_GUILD = "Guild",
+    DANMAKU_PARAMS_TITLE = "Parameters",
+    DANMAKU_SPEED_FAST = "Fast (5s)",
+    DANMAKU_SPEED_SLOW = "Slow (30s)",
+    DANMAKU_SPEED_LABEL = "Flight time (sec)",
+    DANMAKU_SIZE_SMALL = "Small",
+    DANMAKU_SIZE_LARGE = "Large",
+    DANMAKU_SIZE_LABEL = "Font size",
+    DANMAKU_TIP = "Tip: changes take effect immediately.",
+    DANMAKU_UNKNOWN_AUTHOR = "Unknown",
 }
