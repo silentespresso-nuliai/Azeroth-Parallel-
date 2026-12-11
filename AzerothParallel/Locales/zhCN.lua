@@ -139,4 +139,23 @@ AP_Locales.zhCN = {
     PEERS_EMPTY_TITLE = "还没有同好数据。",
     PEERS_EMPTY_HINT = "和装了本插件的朋友组队、进同一个公会，登录或队伍变化后就会自动交换名字。",
     PEERS_STATUS = "已记录 %d 位同好。",
+
+    -- --------------------------------------
+    -- 表情动作设定页 / 自定义槽
+    -- --------------------------------------
+    EMOTE_THEME_LABEL = "卡片风格",
+    EMOTE_THEME_CLASSIC = "经典",
+    EMOTE_THEME_FLAME = "烈焰",
+    EMOTE_THEME_MOONLIGHT = "月光",
+    EMOTE_THEME_FOREST = "森林",
+    EMOTE_THEME_SHADOW = "幽暗",
+    EMOTE_THEME_QUEST = "任务",
+    EMOTE_CUSTOM_EMOTE = "自定义表情 %d",
+    EMOTE_CUSTOM_SAY = "自定义说话 %d",
+    EMOTE_SAVE = "保存",
+    EMOTE_DESC_RUN = "执行：%s",
+    EMOTE_DESC_EMOTE = "表情：%s",
+    EMOTE_DESC_SAY = "说：%s",
+    EMOTE_CUSTOM_EMPTY = "还没有设置内容，请到「设定 → 表情动作」里填写。",
+    EMOTE_CUSTOM_EMPTY_PRINT = "「%s」还没有内容，请打开 /AP →「设定」→「表情动作」填写。",
 }

@@ -138,4 +138,23 @@ AP_Locales.enUS = {
     PEERS_EMPTY_TITLE = "No fellow-adventurer data yet.",
     PEERS_EMPTY_HINT = "Party up or join the same guild as friends who run this addon; names are exchanged automatically on login or group changes.",
     PEERS_STATUS = "%d fellow adventurers recorded.",
+
+    -- --------------------------------------
+    -- Emote settings page / custom slots
+    -- --------------------------------------
+    EMOTE_THEME_LABEL = "Card style",
+    EMOTE_THEME_CLASSIC = "Basic",
+    EMOTE_THEME_FLAME = "Flame",
+    EMOTE_THEME_MOONLIGHT = "Moon",
+    EMOTE_THEME_FOREST = "Forest",
+    EMOTE_THEME_SHADOW = "Shade",
+    EMOTE_THEME_QUEST = "Quest",
+    EMOTE_CUSTOM_EMOTE = "Custom emote %d",
+    EMOTE_CUSTOM_SAY = "Custom say %d",
+    EMOTE_SAVE = "Save",
+    EMOTE_DESC_RUN = "Run: %s",
+    EMOTE_DESC_EMOTE = "Emote: %s",
+    EMOTE_DESC_SAY = "Say: %s",
+    EMOTE_CUSTOM_EMPTY = "Nothing set yet. Fill it in under Settings → Emotes.",
+    EMOTE_CUSTOM_EMPTY_PRINT = "\"%s\" has no content yet. Open /AP → Settings → Emotes to fill it in.",
 }

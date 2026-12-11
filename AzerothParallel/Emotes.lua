@@ -36,7 +36,7 @@ local BTN_SIZE = 44   -- 图标大小
 local BTN_GAP = 6     -- 图标间距
 local PAD = 14        -- 面板内边距
 local GLOBAL_CD = 1.5 -- 点一次后所有按钮冷却几秒，防止刷屏
-local PANEL_TITLE = "表情动作"
+local PANEL_TITLE = AP_L["SETTINGS_TAB_EMOTE"]
 local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- 末尾 5 个自定义槽：前 2 个用 /e 发自定义表情，后 3 个在说话频道发自定义内容
 local CUSTOM_COUNT = 5
@@ -307,37 +307,37 @@ end
 -- buttonBorder = 图标按钮平时的边框色
 local THEMES = {
     classic = {
-        name = "经典",
+        name = AP_L["EMOTE_THEME_CLASSIC"],
         border = { 0.90, 0.72, 0.28 }, frameBorder = { 0.50, 0.50, 0.55 },
         panelBg = { 0.14, 0.11, 0.04 }, accent = { 1.00, 0.85, 0.30 },
         buttonBorder = { 0.40, 0.40, 0.45 },
     },
     flame = {
-        name = "烈焰",
+        name = AP_L["EMOTE_THEME_FLAME"],
         border = { 0.92, 0.40, 0.14 }, frameBorder = { 0.55, 0.25, 0.16 },
         panelBg = { 0.18, 0.06, 0.02 }, accent = { 1.00, 0.58, 0.20 },
         buttonBorder = { 0.42, 0.20, 0.15 },
     },
     moonlight = {
-        name = "月光",
+        name = AP_L["EMOTE_THEME_MOONLIGHT"],
         border = { 0.66, 0.80, 0.98 }, frameBorder = { 0.40, 0.52, 0.68 },
         panelBg = { 0.06, 0.09, 0.15 }, accent = { 0.82, 0.90, 1.00 },
         buttonBorder = { 0.30, 0.38, 0.50 },
     },
     forest = {
-        name = "森林",
+        name = AP_L["EMOTE_THEME_FOREST"],
         border = { 0.42, 0.78, 0.38 }, frameBorder = { 0.30, 0.52, 0.28 },
         panelBg = { 0.05, 0.12, 0.05 }, accent = { 0.68, 0.96, 0.52 },
         buttonBorder = { 0.24, 0.38, 0.24 },
     },
     shadow = {
-        name = "幽暗",
+        name = AP_L["EMOTE_THEME_SHADOW"],
         border = { 0.62, 0.42, 0.88 }, frameBorder = { 0.42, 0.30, 0.62 },
         panelBg = { 0.09, 0.05, 0.14 }, accent = { 0.82, 0.62, 1.00 },
         buttonBorder = { 0.32, 0.24, 0.44 },
     },
     quest = {
-        name = "任务",
+        name = AP_L["EMOTE_THEME_QUEST"],
         -- 原版任务面板的羊皮纸色，整体调亮一档；文字用深棕色保证对比
         border = { 0.55, 0.40, 0.20 }, frameBorder = { 0.45, 0.32, 0.16 },
         panelBg = { 0.95, 0.87, 0.69 }, accent = { 0.30, 0.20, 0.08 },
@@ -375,19 +375,20 @@ local function GetEntries()
         local cfg = GetCustomConfig(i)
         local isEmoteSlot = i <= 2
         -- 名称固定，不再读取旧存档里的自定义名称，避免旧名字残留在提示里
-        local name = isEmoteSlot and ("自定义表情 " .. i) or ("自定义说话 " .. (i - 2))
+        local name = isEmoteSlot and string.format(AP_L["EMOTE_CUSTOM_EMOTE"], i)
+            or string.format(AP_L["EMOTE_CUSTOM_SAY"], i - 2)
 
         local desc
         if cfg.text and cfg.text ~= "" then
             if cfg.text:sub(1, 1) == "/" then
-                desc = "执行：" .. cfg.text
+                desc = string.format(AP_L["EMOTE_DESC_RUN"], cfg.text)
             elseif isEmoteSlot then
-                desc = "表情：" .. cfg.text
+                desc = string.format(AP_L["EMOTE_DESC_EMOTE"], cfg.text)
             else
-                desc = "说：" .. cfg.text
+                desc = string.format(AP_L["EMOTE_DESC_SAY"], cfg.text)
             end
         else
-            desc = "还没有设置内容，请到「设定 → 表情动作」里填写。"
+            desc = AP_L["EMOTE_CUSTOM_EMPTY"]
         end
 
         list[#list + 1] = {
@@ -1855,8 +1856,8 @@ for i = 1, #initialEntries do
 
         -- 自定义按钮但还没填内容：提示去哪儿设置，不进入冷却
         if action.customSlot and (not action.text or action.text == "") then
-            print("|cffffd700[AP]|r「" .. action.name ..
-                "」还没有内容，请打开 /AP →「设定」→「表情动作」填写。")
+            print("|cffffd700[AP]|r " ..
+                string.format(AP_L["EMOTE_CUSTOM_EMPTY_PRINT"], action.name))
             return
         end
 
@@ -2233,7 +2234,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     entryBtn:SetSize(200, 36)
     -- 聊天弹幕的入口按钮在 CENTER (0, 40)，这里紧挨着放在下方
     entryBtn:SetPoint("CENTER", settingPanel.LeftPage, "CENTER", 0, -10)
-    entryBtn:SetText("表情动作")
+    entryBtn:SetText(AP_L["SETTINGS_TAB_EMOTE"])
     entryBtn:SetScript("OnClick", function()
         -- 左页按钮只负责切换右页分页，不再直接打开卡片
         if AP_SelectSettingsTab then AP_SelectSettingsTab("emote") end
@@ -2254,7 +2255,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
 
     local themeLabel = themeRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     themeLabel:SetPoint("TOPLEFT", themeRow, "TOPLEFT", 0, 0)
-    themeLabel:SetText("卡片风格")
+    themeLabel:SetText(AP_L["EMOTE_THEME_LABEL"])
     themeLabel:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 
     local themeButtons = {}
@@ -2321,7 +2322,8 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         local label = block:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         label:SetPoint("TOPLEFT", 10, -5)
         label:SetFont(label:GetFont(), 12, "")
-        label:SetText(isEmoteSlot and ("自定义表情 " .. slot) or ("自定义说话 " .. (slot - 2)))
+        label:SetText(isEmoteSlot and string.format(AP_L["EMOTE_CUSTOM_EMOTE"], slot)
+            or string.format(AP_L["EMOTE_CUSTOM_SAY"], slot - 2))
         label:SetTextColor(AP_Theme.accent[1], AP_Theme.accent[2], AP_Theme.accent[3])
 
         local textBox = CreateFrame("EditBox", nil, block, "InputBoxTemplate")
@@ -2336,7 +2338,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         local save = CreateFrame("Button", nil, block, "UIPanelButtonTemplate")
         save:SetSize(50, 20)
         save:SetPoint("TOPRIGHT", block, "TOPRIGHT", -8, -24)
-        save:SetText("保存")
+        save:SetText(AP_L["EMOTE_SAVE"])
 
         -- 注意不能在文件加载时直接读：那时 SavedVariables 还没注入，读到的会是空表。
         local function LoadFromDB()
