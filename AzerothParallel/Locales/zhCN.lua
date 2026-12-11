@@ -127,4 +127,16 @@ AP_Locales.zhCN = {
     DANMAKU_SIZE_LABEL = "字体大小",
     DANMAKU_TIP = "提示：调节滑块立即生效。",
     DANMAKU_UNKNOWN_AUTHOR = "未知",
+
+    -- --------------------------------------
+    -- 奇遇社交（同好名录）分页
+    -- --------------------------------------
+    PEERS_TITLE = "同好名录",
+    PEERS_DESC = "装了本插件、并且和你在同一个小队 / 团队 / 公会里出现过的玩家会列在这里。",
+    PEERS_DESC_NOTE = "名字和流派来自对方插件的广播；仅保存在本机，不会上传。",
+    PEERS_RECEIVE = "接收同好名录",
+    PEERS_HINT = "可在上面的开关里快速切换同好广播。",
+    PEERS_EMPTY_TITLE = "还没有同好数据。",
+    PEERS_EMPTY_HINT = "和装了本插件的朋友组队、进同一个公会，登录或队伍变化后就会自动交换名字。",
+    PEERS_STATUS = "已记录 %d 位同好。",
 }

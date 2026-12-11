@@ -14,7 +14,7 @@ local entryBtn = CreateFrame("Button", nil, settingPanel.LeftPage, "UIPanelButto
 entryBtn:SetSize(200, 36)
 -- 左页入口按钮已统一隐藏，保留创建只为兼容旧版布局
 entryBtn:SetPoint("CENTER", settingPanel.LeftPage, "CENTER", 0, -110)
-entryBtn:SetText("奇遇社交")
+entryBtn:SetText(AP_L["SETTINGS_TAB_PEERS"])
 entryBtn:SetScript("OnClick", function()
     if AP_SelectSettingsTab then AP_SelectSettingsTab("peers") end
 end)
@@ -23,7 +23,7 @@ if AP_RegisterSettingsEntry then AP_RegisterSettingsEntry(entryBtn) end
 -- ---------- 右页「奇遇社交」分页 ----------
 local title = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
 title:SetPoint("TOPLEFT", page, "TOPLEFT", 30, -2)
-title:SetText("同好名录")
+title:SetText(AP_L["PEERS_TITLE"])
 title:SetFont(title:GetFont(), 20, "")
 title:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 
@@ -34,15 +34,15 @@ desc:SetJustifyH("LEFT")
 desc:SetSpacing(5)
 desc:SetFont(desc:GetFont(), 13, "")
 desc:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-desc:SetText("装了本插件、并且和你在同一个小队 / 团队 / 公会里出现过的玩家会列在这里。\n" ..
-    "|cff6b5a45名字和流派来自对方插件的广播；仅保存在本机，不会上传。|r")
+desc:SetText(AP_L["PEERS_DESC"] .. "\n" ..
+    "|cff6b5a45" .. AP_L["PEERS_DESC_NOTE"] .. "|r")
 
 -- 开关：和 /AP net 共用同一个状态
 local toggle = CreateFrame("CheckButton", "AP_PeersToggle", page, "ChatConfigCheckButtonTemplate")
 -- 往下让一点，避免和上面的说明文字最后一行贴在一起
 toggle:SetPoint("TOPLEFT", page, "TOPLEFT", 30, -112)
 local toggleText = _G[toggle:GetName() .. "Text"]
-toggleText:SetText("接收同好名录")
+toggleText:SetText(AP_L["PEERS_RECEIVE"])
 toggleText:SetFont(toggleText:GetFont(), 15, "")
 toggleText:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 toggle:SetScript("OnClick", function(self)
@@ -81,7 +81,7 @@ hint:SetWidth(340)
 hint:SetJustifyH("LEFT")
 hint:SetFont(hint:GetFont(), 11, "")
 hint:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
-hint:SetText("|cff6b5a45可在上面的开关里快速切换同好广播。|r")
+hint:SetText("|cff6b5a45" .. AP_L["PEERS_HINT"] .. "|r")
 
 local function GetDisplay(peer)
     local name = peer.name or "?"
@@ -115,8 +115,8 @@ local function Refresh()
     end)
 
     if #list == 0 then
-        listText:SetText("|cff6b5a45还没有同好数据。\n\n" ..
-            "和装了本插件的朋友组队、进同一个公会，登录或队伍变化后就会自动交换名字。|r")
+        listText:SetText("|cff6b5a45" .. AP_L["PEERS_EMPTY_TITLE"] .. "\n\n" ..
+            AP_L["PEERS_EMPTY_HINT"] .. "|r")
     else
         local lines = {}
         for _, item in ipairs(list) do
@@ -134,7 +134,7 @@ local function Refresh()
     end
 
     scrollChild:SetHeight(math.max(1, listText:GetStringHeight() + 20))
-    status:SetText(string.format("已记录 %d 位同好。", #list))
+    status:SetText(string.format(AP_L["PEERS_STATUS"], #list))
 end
 
 -- 每次切到「奇遇社交」分页时自动刷新

@@ -126,4 +126,16 @@ AP_Locales.enUS = {
     DANMAKU_SIZE_LABEL = "Font size",
     DANMAKU_TIP = "Tip: changes take effect immediately.",
     DANMAKU_UNKNOWN_AUTHOR = "Unknown",
+
+    -- --------------------------------------
+    -- Fellow adventurers (social) page
+    -- --------------------------------------
+    PEERS_TITLE = "Fellow Adventurers",
+    PEERS_DESC = "Players who run this addon and have appeared in your party, raid or guild are listed here.",
+    PEERS_DESC_NOTE = "Names and class paths come from their addon broadcast; stored locally, never uploaded.",
+    PEERS_RECEIVE = "Receive fellow-adventurer list",
+    PEERS_HINT = "Use the switch above to toggle fellow broadcasts.",
+    PEERS_EMPTY_TITLE = "No fellow-adventurer data yet.",
+    PEERS_EMPTY_HINT = "Party up or join the same guild as friends who run this addon; names are exchanged automatically on login or group changes.",
+    PEERS_STATUS = "%d fellow adventurers recorded.",
 }
