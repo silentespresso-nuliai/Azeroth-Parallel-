@@ -359,6 +359,10 @@ local THEMES = {
         panelBg = { 0.14, 0.11, 0.04 }, accent = { 1.00, 0.85, 0.30 },
         buttonBorder = { 0.40, 0.40, 0.45 },
     },
+    faction = {
+        -- 颜色不写死：每次套用时按当前流派的主题色现算，见 BuildFactionTheme
+        name = AP_L["EMOTE_THEME_FACTION"],
+    },
     flame = {
         name = AP_L["EMOTE_THEME_FLAME"],
         border = { 0.92, 0.40, 0.14 }, frameBorder = { 0.55, 0.25, 0.16 },
@@ -398,8 +402,82 @@ local THEMES = {
         light = true,
     },
 }
-local THEME_ORDER = { "classic", "flame", "moonlight", "forest", "shadow", "quest" }
+local THEME_ORDER = { "classic", "faction", "flame", "moonlight", "forest", "shadow", "quest" }
 local currentTheme = THEMES.classic
+
+-- 当前角色是否已经有流派身份，以及它的主题色。
+-- 只有做过第五年流派抉择才算“有流派”，和职业流派页的判断保持一致。
+local function GetFactionThemeColor()
+    local flavor = AP_DB and AP_DB.flavor
+    if not flavor then return nil end
+    local fate = AP_DB.fate or {}
+    local hasIdentity = fate.factionChosen or (fate.choices and fate.choices[5])
+    if not hasIdentity then return nil end
+    local classData = flavor.currentClass and AP_FlavorData and AP_FlavorData[flavor.currentClass]
+    if not classData or not classData.factions then return nil end
+    for _, f in ipairs(classData.factions) do
+        if f.id == flavor.currentFaction and f.themeColor then
+            local c = f.themeColor
+            return c.r or c[1], c.g or c[2], c.b or c[3]
+        end
+    end
+    return nil
+end
+
+-- 「流派」风格：整张卡片都染上当前流派的代表色。
+-- 固定风格的强调色都比较亮，流派色如果太接近它们，就压暗一档，避免看起来像没切换。
+local FIXED_STYLE_COLORS = {
+    { 0.90, 0.72, 0.28 }, -- 经典
+    { 0.92, 0.40, 0.14 }, -- 烈焰
+    { 0.66, 0.80, 0.98 }, -- 月光
+    { 0.42, 0.78, 0.38 }, -- 森林
+    { 0.62, 0.42, 0.88 }, -- 幽暗
+}
+
+local function BuildFactionTheme()
+    local r, g, b = GetFactionThemeColor()
+    if not r then return nil end
+
+    local function Clamp(v) return math.max(0, math.min(1, v)) end
+    local function Bright(v) return Clamp(v * 1.15 + 0.10) end
+
+    local ar, ag, ab = Bright(r), Bright(g), Bright(b)
+    for _, c in ipairs(FIXED_STYLE_COLORS) do
+        local dr, dg, db = ar - c[1], ag - c[2], ab - c[3]
+        if dr * dr + dg * dg + db * db < 0.055 then
+            -- 压深而不是提亮：固定风格的强调色都偏亮，流派色压深后一眼就能区分
+            ar, ag, ab = ar * 0.68 + 0.02, ag * 0.68 + 0.02, ab * 0.68 + 0.02
+            break
+        end
+    end
+
+    return {
+        name = AP_L["EMOTE_THEME_FACTION"],
+        border = { ar, ag, ab },
+        frameBorder = { r * 0.78, g * 0.78, b * 0.78 },
+        panelBg = { r * 0.20 + 0.02, g * 0.20 + 0.02, b * 0.20 + 0.02 },
+        accent = { ar, ag, ab },
+        buttonBorder = { r * 0.62, g * 0.62, b * 0.62 },
+        -- 面板主体带一层很淡的流派色，和固定深色风格区分开
+        bodyBg = { r * 0.10 + 0.015, g * 0.10 + 0.015, b * 0.10 + 0.015, 0.97 },
+        muted = { 0.65, 0.65, 0.70 },
+    }
+end
+
+-- 决定这次实际用哪个风格：
+-- 玩家从没选过风格时，有流派就用「流派」，没有就用经典；
+-- 玩家自己点过别的风格就尊重存档，即使后来有了流派也不覆盖。
+local function ResolveThemeID(requested)
+    local db = EnsureEmoteDB()
+    local id = requested or db.theme
+    local hasFaction = GetFactionThemeColor() ~= nil
+    if not id or id == "" then
+        return hasFaction and "faction" or "classic"
+    end
+    if not THEMES[id] then return "classic" end
+    if id == "faction" and not hasFaction then return "classic" end
+    return id
+end
 
 -- 读取（必要时先建立）第 i 个自定义槽的存档。
 -- 存档长这样：AP_DB.emote.custom[1] = { name = "打个招呼", text = "你好呀。" }
@@ -2139,7 +2217,8 @@ card:HookScript("OnHide", function() picker:Hide() end)
 -- 把选中的配色套到卡片各部件上
 -- ==========================================
 local function ApplyTheme(themeID)
-    local t = THEMES[themeID] or THEMES.classic
+    themeID = ResolveThemeID(themeID)
+    local t = (themeID == "faction" and BuildFactionTheme()) or THEMES[themeID] or THEMES.classic
     currentTheme = t
 
     -- 没有单独配的字段就用深色套装的默认值
@@ -2306,9 +2385,14 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
 
     local themeButtons = {}
     local function RefreshThemeButtons()
-        local selected = EnsureEmoteDB().theme
-        if not THEMES[selected] then selected = "classic" end
+        -- 显示的是实际生效的风格：没选过并且已有流派时，「流派」是选中的
+        local selected = ResolveThemeID()
+        local hasFaction = GetFactionThemeColor() ~= nil
         for id, btn in pairs(themeButtons) do
+            if id == "faction" then
+                -- 还没有流派时按钮置灰，避免点了却没有效果
+                if hasFaction then btn:Enable() else btn:Disable() end
+            end
             btn:SetButtonState(id == selected and "PUSHED" or "NORMAL", id == selected)
         end
     end

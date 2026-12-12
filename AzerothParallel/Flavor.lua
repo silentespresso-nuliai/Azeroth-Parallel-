@@ -304,6 +304,10 @@ function FlavorManager.ConvertFaction(newFactionID)
     FlavorManager.AddHistory(string.format(AP_L["FLAVOR_HISTORY_CONVERT"], newData.name))
     if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
     if AP_RefreshCoreEffectChoice then AP_RefreshCoreEffectChoice() end
+    -- 卡片如果用的是「流派」风格，转投后立刻换成本流派的颜色
+    if AP_EmoteUI and AP_EmoteUI.ApplyTheme then
+        AP_EmoteUI.ApplyTheme(AP_DB.emote and AP_DB.emote.theme)
+    end
 end
 
 function FlavorManager.AddReputation(amount)

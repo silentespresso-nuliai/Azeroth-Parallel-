@@ -145,6 +145,7 @@ AP_Locales.zhCN = {
     -- --------------------------------------
     EMOTE_THEME_LABEL = "卡片风格",
     EMOTE_THEME_CLASSIC = "经典",
+    EMOTE_THEME_FACTION = "流派",
     EMOTE_THEME_FLAME = "烈焰",
     EMOTE_THEME_MOONLIGHT = "月光",
     EMOTE_THEME_FOREST = "森林",

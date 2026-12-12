@@ -6668,6 +6668,10 @@ local function CommitChoice(level)
         AP_DB.fate.factionChosen = true
         AP_DB.fate.alienFaction = opt.alien and chosen or nil
         if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+        -- 第一次拥有流派：卡片风格如果还没手动改过，会自动切到「流派」色
+        if AP_EmoteUI and AP_EmoteUI.ApplyTheme then
+            AP_EmoteUI.ApplyTheme(AP_DB.emote and AP_DB.emote.theme)
+        end
     end
 
     AP_DB.fate.choices[level] = record
@@ -8715,6 +8719,10 @@ AP_Fate = {
                 }
                 fate.factionChosen = true
                 fate.alienFaction = opt.alien and newFactionID or nil
+                -- 转投后同步刷新卡片风格里的「流派」颜色
+                if AP_EmoteUI and AP_EmoteUI.ApplyTheme then
+                    AP_EmoteUI.ApplyTheme(AP_DB.emote and AP_DB.emote.theme)
+                end
             end
         end
 

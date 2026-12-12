@@ -144,6 +144,7 @@ AP_Locales.enUS = {
     -- --------------------------------------
     EMOTE_THEME_LABEL = "Card style",
     EMOTE_THEME_CLASSIC = "Basic",
+    EMOTE_THEME_FACTION = "Path",
     EMOTE_THEME_FLAME = "Flame",
     EMOTE_THEME_MOONLIGHT = "Moon",
     EMOTE_THEME_FOREST = "Forest",
