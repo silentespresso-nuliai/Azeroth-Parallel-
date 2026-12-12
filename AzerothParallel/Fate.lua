@@ -226,6 +226,47 @@ function AP_FateText.GetCrisis(kind)
     return texts and texts.crises and kind and texts.crises[kind]
 end
 
+function AP_FateText.GetAttribute(attr)
+    local texts = AP_FateText[AP_LocaleCode] or AP_FateText.enUS
+    return texts and texts.attributes and attr and texts.attributes[attr]
+end
+
+function AP_FateText.GetAlignment(alignKey)
+    local texts = AP_FateText[AP_LocaleCode] or AP_FateText.enUS
+    return texts and texts.alignments and alignKey and texts.alignments[alignKey]
+end
+
+-- 第一/第二/第五年履历行：在中文 tooltip 末尾追加英文标题与一句摘要。
+function AP_FateText.AppendRecordTooltip(level, title)
+    if AP_LocaleCode == "zhCN" or not title then return end
+    local _, classToken = UnitClass("player")
+    local entry = AP_FateText.GetOption(classToken, level, title)
+    if not entry then
+        local crisisName = title:match("^危机 · (.+)$")
+        if crisisName then
+            local kinds = {
+                ["食人魔"] = "ogre", ["吸血鬼"] = "vampire",
+                ["狼人"] = "werewolf", ["流派冲突"] = "rival",
+            }
+            entry = AP_FateText.GetCrisis(kinds[crisisName])
+        else
+            local encounterName = title:match("^奇遇 · (.+)$")
+            if encounterName then
+                local kinds = {
+                    ["酒馆色子"] = "dice", ["熊猫人怒里哀"] = "panda",
+                    ["武器消耗"] = "weapon", ["敌人偷袭"] = "ambush",
+                    ["流派的危机"] = "crisis",
+                }
+                entry = AP_FateText.GetEncounter(kinds[encounterName])
+            end
+        end
+    end
+    if not entry then return end
+    GameTooltip:AddLine(" ", 1, 1, 1)
+    GameTooltip:AddLine(entry[1], 1, 0.82, 0.25)
+    if entry[2] then GameTooltip:AddLine(entry[2], 0.88, 0.84, 0.75, true) end
+end
+
 function AP_GetBirthTrait()
     local id = AP_DB and AP_DB.fate and AP_DB.fate.birthTrait
     return id and AP_BirthTraits[id] or nil
@@ -5609,12 +5650,13 @@ for i = 1, 3 do
         local color = self.color
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if rec then
-            local title = rec.title or rec.factionName or "已选择"
+            local title = rec.title or rec.factionName or AP_L["FATE_HISTORY_SELECTED"]
             GameTooltip:AddLine(LevelToYearText(self.choiceLevel) .. " · " .. title, color[1], color[2], color[3])
             if rec.text then GameTooltip:AddLine(rec.text, 1, 1, 1, true) end
+            AP_FateText.AppendRecordTooltip(self.choiceLevel, title)
         else
             GameTooltip:AddLine(LevelToYearText(self.choiceLevel), color[1], color[2], color[3])
-            GameTooltip:AddLine("尚未做出抉择。", 1, 1, 1, true)
+            GameTooltip:AddLine(AP_L["FATE_HISTORY_EMPTY"], 1, 1, 1, true)
         end
         GameTooltip:Show()
     end)
@@ -5635,12 +5677,19 @@ mainRow:SetScript("OnEnter", function(self)
     local attr = self.attrName
     if attr then
         local c = self.color
-        -- 描述用属性名（幸运/魅力/勇猛/狡诈），框里仍然显示称号（欧皇/倾城…）
-        GameTooltip:AddLine("主属性 · " .. attr, c[1], c[2], c[3])
-        GameTooltip:AddLine(ATTR_FLAVOR[attr] or "", 1, 1, 1, true)
+        local en = AP_FateText.GetAttribute(attr)
+        if AP_LocaleCode ~= "zhCN" and en then
+            GameTooltip:AddLine(AP_L["FATE_ATTR_PREFIX"] .. en[1], c[1], c[2], c[3])
+            GameTooltip:AddLine(en[2], 0.90, 0.85, 0.70, true)
+            GameTooltip:AddLine(en[3], 1, 1, 1, true)
+        else
+            -- 描述用属性名（幸运/魅力/勇猛/狡诈），框里仍然显示称号（欧皇/倾城…）
+            GameTooltip:AddLine(AP_L["FATE_ATTR_PREFIX"] .. attr, c[1], c[2], c[3])
+            GameTooltip:AddLine(ATTR_FLAVOR[attr] or "", 1, 1, 1, true)
+        end
     else
-        GameTooltip:AddLine("主属性", 0.8, 0.8, 0.8)
-        GameTooltip:AddLine("第八年还没有做出属性抉择。", 1, 1, 1, true)
+        GameTooltip:AddLine(AP_L["FATE_ATTR_MAIN"], 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(AP_L["FATE_ATTR_EMPTY"], 1, 1, 1, true)
     end
     GameTooltip:Show()
 end)
@@ -5661,11 +5710,18 @@ alignRow:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     if info then
         local c = info.color
-        GameTooltip:AddLine("D&D阵营：" .. info.name, c[1], c[2], c[3])
-        GameTooltip:AddLine(info.desc, 1, 1, 1, true)
+        local en = AP_FateText.GetAlignment(self.alignKey)
+        if AP_LocaleCode ~= "zhCN" and en then
+            GameTooltip:AddLine(AP_L["FATE_ALIGN_PREFIX"] .. en[1], c[1], c[2], c[3])
+            GameTooltip:AddLine(en[2], 0.90, 0.85, 0.70, true)
+            GameTooltip:AddLine(en[3], 1, 1, 1, true)
+        else
+            GameTooltip:AddLine(AP_L["FATE_ALIGN_PREFIX"] .. info.name, c[1], c[2], c[3])
+            GameTooltip:AddLine(info.desc, 1, 1, 1, true)
+        end
     else
-        GameTooltip:AddLine("阵营", 0.5, 0.5, 0.5)
-        GameTooltip:AddLine("30 级后才会在命运雷达上显现。", 1, 1, 1, true)
+        GameTooltip:AddLine(AP_L["FATE_ALIGN_TITLE"], 0.5, 0.5, 0.5)
+        GameTooltip:AddLine(AP_L["FATE_ALIGN_EMPTY"], 1, 1, 1, true)
     end
     GameTooltip:Show()
 end)
@@ -5880,6 +5936,7 @@ local function RefreshChoiceBoxes()
         local alignKey = GetFateAlignment(totals)
         local info = FATE_ALIGNMENTS[alignKey] or FATE_ALIGNMENTS.NN
         alignRow.alignInfo = info
+        alignRow.alignKey = alignKey
         alignRow.title:SetText(info.title)
         alignRow.title:SetTextColor(info.color[1], info.color[2], info.color[3])
         alignRow:SetBackdropBorderColor(info.color[1], info.color[2], info.color[3], 1)
@@ -5887,6 +5944,7 @@ local function RefreshChoiceBoxes()
         if historyMode then alignRow:Hide() else alignRow:Show() end
     else
         alignRow.alignInfo = nil
+        alignRow.alignKey = nil
         alignRow:Hide()
     end
 

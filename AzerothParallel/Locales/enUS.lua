@@ -462,4 +462,12 @@ AP_Locales.enUS = {
     FATE_BIRTH_DEFY = "Defy Fate",
     FATE_BIRTH_GOOD_START = "A Good Start",
     FATE_BIRTH_CRIPPLED = "I Make My Own Fate!",
+    FATE_HISTORY_EMPTY = "No choice made yet.",
+    FATE_HISTORY_SELECTED = "Chosen",
+    FATE_ATTR_PREFIX = "Main Attribute · ",
+    FATE_ATTR_MAIN = "Main Attribute",
+    FATE_ATTR_EMPTY = "No attribute choice has been made in Year 8 yet.",
+    FATE_ALIGN_PREFIX = "D&D Alignment: ",
+    FATE_ALIGN_TITLE = "Alignment",
+    FATE_ALIGN_EMPTY = "It appears on the fate radar after level 30.",
 }

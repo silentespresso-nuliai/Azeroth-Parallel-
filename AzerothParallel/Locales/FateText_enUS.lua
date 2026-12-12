@@ -65,6 +65,27 @@ AP_FateText.enUS = {
         rival = { "Crisis · Path Rival", "A rival from another path blocks your way and mocks your unorthodox training." },
     },
 
+    -- 第五行：主属性（框里仍显示中文称号）
+    attributes = {
+        ["幸运"] = { "Luck", "Favored by Fortune", "You are remarkably lucky; even misfortune steers around you." },
+        ["魅力"] = { "Charm", "Heartbreaker", "People listen when you speak; even tavern owners waive your tab." },
+        ["勇猛"] = { "Bravery", "Overlord", "You face hardship head-on; mountains step aside." },
+        ["狡诈"] = { "Cunning", "Schemer", "You always keep a trick in reserve; others are still counting when you win." },
+    },
+
+    -- 第六行：D&D 九宫格阵营
+    alignments = {
+        LG = { "Lawful Good", "The Light of the Righteous", "You believe honor, oaths and order can make the world better. Protecting the weak is a duty, not an option." },
+        NG = { "Neutral Good", "Peacemaker", "You help people without being bound by rules or factions; do what you can, within your limits." },
+        CG = { "Chaotic Good", "Robin Hood", "You help others but never play by the book. The only rule you keep is your own." },
+        LN = { "Lawful Neutral", "Rule Machine", "You care about contracts, military law and procedure. Right and wrong come second; the process must be completed." },
+        NN = { "True Neutral", "Mercenary Stoic", "The more balanced your stats, the less you care to take sides. Not your business, not your problem." },
+        CN = { "Chaotic Neutral", "Pirate", "Luck and cunning are your charts. The more chaotic the world, the better your chances." },
+        LE = { "Lawful Evil", "Disciplined Villain", "You are evil with structure: a payroll, a charter, your own rules. For power, even your soul can be invoiced." },
+        NE = { "Neutral Evil", "Self-Serving", "You have no position, only a price. Pay enough and you will do anything." },
+        CE = { "Chaotic Evil", "Pure Madman", "Rules, promises and lives mean nothing to you. You do not ignore consequences; you do not wait for them." },
+    },
+
     common = {
         ["奇遇"] = { "Mysterious Encounter", "You do not know what waits ahead; you can only step in." },
         ["替部族跑一趟"] = { "Run an Errand", "You take a long road for your people and return to an elder's approval." },

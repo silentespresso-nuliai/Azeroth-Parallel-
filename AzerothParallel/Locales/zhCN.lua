@@ -463,4 +463,12 @@ AP_Locales.zhCN = {
     FATE_BIRTH_DEFY = "逆天改命",
     FATE_BIRTH_GOOD_START = "好的开始",
     FATE_BIRTH_CRIPPLED = "我命由我不由天！",
+    FATE_HISTORY_EMPTY = "尚未做出抉择。",
+    FATE_HISTORY_SELECTED = "已选择",
+    FATE_ATTR_PREFIX = "主属性 · ",
+    FATE_ATTR_MAIN = "主属性",
+    FATE_ATTR_EMPTY = "第八年还没有做出属性抉择。",
+    FATE_ALIGN_PREFIX = "D&D阵营：",
+    FATE_ALIGN_TITLE = "阵营",
+    FATE_ALIGN_EMPTY = "30 级后才会在命运雷达上显现。",
 }
