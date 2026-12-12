@@ -107,6 +107,7 @@ AP_FlavorData = {
             {
                 id = "SilverHand",
                 name = "白银之手",
+                themeColor = { r = 0.60, g = 0.66, b = 0.76 }, -- 银蓝
                 reqFaction = "Alliance",
                 -- 默认种族（raceFile）：人类是创立者，矮人是后期加入的学徒。
                 -- 命运系统的 1 级出身会再细分成“人类组 / 矮人组”。
@@ -121,6 +122,7 @@ AP_FlavorData = {
             {
                 id = "Sunwalker",
                 name = "烈日行者",
+                themeColor = { r = 0.80, g = 0.58, b = 0.20 }, -- 烈日金橙
                 reqFaction = "Horde",
                 -- 默认种族：牛头人。当前版本暂时不能创建牛头人圣骑士，
                 -- 但流派本身保留，任何种族都可以在 5 级选择它（会被标为异类）。
@@ -137,6 +139,7 @@ AP_FlavorData = {
             {
                 id = "UndeadPaladin",
                 name = "灰烬誓约",
+                themeColor = { r = 0.56, g = 0.32, b = 0.28 }, -- 烬红灰
                 reqFaction = "Horde",
                 -- 默认种族：亡灵（客户端 raceFile 是 Scourge）。
                 races = { "Scourge" },
@@ -150,6 +153,7 @@ AP_FlavorData = {
             {
                 id = "LoneOath",
                 name = "独行誓者",
+                themeColor = { r = 0.38, g = 0.50, b = 0.44 }, -- 孤灯青灰
                 reqFaction = "Neutral",
                 -- 中立流派没有默认种族：不归属任何旗帜的人都能走上这条路。
                 races = {},
@@ -169,6 +173,7 @@ AP_FlavorData = {
             {
                 id = "HolyChurch",
                 name = "圣光牧师",
+                themeColor = { r = 0.82, g = 0.66, b = 0.24 }, -- 圣光金
                 reqFaction = "Alliance",
                 -- 默认种族：人类、矮人、侏儒。命运系统的 1 级出身会拆成三组。
                 races = { "Human", "Dwarf", "Gnome" },
@@ -182,6 +187,7 @@ AP_FlavorData = {
             {
                 id = "MoonPriestess",
                 name = "月之女祭司",
+                themeColor = { r = 0.46, g = 0.56, b = 0.80 }, -- 月银蓝
                 reqFaction = "Alliance",
                 -- 默认种族：暗夜精灵
                 races = { "NightElf" },
@@ -195,6 +201,7 @@ AP_FlavorData = {
             {
                 id = "ShadowPriest",
                 name = "遗忘之影",
+                themeColor = { r = 0.38, g = 0.32, b = 0.58 }, -- 暗影靛紫
                 reqFaction = "Horde",
                 -- 默认种族：亡灵（raceFile 是 Scourge）
                 races = { "Scourge" },
@@ -208,6 +215,7 @@ AP_FlavorData = {
             {
                 id = "VoodooPriest",
                 name = "巫毒祭司",
+                themeColor = { r = 0.20, g = 0.62, b = 0.50 }, -- 巫毒青
                 reqFaction = "Horde",
                 -- 默认种族：巨魔
                 races = { "Troll" },
@@ -274,6 +282,7 @@ AP_FlavorData = {
             {
                 id = "Necromancer",
                 name = "死灵法师",
+                themeColor = { r = 0.42, g = 0.50, b = 0.34 }, -- 墓苔绿
                 reqFaction = "Horde",
                 -- 默认种族：亡灵
                 races = { "Scourge" },
@@ -287,6 +296,7 @@ AP_FlavorData = {
             {
                 id = "ShadowCouncil",
                 name = "暗影议会",
+                themeColor = { r = 0.30, g = 0.30, b = 0.54 }, -- 暗影靛蓝
                 reqFaction = "Horde",
                 -- 默认种族：兽人、巨魔（1 级共用同一组出身）
                 races = { "Orc", "Troll" },
@@ -300,6 +310,7 @@ AP_FlavorData = {
             {
                 id = "StandardWarlock",
                 name = "契约术士",
+                themeColor = { r = 0.62, g = 0.48, b = 0.20 }, -- 契约暗金
                 -- 契约术士现在是中立流派：人类/侏儒的 1 级出身改走本职业联盟段的两个流派。
                 reqFaction = "Neutral",
                 -- 中立流派，没有默认种族；1 级不出身，5 级可选
@@ -314,6 +325,7 @@ AP_FlavorData = {
             {
                 id = "SuccubusFan",
                 name = "魅魔常客",
+                themeColor = { r = 0.78, g = 0.36, b = 0.50 }, -- 魅魔玫红
                 reqFaction = "Neutral",
                 -- 中立流派，没有默认种族；1 级不出身，5 级可选
                 races = {},
@@ -327,6 +339,7 @@ AP_FlavorData = {
             {
                 id = "LegionCultist",
                 name = "军团信徒",
+                themeColor = { r = 0.82, g = 0.32, b = 0.16 }, -- 军团邪火橙
                 reqFaction = "Neutral",
                 -- 中立流派，没有默认种族；1 级不出身，5 级可选
                 races = {},
@@ -349,6 +362,7 @@ AP_FlavorData = {
                 name = "肯瑞托学者",
                 -- 六个流派同时显示在 Tab 上，短名避免被压得太小
                 shortName = "肯瑞托",
+                themeColor = { r = 0.40, g = 0.46, b = 0.78 }, -- 奥术蓝紫
                 reqFaction = "Alliance",
                 -- 默认种族：人类、侏儒（1 级共用同一组出身）
                 races = { "Human", "Gnome" },
@@ -364,6 +378,7 @@ AP_FlavorData = {
                 name = "紫罗兰之眼",
                 -- Tab 上只显示短名，完整名字放在右页大标题
                 shortName = "紫罗兰",
+                themeColor = { r = 0.62, g = 0.38, b = 0.82 }, -- 紫罗兰
                 reqFaction = "Alliance",
                 -- 紫罗兰之眼是肯瑞托的隐秘监视组织，成员多来自联盟三族
                 races = { "Human", "Gnome", "Dwarf" },
@@ -378,6 +393,7 @@ AP_FlavorData = {
                 id = "WildMage",
                 name = "流浪奥术士",
                 shortName = "野法师",
+                themeColor = { r = 0.26, g = 0.60, b = 0.66 }, -- 流浪青
                 reqFaction = "Horde",
                 -- 默认种族：亡灵、巨魔、兽人（1 级共用同一组出身）
                 races = { "Scourge", "Troll", "Orc" },
@@ -392,6 +408,7 @@ AP_FlavorData = {
                 id = "TirisfalGuardian",
                 name = "提里斯法守护者",
                 shortName = "提里斯法",
+                themeColor = { r = 0.44, g = 0.32, b = 0.58 }, -- 提里斯法暗紫
                 reqFaction = "Neutral",
                 -- 提里斯法议会是跨种族的秘密组织，不绑定具体种族
                 races = {},
@@ -406,6 +423,7 @@ AP_FlavorData = {
                 id = "Magister",
                 name = "魔导师",
                 shortName = "魔导师",
+                themeColor = { r = 0.76, g = 0.32, b = 0.26 }, -- 魔导红
                 reqFaction = "Neutral",
                 -- 苏拉玛的奥术社会不按联盟/部落划分
                 races = {},
@@ -420,6 +438,7 @@ AP_FlavorData = {
                 id = "MercenaryMage",
                 name = "雇佣兵法师",
                 shortName = "雇佣兵",
+                themeColor = { r = 0.64, g = 0.50, b = 0.28 }, -- 佣兵铜
                 reqFaction = "Neutral",
                 -- 中立流派，没有默认种族；1 级不出身，5 级可选
                 races = {},
@@ -438,6 +457,7 @@ AP_FlavorData = {
             {
                 id = "StandardWarrior",
                 name = "狮盾近卫",
+                themeColor = { r = 0.28, g = 0.42, b = 0.70 }, -- 狮盾蓝
                 reqFaction = "Alliance",
                 -- 默认种族：联盟四个种族，1 级共用同一组出身
                 races = { "Human", "Dwarf", "NightElf", "Gnome" },
@@ -450,6 +470,7 @@ AP_FlavorData = {
             {
                 id = "HordeWarrior",
                 name = "血旗战士",
+                themeColor = { r = 0.72, g = 0.22, b = 0.20 }, -- 血旗红
                 reqFaction = "Horde",
                 -- 默认种族：部落四个种族，1 级共用同一组出身
                 races = { "Orc", "Scourge", "Tauren", "Troll" },
@@ -462,6 +483,7 @@ AP_FlavorData = {
             {
                 id = "MercenaryWarrior",
                 name = "自由佣兵",
+                themeColor = { r = 0.48, g = 0.52, b = 0.58 }, -- 钢灰
                 reqFaction = "Neutral",
                 -- 中立流派，没有默认种族；1 级不出身，5 级可选
                 races = {},
@@ -474,6 +496,7 @@ AP_FlavorData = {
             {
                 id = "TavernBrawler",
                 name = "酒馆打手",
+                themeColor = { r = 0.62, g = 0.44, b = 0.24 }, -- 麦酒棕
                 reqFaction = "Neutral",
                 -- 中立流派，没有默认种族；1 级不出身，5 级可选
                 races = {},
@@ -493,6 +516,7 @@ AP_FlavorData = {
             {
                 id = "SI7",
                 name = "军情七处",
+                themeColor = { r = 0.30, g = 0.42, b = 0.64 }, -- 军情蓝
                 reqFaction = "Alliance",
                 -- 默认种族：联盟四个种族；天裔按阵营兜底
                 races = { "Human", "Dwarf", "NightElf", "Gnome" },
@@ -505,6 +529,7 @@ AP_FlavorData = {
             {
                 id = "Uncrowned",
                 name = "无冕者密探",
+                themeColor = { r = 0.42, g = 0.32, b = 0.52 }, -- 无冕暗紫
                 reqFaction = "Horde",
                 -- 默认种族：兽人、亡灵、巨魔；天裔按阵营兜底
                 races = { "Orc", "Scourge", "Troll" },
@@ -517,6 +542,7 @@ AP_FlavorData = {
             {
                 id = "Pirate",
                 name = "血帆海盗",
+                themeColor = { r = 0.76, g = 0.28, b = 0.24 }, -- 血帆红
                 reqFaction = "Neutral",
                 -- 中立流派，没有默认种族；1 级不出身，5 级可选
                 races = {},
@@ -529,6 +555,7 @@ AP_FlavorData = {
             {
                 id = "Scoundrel",
                 name = "无耻混蛋",
+                themeColor = { r = 0.66, g = 0.54, b = 0.22 }, -- 无赖黄
                 reqFaction = "Neutral",
                 -- 中立流派，没有默认种族；1 级不出身，5 级可选
                 races = {},
@@ -548,6 +575,7 @@ AP_FlavorData = {
             {
                 id = "Rifleman",
                 name = "火枪手",
+                themeColor = { r = 0.50, g = 0.44, b = 0.36 }, -- 火药铁褐
                 reqFaction = "Alliance",
                 -- 默认种族：矮人
                 races = { "Dwarf" },
@@ -562,6 +590,7 @@ AP_FlavorData = {
                 -- 哨兵：暗夜精灵的边境编制，属于联盟流派。
                 id = "Sentinel",
                 name = "哨兵",
+                themeColor = { r = 0.30, g = 0.50, b = 0.72 }, -- 哨兵蓝
                 reqFaction = "Alliance",
                 -- 默认种族：暗夜精灵
                 races = { "NightElf" },
@@ -576,6 +605,7 @@ AP_FlavorData = {
             {
                 id = "ShadowHunter",
                 name = "暗影猎手",
+                themeColor = { r = 0.46, g = 0.30, b = 0.62 }, -- 暗影紫
                 reqFaction = "Horde",
                 -- 默认种族：巨魔
                 races = { "Troll" },
@@ -588,6 +618,7 @@ AP_FlavorData = {
             {
                 id = "Ranger",
                 name = "游侠",
+                themeColor = { r = 0.34, g = 0.58, b = 0.30 }, -- 游侠绿
                 -- 游侠只追随荒野，不效忠旗帜，因此归为中立流派。
                 reqFaction = "Neutral",
                 -- 默认种族：人类、天裔（自定义种族）
@@ -601,6 +632,7 @@ AP_FlavorData = {
             {
                 id = "WildHunter",
                 name = "独行猎手",
+                themeColor = { r = 0.60, g = 0.40, b = 0.20 }, -- 荒野橙棕
                 reqFaction = "Neutral",
                 -- 默认种族：兽人、牛头人
                 races = { "Orc", "Tauren" },
@@ -621,6 +653,7 @@ AP_FlavorData = {
                 -- 矮人：蛮锤氏族。鹰巢山的风暴与狮鹫。
                 id = "Wildhammer",
                 name = "蛮锤氏族",
+                themeColor = { r = 0.72, g = 0.46, b = 0.20 }, -- 蛮锤橙
                 reqFaction = "Alliance",
                 races = { "Dwarf" },
                 icon = "Interface\\Icons\\INV_Hammer_04",
@@ -633,6 +666,7 @@ AP_FlavorData = {
             {
                 id = "StandardShaman",
                 name = "先祖萨满",
+                themeColor = { r = 0.74, g = 0.60, b = 0.22 }, -- 先祖金
                 reqFaction = "Horde",
                 -- 跨种族的古老传统，兽人与牛头人都能走
                 races = { "Orc", "Tauren" },
@@ -645,6 +679,7 @@ AP_FlavorData = {
             {
                 id = "SpiritWalker",
                 name = "灵魂行者",
+                themeColor = { r = 0.24, g = 0.62, b = 0.62 }, -- 灵魂青
                 reqFaction = "Horde",
                 -- 牛头人
                 races = { "Tauren" },
@@ -657,6 +692,7 @@ AP_FlavorData = {
             {
                 id = "ShamanPriest",
                 name = "萨满祭司",
+                themeColor = { r = 0.26, g = 0.44, b = 0.76 }, -- 元素蓝
                 reqFaction = "Horde",
                 -- 兽人
                 races = { "Orc" },
@@ -669,6 +705,7 @@ AP_FlavorData = {
             {
                 id = "WitchDoctor",
                 name = "巫医",
+                themeColor = { r = 0.34, g = 0.64, b = 0.30 }, -- 巫毒绿
                 reqFaction = "Horde",
                 -- 巨魔
                 races = { "Troll" },
@@ -681,6 +718,7 @@ AP_FlavorData = {
             {
                 id = "EarthenRing",
                 name = "大地之环",
+                themeColor = { r = 0.40, g = 0.44, b = 0.24 }, -- 大地褐绿
                 reqFaction = "Neutral",
                 -- 中立团体，任何种族都能加入
                 races = {},
@@ -694,6 +732,7 @@ AP_FlavorData = {
                 -- 天裔：塑风者。自定义种族，中立。
                 id = "Windspeaker",
                 name = "塑风者",
+                themeColor = { r = 0.52, g = 0.70, b = 0.74 }, -- 风青
                 reqFaction = "Neutral",
                 races = { "Tianyi" },
                 icon = "Interface\\Icons\\Spell_Nature_Cyclone",

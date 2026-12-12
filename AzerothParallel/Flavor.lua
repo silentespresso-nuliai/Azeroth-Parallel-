@@ -618,9 +618,8 @@ factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -85)
 
 local tabPool = {}
 
--- 选中 / 未选中的样式：选中 = 暗红底 + 米色字；未选 = 半透明羊皮纸底 + 墨水字
--- 德鲁伊新布局会把流派主题色（accentR/G/B）传进来，选中态改成流派色；
--- 其他职业不传，继续沿用原来的暗红。
+-- 选中 / 未选中的样式：选中 = 流派主题色底 + 米色字；未选 = 半透明羊皮纸底 + 墨水字
+-- 流派主题色（accentR/G/B）来自 Data.lua 的 themeColor；没配时回退原来的暗红。
 local function StyleTab(tab, selected, accentR, accentG, accentB)
     if selected then
         if accentR then
@@ -1525,8 +1524,8 @@ newUI.boostHit:SetScript("OnLeave", function()
     GameTooltip:Hide()
 end)
 
--- 新布局统一取色：有流派主题色就用主题色（目前只有德鲁伊配了），
--- 没有就用职业色，并压暗一点，保证在米色书页上看得清。
+-- 新布局统一取色：优先用流派主题色（Data.lua 里每个流派都配了），
+-- 没配的流派回退职业色，并压暗一点，保证在米色书页上看得清。
 newUI.GetAccent = function(previewData, previewClassData)
     local color = previewData and previewData.themeColor
     if color then
