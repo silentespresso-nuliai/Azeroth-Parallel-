@@ -12,11 +12,17 @@
 --     当前语言没有的键 → 找 enUS → 还没有就把键名原样显示。
 --   这样补翻译期间也不会出现 nil 导致 SetText 报错。
 local function ApplyClientLocale()
-    local locale = (type(GetLocale) == "function" and GetLocale()) or "enUS"
-    AP_LocaleCode = locale
+    local clientLocale = (type(GetLocale) == "function" and GetLocale()) or "enUS"
+    -- 英文客户端用英文；其他客户端（含 zhCN / zhTW）一律用简体中文。
+    -- 客户端在 Lua 文件执行完之后才注入 SavedVariables，所以这里读不到
+    -- 「玩家自选语言」的存档；详见引继.md 的语言说明。
+    local useEnglish = clientLocale:sub(1, 2) == "en"
+
+    AP_UseEnglish = useEnglish
+    AP_LocaleCode = useEnglish and "enUS" or "zhCN"
 
     local fallback = (AP_Locales and (AP_Locales.enUS or AP_Locales.zhCN)) or {}
-    local selected = (AP_Locales and AP_Locales[locale]) or fallback
+    local selected = (AP_Locales and AP_Locales[AP_LocaleCode]) or fallback
 
     AP_L = setmetatable({}, {
         __index = function(_, key)
@@ -385,7 +391,7 @@ for i = 1, 4 do
     label:SetText(tabLabels[i])
     local fontPath = label:GetFont()
     -- 中文每行两个字，14 号正好；英文单词更长，缩到 12 号避免超出丝带宽度
-    label:SetFont(fontPath, (AP_LocaleCode == "zhCN") and 14 or 12, "OUTLINE")
+    label:SetFont(fontPath, AP_UseEnglish and 12 or 14, "OUTLINE")
     label:SetTextColor(1, 0.96, 0.86)
     tab.label = label
 
@@ -935,6 +941,14 @@ SLASH_AZEROTHPARALLEL1 = "/AP"
 SLASH_AZEROTHPARALLEL2 = "/平行宇宙"
 SlashCmdList["AZEROTHPARALLEL"] = function(msg)
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
+
+    -- /AP lang：排查语言（客户端语言与当前生效语言）
+    if cmd == "lang" then
+        print("[AP lang] client=" .. tostring(GetLocale())
+            .. " effective=" .. tostring(AP_LocaleCode)
+            .. " english=" .. tostring(AP_UseEnglish))
+        return
+    end
 
     -- /AP brand：查看作者/联系方式区块的当前签名，方便自己改链接后更新 BRAND_SIGNATURE
     if cmd == "brand" then

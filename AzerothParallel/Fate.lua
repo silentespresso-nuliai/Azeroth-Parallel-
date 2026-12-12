@@ -292,7 +292,7 @@ end
 
 -- 第一/第二/第五年履历行：在中文 tooltip 末尾追加英文标题与一句摘要。
 function AP_FateText.AppendRecordTooltip(level, title)
-    if AP_LocaleCode == "zhCN" then return end
+    if not AP_UseEnglish then return end
     local entry = AP_FateText.GetHistoryEntry(level, title)
     if not entry then return end
     GameTooltip:AddLine(" ", 1, 1, 1)
@@ -5656,7 +5656,7 @@ traitRow:SetScript("OnEnter", function(self)
         GameTooltip:AddLine("【" .. trait.name .. "】", tc[1], tc[2], tc[3])
         GameTooltip:AddLine(AP_L["FATE_BIRTH_EFFECT_PREFIX"] .. trait.effect, 1, 1, 1, true)
         GameTooltip:AddLine(trait.text, 0.88, 0.84, 0.75, true)
-        if AP_LocaleCode ~= "zhCN" and AP_DB.fate then
+        if AP_UseEnglish and AP_DB.fate then
             AP_FateText.AppendTraitTooltip(AP_DB.fate.birthTrait)
         end
     else
@@ -5719,7 +5719,7 @@ mainRow:SetScript("OnEnter", function(self)
     if attr then
         local c = self.color
         local en = AP_FateText.GetAttribute(attr)
-        if AP_LocaleCode ~= "zhCN" and en then
+        if AP_UseEnglish and en then
             GameTooltip:AddLine(AP_L["FATE_ATTR_PREFIX"] .. en[1], c[1], c[2], c[3])
             GameTooltip:AddLine(en[2], 0.90, 0.85, 0.70, true)
             GameTooltip:AddLine(en[3], 1, 1, 1, true)
@@ -5752,7 +5752,7 @@ alignRow:SetScript("OnEnter", function(self)
     if info then
         local c = info.color
         local en = AP_FateText.GetAlignment(self.alignKey)
-        if AP_LocaleCode ~= "zhCN" and en then
+        if AP_UseEnglish and en then
             GameTooltip:AddLine(AP_L["FATE_ALIGN_PREFIX"] .. en[1], c[1], c[2], c[3])
             GameTooltip:AddLine(en[2], 0.90, 0.85, 0.70, true)
             GameTooltip:AddLine(en[3], 1, 1, 1, true)
@@ -5832,7 +5832,7 @@ secondTraitRow:SetScript("OnEnter", function(self)
         GameTooltip:AddLine("【" .. trait.name .. "】", 1, 0.9, 0.3)
         GameTooltip:AddLine(AP_L["FATE_BIRTH_EFFECT_PREFIX"] .. trait.effect, 1, 1, 1, true)
         GameTooltip:AddLine(trait.text, 0.88, 0.84, 0.75, true)
-        if AP_LocaleCode ~= "zhCN" and AP_DB.fate then
+        if AP_UseEnglish and AP_DB.fate then
             AP_FateText.AppendTraitTooltip(AP_DB.fate.secondBirthTrait)
         end
     else
@@ -5908,12 +5908,12 @@ end
 local function AddRadarLabel(name, x, y, anchor)
     local c = ATTR_COLORS[name]
     local displayName = name
-    if AP_LocaleCode ~= "zhCN" then
+    if AP_UseEnglish then
         local en = AP_FateText.GetAttribute(name)
         displayName = en and en[1] or name
     end
     local fs = radar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    fs:SetFont(fs:GetFont(), (AP_LocaleCode == "zhCN") and 16 or 13, "OUTLINE")
+    fs:SetFont(fs:GetFont(), (not AP_UseEnglish) and 16 or 13, "OUTLINE")
     fs:SetText(displayName)
     fs:SetTextColor(c[1], c[2], c[3])
     fs:SetPoint(anchor, radar, "TOPLEFT", x, -y)
@@ -5944,7 +5944,7 @@ radar:SetScript("OnEnter", function(self)
     for _, name in ipairs(ATTR_ORDER) do
         local c = ATTR_COLORS[name]
         local displayName = name
-        if AP_LocaleCode ~= "zhCN" then
+        if AP_UseEnglish then
             local en = AP_FateText.GetAttribute(name)
             displayName = en and en[1] or name
         end
@@ -6219,7 +6219,7 @@ local function RefreshHistory()
     local choices = AP_DB.fate.choices
     local conversions = AP_DB.fate.conversions or {}
     local entries = {}
-    local isEnglish = AP_LocaleCode ~= "zhCN"
+    local isEnglish = AP_UseEnglish
     -- 倒序：最新的一年永远在最上面
     for level = 60, 1, -1 do
         local c = choices[level]
@@ -6780,7 +6780,7 @@ for i = 1, 7 do
 
     -- 英文悬停：只追加英文标题与一句摘要，中文卡片保持原样
     btn:HookScript("OnEnter", function(self)
-        if AP_LocaleCode == "zhCN" then return end
+        if not AP_UseEnglish then return end
         local opt = self.optionData
         if not opt or not opt.title then return end
         local entry
@@ -6870,7 +6870,7 @@ weaponCard.hover:SetPoint("TOPRIGHT", weaponCard, "TOPRIGHT", -6, -6)
 weaponCard.hover:SetHeight(300)
 weaponCard.hover:EnableMouse(true)
 weaponCard.hover:SetScript("OnEnter", function(self)
-    if AP_LocaleCode == "zhCN" then return end
+    if not AP_UseEnglish then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(AP_L["FATE_WEAPON_HOVER_TITLE"], 1, 0.82, 0.25)
     GameTooltip:AddLine(AP_L["FATE_WEAPON_HOVER_DESC"], 1, 1, 1, true)
@@ -6989,7 +6989,7 @@ coreCard.hover:SetPoint("TOPRIGHT", coreCard, "TOPRIGHT", -6, -6)
 coreCard.hover:SetHeight(300)
 coreCard.hover:EnableMouse(true)
 coreCard.hover:SetScript("OnEnter", function(self)
-    if AP_LocaleCode == "zhCN" then return end
+    if not AP_UseEnglish then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(AP_L["FATE_CORE_HOVER_TITLE"], 1, 0.82, 0.25)
     GameTooltip:AddLine(AP_L["FATE_CORE_HOVER_DESC"], 1, 1, 1, true)
@@ -7523,7 +7523,7 @@ crisisCard.hover:SetPoint("TOPRIGHT", crisisCard, "TOPRIGHT", -8, -8)
 crisisCard.hover:SetHeight(150)
 crisisCard.hover:EnableMouse(true)
 crisisCard.hover:SetScript("OnEnter", function(self)
-    if AP_LocaleCode == "zhCN" then return end
+    if not AP_UseEnglish then return end
     local entry = AP_FateText.GetCrisis(crisisCard.eventKind)
     if not entry then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -7639,7 +7639,7 @@ local function FinishCrisis(win)
             "，声望速度 -10%，获得「" .. dbName .. "」。")
     end
 
-    if AP_LocaleCode ~= "zhCN" then
+    if AP_UseEnglish then
         local enResult = AP_FateText.GetCrisisResult(win, crisis.kind, highest)
         if enResult then
             local prefix = win and AP_L["FATE_CRISIS_WIN"] or AP_L["FATE_CRISIS_LOSE"]
@@ -7660,7 +7660,7 @@ StartCrisis = function(level, crisis)
     end
     pendingCrisis = { level = level, data = crisis }
     crisisIconTex:SetTexture(crisis.icon or "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01")
-    local en = AP_LocaleCode ~= "zhCN" and AP_FateText.GetCrisis(crisis.kind)
+    local en = AP_UseEnglish and AP_FateText.GetCrisis(crisis.kind)
     crisisTitle:SetText(en and en[1] or ("危机 · " .. crisis.name))
     crisisCard.eventKind = crisis.kind
     crisisTextFS:SetText(en and en[3] or crisis.text)
@@ -7791,7 +7791,7 @@ encounterCard.hover:SetPoint("TOPRIGHT", encounterCard, "TOPRIGHT", -8, -8)
 encounterCard.hover:SetHeight(120)
 encounterCard.hover:EnableMouse(true)
 encounterCard.hover:SetScript("OnEnter", function(self)
-    if AP_LocaleCode == "zhCN" then return end
+    if not AP_UseEnglish then return end
     local entry = AP_FateText.GetEncounter(encounterCard.eventKind)
     if not entry then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -7824,7 +7824,7 @@ StartEncounter = function(level, ev)
 
     encounterIcon:SetTexture(ev.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
     encounterCard.eventKind = ev.kind
-    local en = AP_LocaleCode ~= "zhCN" and AP_FateText.GetEncounter(ev.kind)
+    local en = AP_UseEnglish and AP_FateText.GetEncounter(ev.kind)
     encounterTitle:SetText(en and en[1] or ("奇遇 · " .. ev.name))
     encounterDesc:SetText(en and en[3] or (ev.text or ""))
     local enResult = en and AP_FateText.GetEncounterResult(ev.kind, resultKey)
@@ -8473,12 +8473,12 @@ local function RenderBirthTrait(trait)
         or AP_DB.fate.birthTrait)
     local texts = AP_FateText and (AP_FateText[AP_LocaleCode] or AP_FateText.enUS)
     local entry = texts and texts.traits and traitId and texts.traits[traitId]
-    local displayName = (AP_LocaleCode ~= "zhCN" and entry and entry[1]) or trait.name
+    local displayName = (AP_UseEnglish and entry and entry[1]) or trait.name
     birthResult:SetText(string.format(AP_L["FATE_BIRTH_RESULT"], displayName))
     birthResult:Show()
     birthEffect:SetText(AP_L["FATE_BIRTH_EFFECT_PREFIX"] .. trait.effect)
     birthEffect:Show()
-    birthFlavor:SetText((AP_LocaleCode ~= "zhCN" and entry and entry[2]) or trait.text)
+    birthFlavor:SetText((AP_UseEnglish and entry and entry[2]) or trait.text)
     birthFlavor:Show()
     birthConfirm:SetText(trait.crippled and AP_L["FATE_BIRTH_CRIPPLED"] or AP_L["FATE_BIRTH_GOOD_START"])
     birthConfirm:Show()

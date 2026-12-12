@@ -388,7 +388,7 @@ local function GetCoreDisplayLabel(officialName, fallback)
         return alias
     end
     -- 英文环境不翻译流派别名，直接用客户端官方技能名；取不到就退回传入名字
-    if AP_LocaleCode ~= "zhCN" then
+    if AP_UseEnglish then
         local spellID = AP_DB.spotlight.coreSpellID
         if spellID and type(GetSpellInfo) == "function" then
             local ok, localized = pcall(GetSpellInfo, spellID)
@@ -2140,7 +2140,7 @@ if panel and panel.LeftPage and panel.RightPage then
                 btn.term = term
                 -- 扫描不到 ID 时按技能名再查一次，保证选完就能显示技能原图标
                 btn.spellID = (info and info.spellID) or TrySpellIDByName(term.official)
-                if AP_LocaleCode == "zhCN" then
+                if not AP_UseEnglish then
                     btn:SetText((term.alias or term.official) .. "（" .. term.official .. "）")
                 else
                     -- 英文环境不显示流派别名；优先用客户端官方技能名
@@ -2187,7 +2187,7 @@ if panel and panel.LeftPage and panel.RightPage then
         end
 
         local displayName
-        if AP_LocaleCode == "zhCN" then
+        if not AP_UseEnglish then
             displayName = ResolveFactionAlias(official, official) or official
         else
             -- 英文环境不翻译流派别名，直接用客户端官方技能名
@@ -2447,7 +2447,7 @@ if panel and panel.LeftPage and panel.RightPage then
     wipNotice:SetSpacing(3)
     wipNotice:SetFont(wipNotice:GetFont(), 12, "")
     wipNotice:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
-    if AP_LocaleCode ~= "zhCN" then
+    if AP_UseEnglish then
         wipNotice:SetText(AP_L["SPOT_CORE_ENGLISH_WIP"])
     else
         wipNotice:Hide()

@@ -554,4 +554,5 @@ AP_Locales.zhCN = {
     FATE_CORE_HOVER_DESC = "旧武器第一次回应你，一个核心技能在你心中浮现。",
     FATE_RADAR_TITLE = "属性雷达",
     FATE_RADAR_LINE = "%s：%s",
+
 }

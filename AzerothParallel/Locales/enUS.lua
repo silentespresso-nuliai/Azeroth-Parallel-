@@ -553,4 +553,5 @@ AP_Locales.enUS = {
     FATE_CORE_HOVER_DESC = "Your old weapon answers, and a core spell rises in your mind.",
     FATE_RADAR_TITLE = "Attribute Radar",
     FATE_RADAR_LINE = "%s: %s",
+
 }

@@ -40,10 +40,10 @@ local PANEL_TITLE = AP_L["SETTINGS_TAB_EMOTE"]
 local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- 末尾 5 个自定义槽：前 2 个用 /e 发自定义表情，后 3 个在说话频道发自定义内容
 local CUSTOM_COUNT = 5
-local RP_PREFIX = "【RP】" -- 所有「说出来」的话前面都会带上这个标记
+local RP_PREFIX = AP_UseEnglish and "[RP] " or "【RP】" -- 所有「说出来」的话前面都会带上这个标记
 
 -- ---------- 预设话术（「要说的话」里可选的内容，想加就往里添） ----------
-local PHRASES = {
+local PHRASES_ZH = {
     "今天也是个适合冒险的好天气。",
     "有人见过我的坐骑吗？它又自己跑了。",
     "别担心，交给我吧。",
@@ -70,9 +70,39 @@ local PHRASES = {
     "有事就来营地找我。",
 }
 
--- 预设话术集合：用来识别旧存档里“第一格灌进最近常用”的句子并清理
+local PHRASES_EN = {
+    "A fine day for an adventure.",
+    "Has anyone seen my mount? It wandered off again.",
+    "Don't worry, leave it to me.",
+    "The scenery on this road has been lovely.",
+    "Have we met somewhere before?",
+    "A drink? My treat.",
+    "May the Light illuminate your path.",
+    "Watch your step; there may be an ambush ahead.",
+    "My blade is thirsty.",
+    "Shall we find a tavern and sit for a while?",
+    "I hear the recent bounties are generous.",
+    "Don't provoke me; I'm not in a good mood today.",
+    "May the wind guide your path.",
+    "Tonight at the tavern, my treat.",
+    "Any rumors worth hearing around here?",
+    "I still have half a loaf of bread in my pack.",
+    "You look like you could use a companion.",
+    "The wilds are calling; I should be on my way.",
+    "Never turn your back on a stranger—except me.",
+    "When the moon rises, I'm usually out of town.",
+    "Remember today's wind; tomorrow it will change.",
+    "If you hear wolves howling, don't look back.",
+    "That's where the story stops; walk the rest.",
+    "If you need me, come find me at camp.",
+}
+
+local PHRASES = AP_UseEnglish and PHRASES_EN or PHRASES_ZH
+
+-- 预设话术集合：中英文都收进来，用来识别旧存档里“第一格灌进最近常用”的句子并清理
 local PHRASE_LOOKUP = {}
-for _, line in ipairs(PHRASES) do PHRASE_LOOKUP[line] = true end
+for _, line in ipairs(PHRASES_ZH) do PHRASE_LOOKUP[line] = true end
+for _, line in ipairs(PHRASES_EN) do PHRASE_LOOKUP[line] = true end
 
 -- 玩家种族图标：用各职业都能认出来的种族天赋图标，避免 RaceIcon_* 缺失时变黑块
 local RACE_ICONS = {
