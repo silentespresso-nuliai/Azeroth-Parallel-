@@ -5606,7 +5606,7 @@ local ATTR_FLAVOR = {
 -- 提前声明：RefreshChoiceBoxes 也要用它决定 D&D 阵营框是否显示。
 local historyMode = false
 
-local ROW_W, ROW_H, ROW_GAP = 126, 26, 6
+local ROW_W, ROW_H, ROW_GAP = 116, 26, 6
 local ROW_X, ROW_Y = 244, -48
 local RADAR_SIZE = 232
 local RADAR_X, RADAR_Y = 4, -58
@@ -5628,8 +5628,8 @@ local function NewFateRow(index, color)
         edgeSize = 8,
         insets = { left = 2, right = 2, top = 2, bottom = 2 },
     })
-    -- 五个条目统一用和左侧雷达图一致的米白底
-    row:SetBackdropColor(0.96, 0.88, 0.66, 0.95)
+    -- 五个条目统一去掉米白底，只留边框和文字，让书页透出来
+    row:SetBackdropColor(0.96, 0.88, 0.66, 0)
     row:SetBackdropBorderColor(color[1], color[2], color[3], 1)
     row.color = color
     return row
@@ -5646,7 +5646,8 @@ local rowColors = {
 local TRAIT_GOLD = { 1, 0.90, 0.30 }
 local traitRow = NewFateRow(1, TRAIT_GOLD)
 local traitText = traitRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-traitText:SetPoint("LEFT", 4, 0)
+traitText:SetPoint("CENTER")
+traitText:SetJustifyH("CENTER")
 traitText:SetFont(traitText:GetFont(), 13, "")
 traitText:SetTextColor(TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3])
 traitText:SetText("命中注定")
@@ -5755,8 +5756,8 @@ fateRows[1] = traitRow
 for i = 1, 3 do
     local row = NewFateRow(i + 1, rowColors[i])
     local value = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    value:SetPoint("LEFT", 4, 0)
-    value:SetJustifyH("LEFT")
+    value:SetPoint("CENTER")
+    value:SetJustifyH("CENTER")
     value:SetWordWrap(false)
     value:SetFont(value:GetFont(), 13, "")
     value:SetTextColor(rowColors[i][1], rowColors[i][2], rowColors[i][3])
@@ -5786,7 +5787,8 @@ end
 -- 第五行：主属性称号（只显示称号）
 local mainRow = NewFateRow(5, AP_Theme.accent)
 local mainTitle = mainRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-mainTitle:SetPoint("LEFT", 4, 0)
+mainTitle:SetPoint("CENTER")
+mainTitle:SetJustifyH("CENTER")
 mainTitle:SetFont(mainTitle:GetFont(), 13, "")
 mainTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 mainRow.title = mainTitle
@@ -5819,7 +5821,8 @@ fateRows[5] = mainRow
 -- 框内显示短称号（如“纯粹的疯子”），鼠标提示显示阵营全名和解释。
 local alignRow = NewFateRow(6, { 0.42, 0.40, 0.36 })
 local alignTitle = alignRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-alignTitle:SetPoint("LEFT", 4, 0)
+alignTitle:SetPoint("CENTER")
+alignTitle:SetJustifyH("CENTER")
 alignTitle:SetFont(alignTitle:GetFont(), 13, "")
 alignTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 alignRow.title = alignTitle
@@ -5851,7 +5854,8 @@ fateRows[6] = alignRow
 -- 第七行：第二次命中注定（第 40 年抉择完成后出现）
 local secondTraitRow = NewFateRow(7, TRAIT_GOLD)
 local secondTraitText = secondTraitRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-secondTraitText:SetPoint("LEFT", 4, 0)
+secondTraitText:SetPoint("CENTER")
+secondTraitText:SetJustifyH("CENTER")
 secondTraitText:SetFont(secondTraitText:GetFont(), 13, "")
 secondTraitRow.title = secondTraitText
 secondTraitText:SetText("逆天改命")
