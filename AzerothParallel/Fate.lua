@@ -3641,18 +3641,6 @@ local function IsFateSupported()
     return GetClassConfig() ~= nil
 end
 
--- 当前流派的称谓等级（1~10）；18、19 级抉择要求超过 3 级。
-local function GetFactionTierLevel()
-    if not (AP_FlavorManager and AP_FlavorManager.GetCurrentFactionData
-        and AP_FlavorManager.GetTierInfo) then
-        return 0
-    end
-    local data = AP_FlavorManager.GetCurrentFactionData()
-    if not data then return 0 end
-    local tier = AP_FlavorManager.GetTierInfo(data)
-    return tier and tier.level or 0
-end
-
 -- 神器属性汇总：8、9 级是主属性，11、12、16~19 是副属性。
 -- 20 级奇遇后，主属性各再 +5，其他属性各 +1。
 local MAIN_ATTR_LEVELS = { 8, 9 }
@@ -6191,13 +6179,11 @@ local function GetPendingLevel()
     if IsBroken() then return nil end
     local playerLevel = UnitLevel("player") or 1
     local best = nil
-    local tierLevel = GetFactionTierLevel()
     for level in pairs(C.levels) do
         -- 第十年只要武器已经获得，就不再要求重做
         local done = AP_DB.fate.choices[level] or (level == 10 and AP_DB.fate.weapon)
-        -- 18、19 级还要求流派称谓达到 4 级
-        local tierOk = (level ~= 18 and level ~= 19) or tierLevel > 3
-        if level <= playerLevel and tierOk and not done then
+        -- 出现条件只看等级：到达对应等级、且还没选过，就进入待选
+        if level <= playerLevel and not done then
             if not best or level < best then best = level end
         end
     end
@@ -8699,6 +8685,16 @@ AP_Fate = {
         end
         for _, level in ipairs(toRemove) do
             fate.choices[level] = nil
+        end
+
+        -- 20/25/35 的升级记录被清掉了，品质和光效会回到初始状态；
+        -- 武器本身要保留（第 10 年物品不随转投消失），所以描述也要跟着退回初始品质，
+        -- 否则会出现“品质已经变回灰/白，描述却还是绿/蓝字”的不一致。
+        if fate.weapon then
+            local weaponInfo = C.weapons and C.weapons[fate.weapon.faction]
+            if weaponInfo and weaponInfo.desc then
+                fate.weapon.desc = weaponInfo.desc
+            end
         end
 
         -- 5 级已经选过：直接换成新流派，不让玩家再选一次
