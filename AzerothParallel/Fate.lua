@@ -4896,7 +4896,8 @@ weaponPageTitle:SetPoint("TOP", leftPage, "TOP", 0, -32)
 ;(function()
 local weaponQuestPage = panel.RightPage
 local weaponQuestPageTitle = weaponQuestPage:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-weaponQuestPageTitle:SetPoint("TOP", weaponQuestPage, "TOP", 0, -24)
+-- 与左页「灵魂武器」标题同一水平线；水平对齐到任务条中心（任务条左边缘 2、宽 370）
+weaponQuestPageTitle:SetPoint("TOP", weaponQuestPage, "TOP", -13, -32)
 weaponQuestPageTitle:SetFont(weaponQuestPageTitle:GetFont(), 22, "OUTLINE")
 AP_Theme.Paint(weaponQuestPageTitle, "accent")
 weaponQuestPageTitle:SetText("任务一览")
@@ -4904,8 +4905,8 @@ weaponQuestPageTitle:Hide()
 
 -- 任务条目：图标 + 标题/描述 + 进度条 + 右侧按钮
 local weaponQuestRow = CreateFrame("Frame", nil, weaponQuestPage, "BackdropTemplate")
-weaponQuestRow:SetSize(380, 104)
-weaponQuestRow:SetPoint("TOP", weaponQuestPage, "TOP", -10, -64)
+weaponQuestRow:SetSize(370, 90)
+weaponQuestRow:SetPoint("TOPLEFT", weaponQuestPage, "TOPLEFT", 2, -64)
 weaponQuestRow:SetBackdrop({
     bgFile = "Interface\\Buttons\\WHITE8x8",
     edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -4949,7 +4950,7 @@ AP_Theme.Paint(weaponQuestRowDesc, "inkSoft")
 weaponQuestRowDesc:SetText("击杀 100 个绿色难度以上的敌人。")
 
 local weaponQuestRowBar = CreateFrame("StatusBar", nil, weaponQuestRow, "BackdropTemplate")
-weaponQuestRowBar:SetSize(150, 12)
+weaponQuestRowBar:SetSize(110, 12)
 weaponQuestRowBar:SetPoint("TOPLEFT", weaponQuestRowDesc, "BOTTOMLEFT", 0, -8)
 weaponQuestRowBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
 weaponQuestRowBar:SetStatusBarColor(0.32, 0.68, 0.32)
