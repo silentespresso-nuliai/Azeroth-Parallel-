@@ -405,14 +405,18 @@ local THEMES = {
 local THEME_ORDER = { "classic", "faction", "flame", "moonlight", "forest", "shadow", "quest" }
 local currentTheme = THEMES.classic
 
--- 当前角色是否已经有流派身份，以及它的主题色。
+-- 当前角色是否已经有流派身份。
 -- 只有做过第五年流派抉择才算“有流派”，和职业流派页的判断保持一致。
+local function HasFactionIdentity()
+    local fate = AP_DB and AP_DB.fate
+    return (fate and (fate.factionChosen or (fate.choices and fate.choices[5]))) and true or false
+end
+
+-- 当前角色是否已经有流派身份，以及它的主题色。
 local function GetFactionThemeColor()
     local flavor = AP_DB and AP_DB.flavor
     if not flavor then return nil end
-    local fate = AP_DB.fate or {}
-    local hasIdentity = fate.factionChosen or (fate.choices and fate.choices[5])
-    if not hasIdentity then return nil end
+    if not HasFactionIdentity() then return nil end
     local classData = flavor.currentClass and AP_FlavorData and AP_FlavorData[flavor.currentClass]
     if not classData or not classData.factions then return nil end
     for _, f in ipairs(classData.factions) do
@@ -660,9 +664,17 @@ card:SetMovable(true)
 card:Hide()
 UI.card = card
 
--- 真正的表情图标面板：铺满卡片，× 按钮关掉的就是它
+-- 人物卡（nameplate）在下面才创建，这里先声明：
+-- 表情卡/属性卡没被单独拖过时，默认位置要跟着人物卡走。
+local nameplate
+
+-- 真正的表情图标面板：× 按钮关掉的就是它。
+-- 不铺满外层容器：表情卡、人物卡、属性卡各自独立拖动，需要各自的单锚点位置。
 local frame = CreateFrame("Frame", "AP_EmoteFrame", card, "BackdropTemplate")
-frame:SetAllPoints(card)
+frame:SetSize(FRAME_W, FRAME_H)
+frame:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+frame:SetMovable(true)
+frame:SetClampedToScreen(true)
 -- 跟随卡片，保持在暴雪窗口下方
 frame:SetFrameStrata("MEDIUM")
 frame:EnableMouse(true)
@@ -677,7 +689,8 @@ frame:SetBackdropColor(0.07, 0.07, 0.08, 0.96)
 frame:SetBackdropBorderColor(0.5, 0.5, 0.55, 1)
 UI.frame = frame
 
--- 位置：读取上次保存的，没有就放在屏幕中间偏右（记录的是外层卡片的位置）
+-- 外层容器按旧存档定位，作为三张卡没单独拖动过时的默认基准。
+-- 三张卡的位置各自存在 framePos / platePos / statsPos 里，互不影响。
 local function RestorePosition()
     card:ClearAllPoints()
     local pos = EnsureEmoteDB().pos
@@ -687,8 +700,58 @@ local function RestorePosition()
         card:SetPoint("CENTER", UIParent, "CENTER", 320, 0)
     end
 end
+
+local function SaveCardPosition(target, posKey)
+    target:StopMovingOrSizing()
+    local point, relativeTo, relPoint, x, y = target:GetPoint()
+    if not point then return end
+    -- relativeTo 为 nil 时表示相对父级卡片
+    local anchor = (relativeTo == card) and "card" or "UIParent"
+    EnsureEmoteDB()[posKey] = { point, anchor, relPoint, x, y }
+end
+
+local function RestoreCardPosition(target, posKey, defaultPoint, defaultRelPoint, defaultX, defaultY)
+    local pos = EnsureEmoteDB()[posKey]
+    target:ClearAllPoints()
+    if pos and pos[1] then
+        local anchor = (pos[2] == "card") and card or UIParent
+        target:SetPoint(pos[1], anchor, pos[3], pos[4], pos[5])
+    else
+        target:SetPoint(defaultPoint, card, defaultRelPoint, defaultX, defaultY)
+    end
+end
+
+-- 把一个区域变成拖动把手：按住 Shift 拖它，只移动指定的那张卡
+local function MakeDragHandle(handle, target, posKey)
+    handle:EnableMouse(true)
+    handle:RegisterForDrag("LeftButton")
+    target:SetMovable(true)
+    handle:SetScript("OnDragStart", function()
+        if IsShiftKeyDown() then target:StartMoving() end
+    end)
+    handle:SetScript("OnDragStop", function()
+        SaveCardPosition(target, posKey)
+    end)
+end
+
+-- 表情卡：没有独立存档时贴在人物卡下方；人物卡被拖走后也跟着走
+local function RestoreFramePosition()
+    local pos = EnsureEmoteDB().framePos
+    frame:ClearAllPoints()
+    if pos and pos[1] then
+        local anchor = (pos[2] == "card") and card or UIParent
+        frame:SetPoint(pos[1], anchor, pos[3], pos[4], pos[5])
+    elseif nameplate then
+        frame:SetPoint("TOPLEFT", nameplate, "BOTTOMLEFT", 0, -108)
+    else
+        frame:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+    end
+end
+
 RestorePosition()
+RestoreFramePosition()
 UI.RestorePosition = RestorePosition
+UI.RestoreFramePosition = RestoreFramePosition
 
 -- 存档可能在文件执行完之后才注入，启动时读到的位置可能是空的；
 -- 登录完成后再恢复一次，避免每次都回到默认位置。
@@ -697,32 +760,18 @@ positionLogin:RegisterEvent("PLAYER_LOGIN")
 positionLogin:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_LOGIN")
     RestorePosition()
+    RestoreFramePosition()
+    if UI.RestorePlatePosition then UI.RestorePlatePosition() end
+    if UI.RestoreStatsPosition then UI.RestoreStatsPosition() end
 end)
 
--- 移动方式：必须按住 Shift 再拖动，避免平时点来点去把面板拖跑。
--- 名牌、属性条、标题牌也会被加进同一套拖动逻辑（见下面 MakeDragHandle）。
-local function StopAndSavePosition()
-    card:StopMovingOrSizing()
-    local point, _, relPoint, x, y = card:GetPoint()
-    EnsureEmoteDB().pos = { point, relPoint, x, y }
-end
-
-local function StartShiftMove()
-    if IsShiftKeyDown() then
-        card:StartMoving()
-    end
-end
-
--- 把一个区域变成拖动把手：按住 Shift 在它上面拖，就能移动整个面板
-local function MakeDragHandle(handle)
-    handle:EnableMouse(true)
-    handle:RegisterForDrag("LeftButton")
-    handle:SetScript("OnDragStart", StartShiftMove)
-    handle:SetScript("OnDragStop", StopAndSavePosition)
-end
-
-frame:SetScript("OnDragStart", StartShiftMove)
-frame:SetScript("OnDragStop", StopAndSavePosition)
+-- 表情卡自身和标题牌都能拖动
+frame:SetScript("OnDragStart", function()
+    if IsShiftKeyDown() then frame:StartMoving() end
+end)
+frame:SetScript("OnDragStop", function()
+    SaveCardPosition(frame, "framePos")
+end)
 
 -- 顶部标题牌（压在上边框上，和截图里一样）
 local title = CreateFrame("Frame", nil, frame, "BackdropTemplate")
@@ -744,7 +793,7 @@ titleText:SetFont(titleText:GetFont(), 19, "")
 titleText:SetShadowColor(0, 0, 0, 0.9)
 titleText:SetShadowOffset(1, -1)
 titleText:SetTextColor(1, 0.85, 0.3)
-MakeDragHandle(title)
+MakeDragHandle(title, frame, "framePos")
 
 -- ==========================================
 -- 顶部名牌：RP 名 + 当前职业流派
@@ -752,7 +801,7 @@ MakeDragHandle(title)
 -- 第二行是当前流派名（如：<夜爪德鲁伊>），并染上该流派的主题色。
 -- ==========================================
 -- 名牌挂在 card 上（而不是 frame 上）：点 × 关掉表情面板时，它会继续显示
-local nameplate = CreateFrame("Frame", nil, card, "BackdropTemplate")
+nameplate = CreateFrame("Frame", nil, card, "BackdropTemplate")
 nameplate:SetSize(FRAME_W, 88) -- 比原来高一点，给姓名下方的小图标留一行
 -- 向上抬高：先给下面的属性条留出位置（属性条高 50 + 间隔 6）
 -- 向上多留 30px：给声望外框下方的挂坠/尖坠留空间，避免压到属性条
@@ -766,7 +815,15 @@ nameplate:SetBackdrop({
 })
 nameplate:SetBackdropColor(0.1, 0.08, 0.03, 0.95)
 nameplate:SetBackdropBorderColor(0.9, 0.72, 0.28, 1)
-MakeDragHandle(nameplate)
+-- 人物卡独立位置：没拖过时仍在表情卡上方
+local function RestorePlatePosition()
+    RestoreCardPosition(nameplate, "platePos", "BOTTOM", "TOP", 0, 108)
+end
+RestorePlatePosition()
+UI.RestorePlatePosition = RestorePlatePosition
+MakeDragHandle(nameplate, nameplate, "platePos")
+-- 人物卡建好后重算一次表情卡默认位置（之前按外层容器算的只是兜底）
+RestoreFramePosition()
 
 local plateName = nameplate:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 plateName:SetPoint("TOP", nameplate, "TOP", 0, -9)
@@ -862,8 +919,8 @@ local function UpdateReputationFrame()
     end
 end
 
--- 第一个小图标（核心奥义）在下面才创建；这里先声明，供名牌刷新时同步流派图标
-local coreIcon
+-- 第一个小图标（流派）在下面才创建；这里先声明，供名牌刷新时同步流派图标
+local factionMiniIcon
 
 -- 从职业流派模块（Data.lua / Flavor.lua）读取当前角色的数据。
 -- 注意：Emotes.lua 比 Data.lua 先加载，所以这里只能等到「打开面板时」再读，
@@ -914,8 +971,8 @@ local function UpdateNameplate()
     end
 
     -- 第一个小图标用当前流派图标，和职业流派页保持一致
-    if coreIcon and coreIcon.texture then
-        coreIcon.texture:SetTexture(factionIcon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    if factionMiniIcon and factionMiniIcon.texture then
+        factionMiniIcon.texture:SetTexture(factionIcon or "Interface\\Icons\\INV_Misc_QuestionMark")
     end
 
     plateName:SetText(rpName)
@@ -1469,6 +1526,7 @@ end)
 -- 属性条同样挂在 card 上，× 关掉表情面板后仍然显示并继续刷新
 local statsBar = CreateFrame("Frame", nil, card, "BackdropTemplate")
 statsBar:SetSize(FRAME_W, 50)
+statsBar:SetClampedToScreen(true)
 -- 标题牌顶端在面板上方 12 像素，这里再留 10 像素间隙
 statsBar:SetPoint("BOTTOM", card, "TOP", 0, 22)
 statsBar:SetBackdrop({
@@ -1479,7 +1537,20 @@ statsBar:SetBackdrop({
 })
 statsBar:SetBackdropColor(0.07, 0.07, 0.08, 0.96)
 statsBar:SetBackdropBorderColor(0.5, 0.5, 0.55, 1)
-MakeDragHandle(statsBar)
+-- 属性卡独立位置：没拖过时贴在人物卡下方、表情卡上方
+local function RestoreStatsPosition()
+    local pos = EnsureEmoteDB().statsPos
+    statsBar:ClearAllPoints()
+    if pos and pos[1] then
+        local anchor = (pos[2] == "card") and card or UIParent
+        statsBar:SetPoint(pos[1], anchor, pos[3], pos[4], pos[5])
+    else
+        statsBar:SetPoint("BOTTOMLEFT", nameplate, "BOTTOMLEFT", 0, -86)
+    end
+end
+RestoreStatsPosition()
+UI.RestoreStatsPosition = RestoreStatsPosition
+MakeDragHandle(statsBar, statsBar, "statsPos")
 
 -- 12.0 起，战斗中的 UnitStat / UnitArmor 等会返回 secret 值：
 -- 不能比较、不能做数学运算，但可以直接交给 FontString:SetText 显示。
@@ -1575,8 +1646,8 @@ for i, def in ipairs(STAT_DEFS) do
         sep:SetPoint("RIGHT", cell, "RIGHT", 0, 0)
     end
 
-    -- 属性格本身也是拖动把手：按住 Shift 在数值上拖也能移动整个卡片
-    MakeDragHandle(cell)
+    -- 属性格本身也是拖动把手：按住 Shift 在数值上拖也能移动属性卡
+    MakeDragHandle(cell, statsBar, "statsPos")
 end
 
 -- 上一次在非战斗时读到的值，战斗中被 secret 挡住时拿来顶上
@@ -1691,12 +1762,12 @@ statsBar:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 -- ==========================================
--- 姓名下方的小图标：核心 / 技能熟练度 / 属性 / 主界面
+-- 姓名下方的小图标：流派 / 属性 / 表情 / 主界面
 -- ==========================================
 local MINI_SIZE = 22
 local MINI_GAP = 6
 local miniRow = CreateFrame("Frame", nil, nameplate)
-miniRow:SetSize(MINI_SIZE * 5 + MINI_GAP * 4, MINI_SIZE)
+miniRow:SetSize(MINI_SIZE * 4 + MINI_GAP * 3, MINI_SIZE)
 miniRow:SetPoint("TOP", plateFaction, "BOTTOM", 0, -4)
 
 local function MakeMiniButton(index, icon, tooltipText, onClick)
@@ -1731,41 +1802,40 @@ local function MakeMiniButton(index, icon, tooltipText, onClick)
     return btn
 end
 
--- 1) 核心奥义：图标与当前流派图标一致，点击打开核心页（不播放高光）
-coreIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_QuestionMark",
-    AP_L["EMOTE_MINI_CORE_LOCKED"], function()
-        UI.OpenCoreSettings()
-    end)
-
--- 2) 灵魂武器：第十年拿到旧武器后才可用；没解锁时图标变灰、点击只提示
-local fateIcon
-fateIcon = MakeMiniButton(2, "Interface\\Icons\\INV_Staff_13",
-    AP_L["EMOTE_MINI_WEAPON_LOCKED"], function()
-        if not (AP_DB and AP_DB.fate and AP_DB.fate.weapon) then
-            print("|cffffd700[AP]|r " .. AP_L["EMOTE_PRINT_WEAPON_LOCKED"])
-            return
-        end
+-- 1) 流派：图标与当前流派图标一致，点击打开职业流派页
+factionMiniIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_QuestionMark",
+    AP_L["EMOTE_MINI_FACTION"], function()
+        if not HasFactionIdentity() then return end
         if AP_MainFrame then AP_MainFrame:Show() end
-        if AP_SelectTab then AP_SelectTab(3) end
+        if AP_Tabs and AP_Tabs[2] and AP_Tabs[2].Click then
+            AP_Tabs[2]:Click()
+        end
     end)
 
--- 3) 属性：显示 / 隐藏下面的属性条
-MakeMiniButton(3, "Interface\\Icons\\Spell_Nature_Strength",
+-- 2) 属性：显示 / 隐藏下面的属性条。
+--    重新打开时回到最初的三位一体位置，不沿用上次单独拖走的位置。
+MakeMiniButton(2, "Interface\\Icons\\Spell_Nature_Strength",
     AP_L["EMOTE_MINI_STATS"], function(self)
         local show = not statsBar:IsShown()
+        if show then
+            EnsureEmoteDB().statsPos = nil
+            if UI.RestoreStatsPosition then UI.RestoreStatsPosition() end
+        end
         statsBar:SetShown(show)
         self:SetAlpha(show and 1 or 0.5)
     end)
 
--- 4) 表情动作卡：只切换下面的表情图标面板，
+-- 3) 表情动作卡：只切换下面的表情图标面板，
 --    上面的人物卡/名牌保持显示（和右上角 × 的行为一致）。
---    面板关掉时图标淡出，和第三个属性图标一样。
+--    重新打开时回到最初的三位一体位置，不沿用上次单独拖走的位置。
 local emoteToggleIcon
-emoteToggleIcon = MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Note_01",
+emoteToggleIcon = MakeMiniButton(3, "Interface\\Icons\\INV_Misc_Note_01",
     AP_L["EMOTE_MINI_EMOTES"], function(self)
         if frame:IsShown() then
             frame:Hide()
         else
+            EnsureEmoteDB().framePos = nil
+            if UI.RestoreFramePosition then UI.RestoreFramePosition() end
             frame:Show()
         end
         self:SetAlpha(frame:IsShown() and 1 or 0.5)
@@ -1780,7 +1850,7 @@ frame:HookScript("OnHide", function()
 end)
 
 -- 5) 主界面：打开 / 关闭 /AP 面板；打开时固定切到「设定」页
-UI.MainMiniIcon = MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
+UI.MainMiniIcon = MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Book_09",
     AP_L["EMOTE_MINI_MAIN"], function()
         if AP_MainFrame then
             if AP_MainFrame:IsShown() then
@@ -1811,24 +1881,19 @@ UI.MainMiniIcon.glowPulse:SetScript("OnUpdate", function()
     UI.MainMiniIcon.glow:SetAlpha(0.4 + 0.6 * (0.5 + 0.5 * math.sin(t * (2 * math.pi / 1.4))))
 end)
 
--- 小图标的解锁状态：核心等第十五年，灵魂武器等第十年拿到旧武器
+-- 小图标的解锁状态：未选流派时流派图标淡化禁用；表情图标跟随面板显示状态
 local function RefreshMiniLocks()
-    local level = (UnitLevel and UnitLevel("player")) or 1
-    local coreOk = level >= 15
-        and AP_DB and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
-    if coreIcon then
-        coreIcon:SetAlpha(coreOk and 1 or 0.35)
-        coreIcon.tooltipText = coreOk and AP_L["EMOTE_MINI_CORE"]
-            or AP_L["EMOTE_MINI_CORE_LOCKED"]
+    if factionMiniIcon then
+        if HasFactionIdentity() then
+            factionMiniIcon:Enable()
+            factionMiniIcon:SetAlpha(1)
+            factionMiniIcon.tooltipText = AP_L["EMOTE_MINI_FACTION"]
+        else
+            factionMiniIcon:Disable()
+            factionMiniIcon:SetAlpha(0.45)
+            factionMiniIcon.tooltipText = AP_L["EMOTE_MINI_FACTION_LOCKED"]
+        end
     end
-
-    local fateOk = AP_DB and AP_DB.fate and AP_DB.fate.weapon
-    if fateIcon then
-        fateIcon:SetAlpha(fateOk and 1 or 0.35)
-        fateIcon.tooltipText = fateOk and AP_L["EMOTE_MINI_WEAPON"]
-            or AP_L["EMOTE_MINI_WEAPON_LOCKED"]
-    end
-
     -- 表情动作图标跟着下面面板的显示状态淡入/淡出
     if emoteToggleIcon then
         emoteToggleIcon:SetAlpha(frame:IsShown() and 1 or 0.5)
@@ -2542,6 +2607,9 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         self:UnregisterEvent("ADDON_LOADED")
         RefreshSettingsPage()
         if UI.RestorePosition then UI.RestorePosition() end
+        if UI.RestoreFramePosition then UI.RestoreFramePosition() end
+        if UI.RestorePlatePosition then UI.RestorePlatePosition() end
+        if UI.RestoreStatsPosition then UI.RestoreStatsPosition() end
         if UI.RestoreModelPosition then UI.RestoreModelPosition() end
     end)
 

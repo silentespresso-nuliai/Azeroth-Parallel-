@@ -6672,6 +6672,10 @@ local function CommitChoice(level)
         if AP_EmoteUI and AP_EmoteUI.ApplyTheme then
             AP_EmoteUI.ApplyTheme(AP_DB.emote and AP_DB.emote.theme)
         end
+        -- 人物卡上的流派图标从置灰变为可点
+        if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then
+            AP_EmoteUI.RefreshMiniLocks()
+        end
     end
 
     AP_DB.fate.choices[level] = record
