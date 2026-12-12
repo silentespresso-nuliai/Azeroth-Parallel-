@@ -6131,17 +6131,17 @@ local function RefreshChoiceBoxes()
         alignRow:Hide()
     end
 
-    -- 雷达数值
-    local scaleMax = 10
+    -- 雷达数值：按固定满格值缩放，不再用“当前最高项”拉满。
+    -- 以前最高项永远顶到边缘，属性才 20 左右看起来就快满了。
+    local RADAR_MAX = 50
     for _, name in ipairs(ATTR_ORDER) do
-        local v = math.max(0, totals[name] or 0)
         radarValues[name] = totals[name] or 0
-        if v > scaleMax then scaleMax = v end
     end
 
     local d = {}
     for _, name in ipairs(ATTR_ORDER) do
-        d[name] = math.max(1, RR * math.max(0, radarValues[name]) / scaleMax)
+        local v = math.min(math.max(0, radarValues[name]), RADAR_MAX)
+        d[name] = math.max(1, RR * v / RADAR_MAX)
     end
     local right, left, top, bottom = d["魅力"], d["狡诈"], d["幸运"], d["勇猛"]
 
