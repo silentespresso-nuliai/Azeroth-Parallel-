@@ -5881,6 +5881,12 @@ function AP_RefreshSecondTraitBox()
         secondTraitPulse:Hide()
         return
     end
+    -- 看抉择履历时人物面板整体收起，逆天改命框也不能再被刷新顶出来
+    if historyMode then
+        secondTraitRow:Hide()
+        secondTraitPulse:Hide()
+        return
+    end
     secondTraitRow:Show()
     local trait = AP_GetSecondBirthTrait and AP_GetSecondBirthTrait()
     if trait then
