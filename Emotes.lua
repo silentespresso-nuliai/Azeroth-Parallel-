@@ -36,14 +36,14 @@ local BTN_SIZE = 44   -- 图标大小
 local BTN_GAP = 6     -- 图标间距
 local PAD = 14        -- 面板内边距
 local GLOBAL_CD = 1.5 -- 点一次后所有按钮冷却几秒，防止刷屏
-local PANEL_TITLE = "表情动作"
+local PANEL_TITLE = AP_L["SETTINGS_TAB_EMOTE"]
 local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- 末尾 5 个自定义槽：前 2 个用 /e 发自定义表情，后 3 个在说话频道发自定义内容
 local CUSTOM_COUNT = 5
-local RP_PREFIX = "【RP】" -- 所有「说出来」的话前面都会带上这个标记
+local RP_PREFIX = AP_UseEnglish and "[RP] " or "【RP】" -- 所有「说出来」的话前面都会带上这个标记
 
 -- ---------- 预设话术（「要说的话」里可选的内容，想加就往里添） ----------
-local PHRASES = {
+local PHRASES_ZH = {
     "今天也是个适合冒险的好天气。",
     "有人见过我的坐骑吗？它又自己跑了。",
     "别担心，交给我吧。",
@@ -69,6 +69,40 @@ local PHRASES = {
     "故事讲到这里，剩下的要用脚去走。",
     "有事就来营地找我。",
 }
+
+local PHRASES_EN = {
+    "A fine day for an adventure.",
+    "Has anyone seen my mount? It wandered off again.",
+    "Don't worry, leave it to me.",
+    "The scenery on this road has been lovely.",
+    "Have we met somewhere before?",
+    "A drink? My treat.",
+    "May the Light illuminate your path.",
+    "Watch your step; there may be an ambush ahead.",
+    "My blade is thirsty.",
+    "Shall we find a tavern and sit for a while?",
+    "I hear the recent bounties are generous.",
+    "Don't provoke me; I'm not in a good mood today.",
+    "May the wind guide your path.",
+    "Tonight at the tavern, my treat.",
+    "Any rumors worth hearing around here?",
+    "I still have half a loaf of bread in my pack.",
+    "You look like you could use a companion.",
+    "The wilds are calling; I should be on my way.",
+    "Never turn your back on a stranger—except me.",
+    "When the moon rises, I'm usually out of town.",
+    "Remember today's wind; tomorrow it will change.",
+    "If you hear wolves howling, don't look back.",
+    "That's where the story stops; walk the rest.",
+    "If you need me, come find me at camp.",
+}
+
+local PHRASES = AP_UseEnglish and PHRASES_EN or PHRASES_ZH
+
+-- 预设话术集合：中英文都收进来，用来识别旧存档里“第一格灌进最近常用”的句子并清理
+local PHRASE_LOOKUP = {}
+for _, line in ipairs(PHRASES_ZH) do PHRASE_LOOKUP[line] = true end
+for _, line in ipairs(PHRASES_EN) do PHRASE_LOOKUP[line] = true end
 
 -- 玩家种族图标：用各职业都能认出来的种族天赋图标，避免 RaceIcon_* 缺失时变黑块
 local RACE_ICONS = {
@@ -101,35 +135,40 @@ end
 -- icon 都是 Interface\Icons 下的图标，哪个显示成绿块/问号就换一个名字
 local EMOTES = {
     {
-        name = "要说的话",
-        desc = "点开话术列表，挑一句在说话频道说出来。",
+        name = AP_L["EMOTE_BTN_PHRASES"],
+        desc = AP_L["EMOTE_BTN_PHRASES_DESC"],
         lines = PHRASES,
         pick = true, -- 关键：不随机说，而是先弹出「一览」让玩家自己挑
         icon = "Interface\\Icons\\INV_Misc_Note_01"
     },
     {
-        name = "最近常用",
-        desc = "从最近用过的 10 个表情里挑一个。",
+        name = AP_L["EMOTE_BTN_RECENT"],
+        desc = AP_L["EMOTE_BTN_RECENT_DESC"],
         recent = true,
         icon = "Interface\\Icons\\INV_Misc_Book_09"
     },
     {
-        name = "打招呼",
-        desc = "向周围的人打个招呼。",
+        name = AP_L["EMOTE_BTN_HELLO"],
+        desc = AP_L["EMOTE_BTN_HELLO_DESC"],
         emote = "HELLO",
+        -- 右键动作：图标仍显示左键的主功能，右键内容只写在鼠标提示里
+        right = { name = AP_L["EMOTE_BTN_BYE"], emote = "BYE" },
         -- 用内置气球图标代替种族图标，避免部分客户端显示成问号
         icon = "Interface\\Icons\\INV_Misc_Balloon_01"
     },
     {
-        name = "再见",
-        desc = "挥手告别。",
-        emote = "BYE",
-        icon = "Interface\\Icons\\Spell_Nature_AstralRecal"
+        name = AP_L["EMOTE_BTN_HELP"],
+        desc = AP_L["EMOTE_BTN_HELP_DESC"],
+        emote = "HELPME",
+        right = { name = AP_L["EMOTE_BTN_THANKS"], emote = "THANK" },
+        -- 图标沿用第二行第二个自定义槽原来的欢呼图标
+        icon = "Interface\\Icons\\Ability_Warrior_RallyingCry"
     },
     {
-        name = "魔法耗尽",
-        desc = "表示你的魔法值耗尽了。",
+        name = AP_L["EMOTE_BTN_OOM"],
+        desc = AP_L["EMOTE_BTN_OOM_DESC"],
         emote = "OOM",
+        right = { name = AP_L["EMOTE_BTN_HEALME"], emote = "HEALME" },
         icon = "Interface\\Icons\\Spell_Shadow_ManaBurn"
     },
 }
@@ -137,7 +176,7 @@ local EMOTES = {
 -- 5 个自定义槽的默认图标：前 2 个是 /e 表情，后 3 个是说话
 local CUSTOM_ICONS = {
     "Interface\\Icons\\INV_Misc_Drum_01",             -- 自定义表情 1（跳舞感）
-    "Interface\\Icons\\Ability_Warrior_RallyingCry",  -- 自定义表情 2（欢呼感）
+    "Interface\\Icons\\Spell_Holy_PureOfHeart",       -- 自定义表情 2（爱心）
     "Interface\\Icons\\INV_Misc_Note_04",
     "Interface\\Icons\\INV_Misc_Note_05",
     "Interface\\Icons\\INV_Misc_Note_06",
@@ -147,6 +186,10 @@ local CUSTOM_ICONS = {
 local RESERVED_EMOTES = {}
 for _, entry in ipairs(EMOTES) do
     if entry.emote then RESERVED_EMOTES[entry.emote] = true end
+    -- 右键动作也属于固定按钮，同样不再出现在「最近常用」里
+    if entry.right and entry.right.emote then
+        RESERVED_EMOTES[entry.right.emote] = true
+    end
 end
 
 -- 判断某个表情是否已被固定按钮或自定义槽（写成 /dance 这种）占用
@@ -165,49 +208,68 @@ end
 
 -- 最近常用表情：没历史记录时用这份默认名单补齐 10 个（不含固定按钮上的三个）
 local RECENT_DEFAULT = {
-    { token = "JOKE",   text = "讲笑话" },
-    { token = "LAUGH",  text = "大笑" },
-    { token = "DANCE",  text = "跳舞" },
-    { token = "CHEER",  text = "欢呼" },
-    { token = "FLEX",   text = "秀肌肉" },
-    { token = "ROAR",   text = "咆哮" },
-    { token = "TRAIN",  text = "火车" },
-    { token = "BOW",    text = "鞠躬" },
-    { token = "SALUTE", text = "敬礼" },
-    { token = "THANK",  text = "感谢" },
-    { token = "KISS",   text = "飞吻" },
-    { token = "CRY",    text = "哭泣" },
-    { token = "FLIRT",  text = "调情" },
-    { token = "PITY",   text = "同情" },
+    { token = "JOKE",   text = AP_L["EMOTE_NAME_JOKE"] },
+    { token = "LAUGH",  text = AP_L["EMOTE_NAME_LAUGH"] },
+    { token = "DANCE",  text = AP_L["EMOTE_NAME_DANCE"] },
+    { token = "CHEER",  text = AP_L["EMOTE_NAME_CHEER"] },
+    { token = "FLEX",   text = AP_L["EMOTE_NAME_FLEX"] },
+    { token = "ROAR",   text = AP_L["EMOTE_NAME_ROAR"] },
+    { token = "TRAIN",  text = AP_L["EMOTE_NAME_TRAIN"] },
+    { token = "BOW",    text = AP_L["EMOTE_NAME_BOW"] },
+    { token = "SALUTE", text = AP_L["EMOTE_NAME_SALUTE"] },
+    { token = "THANK",  text = AP_L["EMOTE_BTN_THANKS"] },
+    { token = "KISS",   text = AP_L["EMOTE_NAME_KISS"] },
+    { token = "CRY",    text = AP_L["EMOTE_NAME_CRY"] },
+    { token = "FLIRT",  text = AP_L["EMOTE_NAME_FLIRT"] },
+    { token = "PITY",   text = AP_L["EMOTE_NAME_PITY"] },
 }
 
 local EMOTE_NAMES = {}
 for _, item in ipairs(RECENT_DEFAULT) do
     EMOTE_NAMES[item.token] = item.text
 end
-EMOTE_NAMES["HELLO"] = "打招呼"
-EMOTE_NAMES["BYE"] = "再见"
-EMOTE_NAMES["OOM"] = "魔法耗尽"
+EMOTE_NAMES["HELLO"] = AP_L["EMOTE_BTN_HELLO"]
+EMOTE_NAMES["BYE"] = AP_L["EMOTE_BTN_BYE"]
+EMOTE_NAMES["OOM"] = AP_L["EMOTE_BTN_OOM"]
+EMOTE_NAMES["HELPME"] = AP_L["EMOTE_BTN_HELP"]
+EMOTE_NAMES["HEALME"] = AP_L["EMOTE_BTN_HEALME"]
 
 -- 手动在聊天框输入 /sleep 这类表情时的中文名，用来补进「最近常用」
 local EXTRA_EMOTE_NAMES = {
-    SLEEP = "睡觉", SIT = "坐下", STAND = "站起", WAVE = "挥手", HI = "嗨",
-    GREET = "问候", SMILE = "微笑", SHY = "害羞", TIRED = "疲惫", YAWN = "打哈欠",
-    SIGH = "叹气", LOL = "大笑", GRIN = "咧嘴笑", ROFL = "笑翻", SILLY = "傻笑",
-    BOW = "鞠躬", SALUTE = "敬礼", THANK = "感谢", KISS = "飞吻", CRY = "哭泣",
-    FLIRT = "调情", PITY = "同情", MOON = "月亮", POINT = "指", TALK = "交谈",
-    CHICKEN = "小鸡", RUDE = "粗鲁", SPIT = "吐口水", CONGRATULATE = "祝贺",
-    HUG = "拥抱", WELCOME = "欢迎", FAREWELL = "告别", NO = "不", YES = "是",
-    WAIT = "等待", BECKON = "招手", CALM = "冷静", INSULT = "辱骂", MERCY = "求饶",
-    SHOO = "驱赶", SLAP = "耳光", STARE = "凝视", THREATEN = "威胁", VETO = "否决",
-    VIOLIN = "拉小提琴", BOAST = "吹嘘", BORED = "无聊", COMFORT = "安慰",
-    CONFUSED = "困惑", COUGH = "咳嗽", CURTSEY = "屈膝礼", DROOL = "流口水",
-    FLEE = "逃跑", GLOAT = "幸灾乐祸", GROAN = "呻吟", GROVEL = "卑躬屈膝",
-    HUNGRY = "饥饿", MOAN = "哀叹", MOURN = "哀悼", PLEAD = "恳求", SHOUT = "喊叫",
-    SHRUG = "耸肩", SMACK = "咂嘴", SURPRISED = "惊讶", TAP = "轻敲", TEASE = "逗弄",
-    TOAST = "干杯", THIRSTY = "口渴", VICTORY = "胜利", APOLOGIZE = "道歉",
-    EXCUSE = "借口", OFFER = "提供", ROAR = "咆哮", TRAIN = "火车", FLEX = "秀肌肉",
-    DANCE = "跳舞", CHEER = "欢呼", JOKE = "讲笑话", LAUGH = "大笑",
+    SLEEP = AP_L["EMOTE_NAME_SLEEP"], SIT = AP_L["EMOTE_NAME_SIT"], STAND = AP_L["EMOTE_NAME_STAND"],
+    WAVE = AP_L["EMOTE_NAME_WAVE"], HI = AP_L["EMOTE_NAME_HI"],
+    GREET = AP_L["EMOTE_NAME_GREET"], SMILE = AP_L["EMOTE_NAME_SMILE"], SHY = AP_L["EMOTE_NAME_SHY"],
+    TIRED = AP_L["EMOTE_NAME_TIRED"], YAWN = AP_L["EMOTE_NAME_YAWN"],
+    SIGH = AP_L["EMOTE_NAME_SIGH"], LOL = AP_L["EMOTE_NAME_LOL"], GRIN = AP_L["EMOTE_NAME_GRIN"],
+    ROFL = AP_L["EMOTE_NAME_ROFL"], SILLY = AP_L["EMOTE_NAME_SILLY"],
+    BOW = AP_L["EMOTE_NAME_BOW"], SALUTE = AP_L["EMOTE_NAME_SALUTE"], THANK = AP_L["EMOTE_BTN_THANKS"],
+    KISS = AP_L["EMOTE_NAME_KISS"], CRY = AP_L["EMOTE_NAME_CRY"],
+    FLIRT = AP_L["EMOTE_NAME_FLIRT"], PITY = AP_L["EMOTE_NAME_PITY"], MOON = AP_L["EMOTE_NAME_MOON"],
+    POINT = AP_L["EMOTE_NAME_POINT"], TALK = AP_L["EMOTE_NAME_TALK"],
+    CHICKEN = AP_L["EMOTE_NAME_CHICKEN"], RUDE = AP_L["EMOTE_NAME_RUDE"], SPIT = AP_L["EMOTE_NAME_SPIT"],
+    CONGRATULATE = AP_L["EMOTE_NAME_CONGRATULATE"],
+    HUG = AP_L["EMOTE_NAME_HUG"], WELCOME = AP_L["EMOTE_NAME_WELCOME"], FAREWELL = AP_L["EMOTE_NAME_FAREWELL"],
+    NO = AP_L["EMOTE_NAME_NO"], YES = AP_L["EMOTE_NAME_YES"],
+    WAIT = AP_L["EMOTE_NAME_WAIT"], BECKON = AP_L["EMOTE_NAME_BECKON"], CALM = AP_L["EMOTE_NAME_CALM"],
+    INSULT = AP_L["EMOTE_NAME_INSULT"], MERCY = AP_L["EMOTE_NAME_MERCY"],
+    SHOO = AP_L["EMOTE_NAME_SHOO"], SLAP = AP_L["EMOTE_NAME_SLAP"], STARE = AP_L["EMOTE_NAME_STARE"],
+    THREATEN = AP_L["EMOTE_NAME_THREATEN"], VETO = AP_L["EMOTE_NAME_VETO"],
+    VIOLIN = AP_L["EMOTE_NAME_VIOLIN"], BOAST = AP_L["EMOTE_NAME_BOAST"], BORED = AP_L["EMOTE_NAME_BORED"],
+    COMFORT = AP_L["EMOTE_NAME_COMFORT"],
+    CONFUSED = AP_L["EMOTE_NAME_CONFUSED"], COUGH = AP_L["EMOTE_NAME_COUGH"],
+    CURTSEY = AP_L["EMOTE_NAME_CURTSEY"], DROOL = AP_L["EMOTE_NAME_DROOL"],
+    FLEE = AP_L["EMOTE_NAME_FLEE"], GLOAT = AP_L["EMOTE_NAME_GLOAT"], GROAN = AP_L["EMOTE_NAME_GROAN"],
+    GROVEL = AP_L["EMOTE_NAME_GROVEL"],
+    HUNGRY = AP_L["EMOTE_NAME_HUNGRY"], MOAN = AP_L["EMOTE_NAME_MOAN"], MOURN = AP_L["EMOTE_NAME_MOURN"],
+    PLEAD = AP_L["EMOTE_NAME_PLEAD"], SHOUT = AP_L["EMOTE_NAME_SHOUT"],
+    SHRUG = AP_L["EMOTE_NAME_SHRUG"], SMACK = AP_L["EMOTE_NAME_SMACK"], SURPRISED = AP_L["EMOTE_NAME_SURPRISED"],
+    TAP = AP_L["EMOTE_NAME_TAP"], TEASE = AP_L["EMOTE_NAME_TEASE"],
+    TOAST = AP_L["EMOTE_NAME_TOAST"], THIRSTY = AP_L["EMOTE_NAME_THIRSTY"], VICTORY = AP_L["EMOTE_NAME_VICTORY"],
+    APOLOGIZE = AP_L["EMOTE_NAME_APOLOGIZE"],
+    EXCUSE = AP_L["EMOTE_NAME_EXCUSE"], OFFER = AP_L["EMOTE_NAME_OFFER"], ROAR = AP_L["EMOTE_NAME_ROAR"],
+    TRAIN = AP_L["EMOTE_NAME_TRAIN"], FLEX = AP_L["EMOTE_NAME_FLEX"],
+    DANCE = AP_L["EMOTE_NAME_DANCE"], CHEER = AP_L["EMOTE_NAME_CHEER"], JOKE = AP_L["EMOTE_NAME_JOKE"],
+    LAUGH = AP_L["EMOTE_NAME_LAUGH"],
 }
 for token, name in pairs(EXTRA_EMOTE_NAMES) do
     if not EMOTE_NAMES[token] then EMOTE_NAMES[token] = name end
@@ -246,6 +308,18 @@ local function GetRecentItems()
     local db = EnsureEmoteDB()
     local recent = db.recentEmotes or {}
 
+    -- 旧版本会把第一格「要说的话」的预设句子记进来；这里顺手清掉，
+    -- 只删能对上预设名单的 s: 条目，自定义内容和默认表情不动。
+    for i = #recent, 1, -1 do
+        local key = recent[i]
+        if type(key) == "string" then
+            local kind, value = key:match("^([es]):(.+)$")
+            if kind == "s" and PHRASE_LOOKUP[value] then
+                table.remove(recent, i)
+            end
+        end
+    end
+
     local function Add(key)
         if #items >= 10 then return end
         if type(key) ~= "string" or key == "" or seen[key] then return end
@@ -253,6 +327,8 @@ local function GetRecentItems()
         -- "e:..." 是 /e 文本，"s:..." 是说话文本，点击时按原频道重发
         local kind, value = key:match("^([es]):(.+)$")
         if kind then
+            -- 旧存档残留的预设句子不显示
+            if kind == "s" and PHRASE_LOOKUP[value] then return end
             seen[key] = true
             local textKind = (kind == "e") and "EMOTE" or "SAY"
             items[#items + 1] = { text = value, textKind = textKind }
@@ -278,37 +354,37 @@ end
 -- buttonBorder = 图标按钮平时的边框色
 local THEMES = {
     classic = {
-        name = "经典",
+        name = AP_L["EMOTE_THEME_CLASSIC"],
         border = { 0.90, 0.72, 0.28 }, frameBorder = { 0.50, 0.50, 0.55 },
         panelBg = { 0.14, 0.11, 0.04 }, accent = { 1.00, 0.85, 0.30 },
         buttonBorder = { 0.40, 0.40, 0.45 },
     },
     flame = {
-        name = "烈焰",
+        name = AP_L["EMOTE_THEME_FLAME"],
         border = { 0.92, 0.40, 0.14 }, frameBorder = { 0.55, 0.25, 0.16 },
         panelBg = { 0.18, 0.06, 0.02 }, accent = { 1.00, 0.58, 0.20 },
         buttonBorder = { 0.42, 0.20, 0.15 },
     },
     moonlight = {
-        name = "月光",
+        name = AP_L["EMOTE_THEME_MOONLIGHT"],
         border = { 0.66, 0.80, 0.98 }, frameBorder = { 0.40, 0.52, 0.68 },
         panelBg = { 0.06, 0.09, 0.15 }, accent = { 0.82, 0.90, 1.00 },
         buttonBorder = { 0.30, 0.38, 0.50 },
     },
     forest = {
-        name = "森林",
+        name = AP_L["EMOTE_THEME_FOREST"],
         border = { 0.42, 0.78, 0.38 }, frameBorder = { 0.30, 0.52, 0.28 },
         panelBg = { 0.05, 0.12, 0.05 }, accent = { 0.68, 0.96, 0.52 },
         buttonBorder = { 0.24, 0.38, 0.24 },
     },
     shadow = {
-        name = "幽暗",
+        name = AP_L["EMOTE_THEME_SHADOW"],
         border = { 0.62, 0.42, 0.88 }, frameBorder = { 0.42, 0.30, 0.62 },
         panelBg = { 0.09, 0.05, 0.14 }, accent = { 0.82, 0.62, 1.00 },
         buttonBorder = { 0.32, 0.24, 0.44 },
     },
     quest = {
-        name = "任务",
+        name = AP_L["EMOTE_THEME_QUEST"],
         -- 原版任务面板的羊皮纸色，整体调亮一档；文字用深棕色保证对比
         border = { 0.55, 0.40, 0.20 }, frameBorder = { 0.45, 0.32, 0.16 },
         panelBg = { 0.95, 0.87, 0.69 }, accent = { 0.30, 0.20, 0.08 },
@@ -346,19 +422,20 @@ local function GetEntries()
         local cfg = GetCustomConfig(i)
         local isEmoteSlot = i <= 2
         -- 名称固定，不再读取旧存档里的自定义名称，避免旧名字残留在提示里
-        local name = isEmoteSlot and ("自定义表情 " .. i) or ("自定义说话 " .. (i - 2))
+        local name = isEmoteSlot and string.format(AP_L["EMOTE_CUSTOM_EMOTE"], i)
+            or string.format(AP_L["EMOTE_CUSTOM_SAY"], i - 2)
 
         local desc
         if cfg.text and cfg.text ~= "" then
             if cfg.text:sub(1, 1) == "/" then
-                desc = "执行：" .. cfg.text
+                desc = string.format(AP_L["EMOTE_DESC_RUN"], cfg.text)
             elseif isEmoteSlot then
-                desc = "表情：" .. cfg.text
+                desc = string.format(AP_L["EMOTE_DESC_EMOTE"], cfg.text)
             else
-                desc = "说：" .. cfg.text
+                desc = string.format(AP_L["EMOTE_DESC_SAY"], cfg.text)
             end
         else
-            desc = "还没有设置内容，请到「设定 → 表情动作」里填写。"
+            desc = AP_L["EMOTE_CUSTOM_EMPTY"]
         end
 
         list[#list + 1] = {
@@ -405,13 +482,16 @@ local function Utf8Truncate(text, maxBytes)
     return text
 end
 
+-- 返回实际发出去的文本（可能被截断），自定义槽用它记录「最近常用」。
 local function SafeSendChat(text, chatType)
     local msg = Utf8Truncate(text, 200)
     local ok = pcall(SendChatMessage, msg, chatType)
     if not ok then
         -- 某些客户端限制更严，再缩到 120 字节重试一次
-        pcall(SendChatMessage, Utf8Truncate(text, 120), chatType)
+        msg = Utf8Truncate(text, 120)
+        pcall(SendChatMessage, msg, chatType)
     end
+    return msg
 end
 
 -- 自定义按钮的内容如果以 / 开头，就当作表情执行。
@@ -428,10 +508,15 @@ local function RunSlashText(text)
         -- 某些客户端不接受显式的 nil 目标，再试一次单参数调用
         ok = pcall(DoEmote, token)
     end
-    if ok then return end
+    if ok then
+        -- 自定义槽里的 /表情 也是玩家自己填的内容，成功后记进最近常用
+        if EMOTE_NAMES[token] and not IsReservedEmote(token) then
+            RecordEmote(token)
+        end
+        return
+    end
 
-    print("|cffffd700[AP]|r 无法执行：" .. text ..
-        "。自定义栏只支持 /表情 类命令，例如 /moon、/dance。")
+    print("|cffffd700[AP]|r " .. string.format(AP_L["EMOTE_SLASH_INVALID"], text))
 end
 
 local function Perform(entry)
@@ -444,11 +529,18 @@ local function Perform(entry)
             -- 以 / 开头：仍然当作表情命令执行
             RunSlashText(entry.text)
         elseif entry.customIsEmote then
-            -- 自定义表情槽：等同于 /e 文本
-            SafeSendChat(entry.text, "EMOTE")
+            -- 自定义表情槽：等同于 /e 文本；只有自定义槽实际发出的内容才进「最近常用」
+            local sentEmote = SafeSendChat(entry.text, "EMOTE")
+            if sentEmote and sentEmote ~= "" then
+                RecordRecentEntry("e:" .. sentEmote)
+            end
         else
-            -- 自定义说话槽：在说话频道带 RP 前缀
-            SafeSendChat(RP_PREFIX .. entry.text, "SAY")
+            -- 自定义说话槽：在说话频道带 RP 前缀；记录时去掉前缀
+            local sentSay = SafeSendChat(RP_PREFIX .. entry.text, "SAY")
+            if sentSay and sentSay ~= "" then
+                local sayBody = sentSay:sub(#RP_PREFIX + 1)
+                if sayBody ~= "" then RecordRecentEntry("s:" .. sayBody) end
+            end
         end
     elseif entry.lines and #entry.lines > 0 then
         -- 兜底：随机挑一句，并且不和上一句重复（「要说的话」实际走的是选择列表）
@@ -704,7 +796,7 @@ local function UpdateNameplate()
     -- 第一行：RP 名。没设过就退回游戏角色名
     local rpName = flavor.customName
     if not rpName or rpName == "" then
-        rpName = UnitName("player") or "冒险者"
+        rpName = UnitName("player") or AP_L["EMOTE_ADVENTURER"]
     end
 
     -- 第二行：当前职业流派名 + 颜色；没有流派身份时不显示。
@@ -735,7 +827,7 @@ local function UpdateNameplate()
         color = color or classData.classColor
     end
 
-    if not factionName then factionName = "冒险者" end
+    if not factionName then factionName = AP_L["EMOTE_ADVENTURER"] end
     if not color then color = { r = 1, g = 0.85, b = 0.3 } end
 
     -- 浅色主题（任务羊皮纸）下把流派颜色压暗一点，保证在亮背景上看得清
@@ -888,7 +980,7 @@ dragHint:SetFont(dragHint:GetFont(), 11, "")
 dragHint:SetTextColor(0.8, 0.8, 0.8)
 dragHint:SetShadowColor(0, 0, 0, 0.9)
 dragHint:SetShadowOffset(1, -1)
-dragHint:SetText("Shift + 拖动这里")
+dragHint:SetText(AP_L["EMOTE_DRAG_HINT"])
 
 -- 提示条要盖在模型窗口上方，避免被高窗口挡住
 notifyFrame:SetFrameLevel(modelFrame:GetFrameLevel() + 5)
@@ -1346,13 +1438,13 @@ end
 
 -- 七格的标签；desc 有内容的格子鼠标放上去会显示说明
 local STAT_DEFS = {
-    { key = "str",   label = "力量" },
-    { key = "agi",   label = "敏捷" },
-    { key = "int",   label = "智力" },
-    { key = "spi",   label = "精神" },
-    { key = "mana",  label = "回蓝", desc = "每秒自动回复的法力。" },
-    { key = "armor", label = "护甲" },
-    { key = "dura",  label = "耐久", desc = "已装备物品的平均剩余耐久度。" },
+    { key = "str",   label = AP_L["EMOTE_STAT_STR"] },
+    { key = "agi",   label = AP_L["EMOTE_STAT_AGI"] },
+    { key = "int",   label = AP_L["EMOTE_STAT_INT"] },
+    { key = "spi",   label = AP_L["EMOTE_STAT_SPI"] },
+    { key = "mana",  label = AP_L["EMOTE_STAT_MANA"], desc = AP_L["EMOTE_STAT_MANA_DESC"] },
+    { key = "armor", label = AP_L["EMOTE_STAT_ARMOR"], desc = AP_L["EMOTE_STAT_ARMOR_DESC"] },
+    { key = "dura",  label = AP_L["EMOTE_STAT_DURA"], desc = AP_L["EMOTE_STAT_DURA_DESC"] },
 }
 
 local statValues = {}
@@ -1563,16 +1655,16 @@ end
 
 -- 1) 核心奥义：图标与当前流派图标一致，点击打开核心页（不播放高光）
 coreIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_QuestionMark",
-    "核心奥义：打开核心页（第十五年后）", function()
+    AP_L["EMOTE_MINI_CORE_LOCKED"], function()
         UI.OpenCoreSettings()
     end)
 
 -- 2) 灵魂武器：第十年拿到旧武器后才可用；没解锁时图标变灰、点击只提示
 local fateIcon
 fateIcon = MakeMiniButton(2, "Interface\\Icons\\INV_Staff_13",
-    "灵魂武器：打开武器页（第十年后）", function()
+    AP_L["EMOTE_MINI_WEAPON_LOCKED"], function()
         if not (AP_DB and AP_DB.fate and AP_DB.fate.weapon) then
-            print("|cffffd700[AP]|r 第十年得到旧武器后才能打开这一页。")
+            print("|cffffd700[AP]|r " .. AP_L["EMOTE_PRINT_WEAPON_LOCKED"])
             return
         end
         if AP_MainFrame then AP_MainFrame:Show() end
@@ -1581,7 +1673,7 @@ fateIcon = MakeMiniButton(2, "Interface\\Icons\\INV_Staff_13",
 
 -- 3) 属性：显示 / 隐藏下面的属性条
 MakeMiniButton(3, "Interface\\Icons\\Spell_Nature_Strength",
-    "属性：显示 / 隐藏属性条", function(self)
+    AP_L["EMOTE_MINI_STATS"], function(self)
         local show = not statsBar:IsShown()
         statsBar:SetShown(show)
         self:SetAlpha(show and 1 or 0.5)
@@ -1592,7 +1684,7 @@ MakeMiniButton(3, "Interface\\Icons\\Spell_Nature_Strength",
 --    面板关掉时图标淡出，和第三个属性图标一样。
 local emoteToggleIcon
 emoteToggleIcon = MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Note_01",
-    "表情动作：打开 / 关闭下面的表情动作卡", function(self)
+    AP_L["EMOTE_MINI_EMOTES"], function(self)
         if frame:IsShown() then
             frame:Hide()
         else
@@ -1611,7 +1703,7 @@ end)
 
 -- 5) 主界面：打开 / 关闭 /AP 面板；打开时固定切到「设定」页
 UI.MainMiniIcon = MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
-    "主界面：打开 / 关闭 /AP 面板（默认设定页）", function()
+    AP_L["EMOTE_MINI_MAIN"], function()
         if AP_MainFrame then
             if AP_MainFrame:IsShown() then
                 AP_MainFrame:Hide()
@@ -1648,15 +1740,15 @@ local function RefreshMiniLocks()
         and AP_DB and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
     if coreIcon then
         coreIcon:SetAlpha(coreOk and 1 or 0.35)
-        coreIcon.tooltipText = coreOk and "核心奥义：打开核心页"
-            or "核心奥义：打开核心页（第十五年后）"
+        coreIcon.tooltipText = coreOk and AP_L["EMOTE_MINI_CORE"]
+            or AP_L["EMOTE_MINI_CORE_LOCKED"]
     end
 
     local fateOk = AP_DB and AP_DB.fate and AP_DB.fate.weapon
     if fateIcon then
         fateIcon:SetAlpha(fateOk and 1 or 0.35)
-        fateIcon.tooltipText = fateOk and "灵魂武器：打开武器页"
-            or "灵魂武器：打开武器页（第十年后）"
+        fateIcon.tooltipText = fateOk and AP_L["EMOTE_MINI_WEAPON"]
+            or AP_L["EMOTE_MINI_WEAPON_LOCKED"]
     end
 
     -- 表情动作图标跟着下面面板的显示状态淡入/淡出
@@ -1769,6 +1861,11 @@ for i = 1, #initialEntries do
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(now.name, 1, 0.85, 0.3)
         if now.desc then GameTooltip:AddLine(now.desc, 1, 1, 1, true) end
+        -- 有右键动作时，把左右键分别写清楚，避免玩家不知道右键还能用
+        if now.right then
+            GameTooltip:AddLine(string.format(AP_L["EMOTE_TOOLTIP_CLICK"], now.name, now.right.name),
+                0.72, 0.86, 1, true)
+        end
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function(self)
@@ -1776,17 +1873,27 @@ for i = 1, #initialEntries do
         GameTooltip:Hide()
     end)
 
-    btn:SetScript("OnClick", function()
+    -- 右键也要能触发 OnClick；不注册的话客户端会忽略右键
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+    btn:SetScript("OnClick", function(_, button)
         if GetTime() - lastUse < GLOBAL_CD then return end
         local now = GetEntries()[i]
         if not now then return end
 
+        -- 右键：只有配置了 right 的按钮才响应，其余按钮右键不做任何事
+        local action = now
+        if button == "RightButton" then
+            action = now.right
+            if not action then return end
+        end
+
         -- 「要说的话」和「最近常用」：先弹出列表，选完才算真正使用
-        if now.pick or now.recent then
+        if action.pick or action.recent then
             if picker:IsShown() then
                 picker:Hide()
             else
-                UI.OpenPicker(now)
+                UI.OpenPicker(action)
             end
             return
         end
@@ -1794,14 +1901,14 @@ for i = 1, #initialEntries do
         if picker then picker:Hide() end
 
         -- 自定义按钮但还没填内容：提示去哪儿设置，不进入冷却
-        if now.customSlot and (not now.text or now.text == "") then
-            print("|cffffd700[AP]|r「" .. now.name ..
-                "」还没有内容，请打开 /AP →「设定」→「表情动作」填写。")
+        if action.customSlot and (not action.text or action.text == "") then
+            print("|cffffd700[AP]|r " ..
+                string.format(AP_L["EMOTE_CUSTOM_EMPTY_PRINT"], action.name))
             return
         end
 
         StartCooldown()
-        Perform(now)
+        Perform(action)
     end)
 
     buttons[i] = btn
@@ -1835,7 +1942,7 @@ picker:Hide()
 
 local pickerTitle = picker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 pickerTitle:SetPoint("TOPLEFT", 12, -10)
-pickerTitle:SetText("要说的话")
+pickerTitle:SetText(AP_L["EMOTE_BTN_PHRASES"])
 pickerTitle:SetFont(pickerTitle:GetFont(), 16, "OUTLINE")
 pickerTitle:SetTextColor(1, 0.85, 0.3)
 
@@ -1932,10 +2039,10 @@ function UI.OpenPicker(entry)
     -- 「要说的话」是句子列表；「最近常用」是表情列表，行点击后直接做表情
     local items
     if entry.recent then
-        pickerTitle:SetText("最近常用")
+        pickerTitle:SetText(AP_L["EMOTE_BTN_RECENT"])
         items = GetRecentItems()
     else
-        pickerTitle:SetText(entry.name or "要说的话")
+        pickerTitle:SetText(entry.name or AP_L["EMOTE_BTN_PHRASES"])
         items = {}
         for _, line in ipairs(entry.lines or {}) do
             items[#items + 1] = { text = line }
@@ -2130,7 +2237,7 @@ function UI.OpenCoreSettings()
     local unlocked = level >= 15
         and AP_DB and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
     if not unlocked then
-        print("|cffffd700[AP]|r 第十五年解锁核心技能后才能打开这一页。")
+        print("|cffffd700[AP]|r " .. AP_L["EMOTE_PRINT_CORE_LOCKED"])
         return
     end
     if AP_MainFrame then AP_MainFrame:Show() end
@@ -2173,7 +2280,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     entryBtn:SetSize(200, 36)
     -- 聊天弹幕的入口按钮在 CENTER (0, 40)，这里紧挨着放在下方
     entryBtn:SetPoint("CENTER", settingPanel.LeftPage, "CENTER", 0, -10)
-    entryBtn:SetText("表情动作")
+    entryBtn:SetText(AP_L["SETTINGS_TAB_EMOTE"])
     entryBtn:SetScript("OnClick", function()
         -- 左页按钮只负责切换右页分页，不再直接打开卡片
         if AP_SelectSettingsTab then AP_SelectSettingsTab("emote") end
@@ -2194,7 +2301,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
 
     local themeLabel = themeRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     themeLabel:SetPoint("TOPLEFT", themeRow, "TOPLEFT", 0, 0)
-    themeLabel:SetText("卡片风格")
+    themeLabel:SetText(AP_L["EMOTE_THEME_LABEL"])
     themeLabel:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 
     local themeButtons = {}
@@ -2261,7 +2368,8 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         local label = block:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         label:SetPoint("TOPLEFT", 10, -5)
         label:SetFont(label:GetFont(), 12, "")
-        label:SetText(isEmoteSlot and ("自定义表情 " .. slot) or ("自定义说话 " .. (slot - 2)))
+        label:SetText(isEmoteSlot and string.format(AP_L["EMOTE_CUSTOM_EMOTE"], slot)
+            or string.format(AP_L["EMOTE_CUSTOM_SAY"], slot - 2))
         label:SetTextColor(AP_Theme.accent[1], AP_Theme.accent[2], AP_Theme.accent[3])
 
         local textBox = CreateFrame("EditBox", nil, block, "InputBoxTemplate")
@@ -2276,7 +2384,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         local save = CreateFrame("Button", nil, block, "UIPanelButtonTemplate")
         save:SetSize(50, 20)
         save:SetPoint("TOPRIGHT", block, "TOPRIGHT", -8, -24)
-        save:SetText("保存")
+        save:SetText(AP_L["EMOTE_SAVE"])
 
         -- 注意不能在文件加载时直接读：那时 SavedVariables 还没注入，读到的会是空表。
         local function LoadFromDB()
@@ -2309,19 +2417,8 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         lastBlock = BuildCustomEditor(slot, lastBlock)
     end
 
-    -- 「记录手动输入的话」开关：默认关。
-    -- 关着时只记录表情卡片自己发出的说话（带 RP 前缀）；
-    -- 勾上后，玩家在聊天框手动 /s 的内容也会进「最近常用」。
-    local manualSayCheck = CreateFrame("CheckButton", "AP_RecordManualSayCheck", page, "ChatConfigCheckButtonTemplate")
-    manualSayCheck:SetPoint("TOP", lastBlock, "BOTTOM", 0, -8)
-    local manualSayText = _G[manualSayCheck:GetName() .. "Text"]
-    manualSayText:SetText("记录手动输入的话")
-    manualSayText:SetFont(manualSayText:GetFont(), 13, "")
-    manualSayText:SetTextColor(0.08, 0.42, 0.08)
-    manualSayCheck:SetChecked(false)
-    manualSayCheck:SetScript("OnClick", function(self)
-        EnsureEmoteDB().recordManualSay = self:GetChecked() and true or false
-    end)
+    -- 「最近常用」只记录 5 个自定义槽里实际发出的内容（不足时用默认名单补齐）；
+    -- 第一格预设话术和聊天框手动输入都不再进入。原来的「记录手动输入的话」开关已移除。
 
     -- 正面形象分页已取消：checkbox 由 Core.lua 创建在左页，
     -- 这里只在登录后把存档里的开关状态同步回那个 checkbox。
@@ -2340,9 +2437,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         if aboutToggle then aboutToggle:SetChecked(card:IsShown()) end
         local modelToggle = _G.AP_ModelToggle
         if modelToggle then modelToggle:SetChecked(EnsureEmoteDB().showModel and true or false) end
-        if manualSayCheck then
-            manualSayCheck:SetChecked(EnsureEmoteDB().recordManualSay and true or false)
-        end
+
     end
 
     local loginFrame = CreateFrame("Frame")
@@ -2372,40 +2467,5 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     end
 end
 
--- ==========================================
--- 手动输入的表情 / 聊天也记进「最近常用」
--- ==========================================
--- 只挂安全后置钩子：原函数保持不动，钩子里也绝不调用 DoEmote / SendChatMessage，
--- 所以不会递归，也不会影响任何发送行为。
--- 注意：DoEmote 的 token 各客户端大小写不一致，统一转成大写再查表。
-
-if type(hooksecurefunc) == "function" and type(DoEmote) == "function" then
-    -- 聊天框敲 /sleep、/dance 这类命令，客户端最终会调用 DoEmote
-    hooksecurefunc("DoEmote", function(token)
-        if type(token) ~= "string" then return end
-        local key = token:upper()
-        if EMOTE_NAMES[key] and not IsReservedEmote(key) then
-            RecordEmote(key)
-        end
-    end)
-end
-
-if type(hooksecurefunc) == "function" and type(SendChatMessage) == "function" then
-    -- 手动 /e 和 /s 发送的文本也记进「最近常用」；只处理 EMOTE / SAY 两种频道
-    hooksecurefunc("SendChatMessage", function(msg, chatType)
-        if type(msg) ~= "string" or msg == "" then return end
-        if chatType == "EMOTE" then
-            -- /e：包括表情卡片和玩家手动输入的，保持原来的记录范围
-            RecordRecentEntry("e:" .. msg)
-        elseif chatType == "SAY" then
-            if msg:sub(1, #RP_PREFIX) == RP_PREFIX then
-                -- 带 RP 前缀 = 表情卡片自己发出的说话，总是记录
-                local text = msg:sub(#RP_PREFIX + 1)
-                if text ~= "" then RecordRecentEntry("s:" .. text) end
-            elseif EnsureEmoteDB().recordManualSay then
-                -- 手动输入的 /s：只有勾选「记录手动输入的话」才记录
-                RecordRecentEntry("s:" .. msg)
-            end
-        end
-    end)
-end
+-- 「最近常用」只由 5 个自定义槽实际发出的内容填充（不足时用默认名单补齐）。
+-- 第一格「要说的话」的预设句子、以及聊天框手动输入的内容都不再进入。

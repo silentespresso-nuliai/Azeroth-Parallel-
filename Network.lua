@@ -214,12 +214,12 @@ local function SetEnabled(value)
     AP_DB.network.enabled = value and true or false
 
     if AP_DB.network.enabled then
-        print("|cffffd700[AP]|r 姓名版互通已开启（小队/团队/公会）。")
+        print("|cffffd700[AP]|r " .. AP_L["NETWORK_ENABLED"])
         Broadcast()
     else
         pendingBroadcast = 0
         ticker:Hide()
-        print("|cffffd700[AP]|r 姓名版互通已关闭，不再发送或接收数据。")
+        print("|cffffd700[AP]|r " .. AP_L["NETWORK_DISABLED"])
     end
     return AP_DB.network.enabled
 end

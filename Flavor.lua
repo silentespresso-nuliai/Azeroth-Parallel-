@@ -52,6 +52,21 @@ end
 -- 这里保留同名局部引用，下面所有逻辑和 UI 代码不需要改。
 local FlavorData = AP_FlavorData
 
+-- ------------------------------------------
+-- 英文流派介绍：
+--   Locales/FactionText_enUS.lua 提供英文名与正文；没有译文的流派回退 Data.lua 中文原文。
+--   第一行是“英文流派名 + 职业后缀”，后面空一行再接四段正文。
+-- ------------------------------------------
+local function GetFactionIntro(classToken, factionData)
+    local localized = AP_FactionText and AP_FactionText[AP_LocaleCode]
+    local byClass = localized and localized[classToken]
+    local entry = byClass and factionData and byClass[factionData.id]
+    if entry and entry.description and entry.description ~= "" then
+        return (entry.name or ""), entry.description
+    end
+    return nil, (factionData and factionData.description) or ""
+end
+
 -- 所有职业流派对所有角色开放；跨阵营选择会走“异类”确认，并在成长上减半。
 
 -- 书页是浅色羊皮纸，正文要用深色“墨水”才能看清。
@@ -251,7 +266,7 @@ function FlavorManager.ConvertFaction(newFactionID)
     -- 天残：只能转投/兼修中立流派
     if AP_IsCrippledTrait and AP_IsCrippledTrait()
         and (not newData.reqFaction or newData.reqFaction ~= "Neutral") then
-        print("|cffffd700[AP]|r 天残只能选择中立流派。")
+        print("|cffffd700[AP]|r " .. AP_L["FLAVOR_MSG_CRIPPLED"])
         return
     end
 
@@ -265,10 +280,10 @@ function FlavorManager.ConvertFaction(newFactionID)
         EnsureLearnTables()
         AP_DB.flavor.learnedFactions[newFactionID] = true
         AP_DB.flavor.learnFaction = newFactionID
-        DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 你开始兼修 " .. newData.name ..
-            "：称谓、核心、专武保持原流派；" .. newData.name .. " 的声望不会清零，成长加倍。")
-        UIErrorsFrame:AddMessage("你开始兼修 " .. newData.name, 1, 0.82, 0, 1)
-        FlavorManager.AddHistory("兼修了 " .. newData.name)
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r " ..
+            string.format(AP_L["FLAVOR_MSG_LEARN_START"], newData.name, newData.name))
+        UIErrorsFrame:AddMessage(string.format(AP_L["FLAVOR_MSG_LEARN_SHORT"], newData.name), 1, 0.82, 0, 1)
+        FlavorManager.AddHistory(string.format(AP_L["FLAVOR_HISTORY_LEARN"], newData.name))
         if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
         if AP_RefreshCoreEffectChoice then AP_RefreshCoreEffectChoice() end
         return
@@ -283,10 +298,10 @@ function FlavorManager.ConvertFaction(newFactionID)
     if AP_Fate and AP_Fate.HandleFactionConvert then
         AP_Fate.HandleFactionConvert(newFactionID, oldFactionID)
     end
-    DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 你已转投 " .. newData.name ..
-        "，目标流派声望已清零。")
-    UIErrorsFrame:AddMessage("你已转投 " .. newData.name, 1, 0.82, 0, 1)
-    FlavorManager.AddHistory("转投了 " .. newData.name)
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r " ..
+        string.format(AP_L["FLAVOR_MSG_CONVERT"], newData.name))
+    UIErrorsFrame:AddMessage(string.format(AP_L["FLAVOR_MSG_CONVERT_SHORT"], newData.name), 1, 0.82, 0, 1)
+    FlavorManager.AddHistory(string.format(AP_L["FLAVOR_HISTORY_CONVERT"], newData.name))
     if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
     if AP_RefreshCoreEffectChoice then AP_RefreshCoreEffectChoice() end
 end
@@ -294,7 +309,7 @@ end
 function FlavorManager.AddReputation(amount)
     -- 神器破碎时暂停声望获取
     if AP_Fate and AP_Fate.IsBroken and AP_Fate.IsBroken() then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffff2020[AP]|r 神器已破碎，做任务修复前无法获得声望。")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffff2020[AP]|r " .. AP_L["FLAVOR_MSG_ARTIFACT_BROKEN"])
         return
     end
     local selectedData = FlavorManager.GetRepFactionData()
@@ -334,8 +349,9 @@ function FlavorManager.AddReputation(amount)
     AP_DB.flavor.rep[selectedData.id] = (AP_DB.flavor.rep[selectedData.id] or 0) + gain
     local newTier = FlavorManager.GetTierInfo(selectedData)
 
-    DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r |cff0070dd你获得了 " .. gain .. " 点 [" .. selectedData.name .. "] 声望。|r")
-    local repMsg = "你获得了 " .. gain .. " 点 [" .. selectedData.name .. "] 声望"
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r |cff0070dd" ..
+        string.format(AP_L["FLAVOR_MSG_REP_GAIN"], gain, selectedData.name) .. "|r")
+    local repMsg = string.format(AP_L["FLAVOR_MSG_REP_GAIN_NOTIFY"], gain, selectedData.name)
     if AP_EmoteUI and AP_EmoteUI.Notify then
         AP_EmoteUI.Notify(repMsg, 0, 0.5, 1)
     else
@@ -343,10 +359,12 @@ function FlavorManager.AddReputation(amount)
     end
 
     if oldTier and newTier and oldTier.level < newTier.level then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r 你的 [" ..
-            selectedData.name .. "] 头衔已变更为：|cffffd700" .. newTier.name .. "|r")
-        UIErrorsFrame:AddMessage("[" .. selectedData.name .. "] 头衔提升：" .. newTier.name, 1, 0.82, 0, 1)
-        FlavorManager.AddHistory("头衔变更为 " .. newTier.name)
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r " ..
+            string.format(AP_L["FLAVOR_MSG_TITLE_UP"], selectedData.name) ..
+            "|cffffd700" .. newTier.name .. "|r")
+        UIErrorsFrame:AddMessage(string.format(AP_L["FLAVOR_MSG_TITLE_UP_SHORT"],
+            selectedData.name, newTier.name), 1, 0.82, 0, 1)
+        FlavorManager.AddHistory(string.format(AP_L["FLAVOR_HISTORY_TITLE_CHANGE"], newTier.name))
     end
     if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
     -- 流派称谓升级后，18/19 级抉择可能刚好满足条件
@@ -357,7 +375,7 @@ AP_FlavorManager = FlavorManager
 
 -- 转化流派前弹出确认框（未达崇拜：目标流派声望清零）
 StaticPopupDialogs["AP_FLAVOR_CONVERT_CONFIRM"] = {
-    text = "确定要转投 |cffffd700%s|r 吗？\n\n目标流派的声望将会清零（你当前流派的声望不受影响）。\n|cff888888提示：本职业任意一个流派达到崇拜后，转投会变成「兼修」：称谓、核心、专武和命运抉择都不变，只提升目标流派声望且不清零。|r\n第五年之后的命运抉择会全部返还，需要重新选择；灵魂武器会保留。",
+    text = AP_L["FLAVOR_CONFIRM_CONVERT"],
     button1 = ACCEPT,
     button2 = CANCEL,
     OnAccept = function(self, data)
@@ -371,7 +389,7 @@ StaticPopupDialogs["AP_FLAVOR_CONVERT_CONFIRM"] = {
 
 -- 已达崇拜：兼修确认框（不清零目标流派声望）
 StaticPopupDialogs["AP_FLAVOR_CONVERT_KEEP_CONFIRM"] = {
-    text = "确定要兼修 |cffffd700%s|r 吗？\n\n你仍属于原来的满级流派：称谓、核心技能、专武和命运抉择都保持不变。\n本次只会开启该流派的声望培养：目标流派声望不会清零，成长加倍。\n之后可在「核心奥义」页选择该流派的特效来源。",
+    text = AP_L["FLAVOR_CONFIRM_LEARN"],
     button1 = ACCEPT,
     button2 = CANCEL,
     OnAccept = function(self, data)
@@ -385,8 +403,8 @@ StaticPopupDialogs["AP_FLAVOR_CONVERT_KEEP_CONFIRM"] = {
 
 -- 跨阵营转投：额外弹“异类”确认，之后声望/熟练度成长减半
 StaticPopupDialogs["AP_FLAVOR_HERETIC_CONFIRM"] = {
-    text = "|cffff2020异类！|r\n\n你做出了一个非同常人的选择。\n你在该流派的熟练度以及声望成长将会更加困难，确定吗？\n\n|cff888888（转投后，目标流派声望会清零；第五年之后的命运抉择会全部返还，灵魂武器会保留）\n提示：本职业任意一个流派达到崇拜后，转投会变成「兼修」：称谓/核心/专武不变，只提升目标流派声望且不清零。|r\n\n|cffffd700%s|r",
-    button1 = "我确定",
+    text = AP_L["FLAVOR_CONFIRM_HERETIC"],
+    button1 = AP_L["FLAVOR_CONFIRM_OK"],
     button2 = CANCEL,
     OnAccept = function(self, data)
         if data then FlavorManager.ConvertFaction(data) end
@@ -399,8 +417,8 @@ StaticPopupDialogs["AP_FLAVOR_HERETIC_CONFIRM"] = {
 
 -- 跨阵营兼修：已达崇拜，不清零目标流派声望
 StaticPopupDialogs["AP_FLAVOR_HERETIC_KEEP_CONFIRM"] = {
-    text = "|cffff2020异类！|r\n\n你做出了一个非同常人的选择。\n你在该流派的熟练度以及声望成长将会更加困难，确定吗？\n\n|cff888888（你仍属于原来的满级流派：称谓、核心、专武、命运不变；只开启目标流派声望，不清零。异类成长减半，但兼修加倍，正好抵消。之后可在「核心奥义」页选择该流派的特效来源。）|r\n\n|cffffd700%s|r",
-    button1 = "我确定",
+    text = AP_L["FLAVOR_CONFIRM_HERETIC_LEARN"],
+    button1 = AP_L["FLAVOR_CONFIRM_OK"],
     button2 = CANCEL,
     OnAccept = function(self, data)
         if data then FlavorManager.ConvertFaction(data) end
@@ -685,7 +703,7 @@ nextTierDisplay:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3
 
 local historyTitle = LeftPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 historyTitle:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -190)
-historyTitle:SetText("|cff8c261a最近履历：|r")
+historyTitle:SetText("|cff8c261a" .. AP_L["FLAVOR_HISTORY_LABEL"] .. "|r")
 
 local historyText = LeftPage:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 historyText:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -210)
@@ -697,7 +715,7 @@ historyText:SetTextColor(THEME.ink[1], THEME.ink[2], THEME.ink[3])
 local convertBtn = CreateFrame("Button", nil, leftContent, "UIPanelButtonTemplate")
 convertBtn:SetSize(180, 30)
 convertBtn:SetPoint("TOP", leftContent, "TOP", 0, -330)
-convertBtn:SetText("转化流派 (声望清零)")
+convertBtn:SetText(AP_L["FLAVOR_BTN_CONVERT_OLD"])
 convertBtn:SetScript("OnClick", function()
     local data = FindFaction(FlavorData[AP_DB.flavor.currentClass], AP_DB.flavor.previewFaction)
     if not data then return end
@@ -734,7 +752,7 @@ local lastSpellBookPreview = nil -- 上次预览的 职业:流派，用于判断
 local spellBookBtn = CreateFrame("Button", nil, leftContent, "UIPanelButtonTemplate")
 spellBookBtn:SetSize(180, 30)
 spellBookBtn:SetPoint("TOP", leftContent, "TOP", 0, -368)
-spellBookBtn:SetText("称谓典籍")
+spellBookBtn:SetText(AP_L["FLAVOR_SPELLBOOK"])
 spellBookBtn:SetScript("OnClick", function()
     showingSpellBook = not showingSpellBook
     UI.Refresh()
@@ -765,8 +783,23 @@ scrollFrame:SetScrollChild(scrollChild)
 scrollChild:SetWidth(280)
 scrollChild:SetHeight(1)
 
+-- 英文流派名单独一行：用客户端自带的 Morpheus 字体，接近书页标题的中世纪风格。
+-- 如果某个客户端没有这个字体，就退回默认大号字体，不影响正文显示。
+local descTitle = scrollChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+descTitle:SetPoint("TOPLEFT", 0, 0)
+descTitle:SetWidth(280)
+descTitle:SetJustifyH("LEFT")
+local titleFontOk = pcall(descTitle.SetFont, descTitle, "Fonts\\MORPHEUS.TTF", 18, "")
+if not titleFontOk or not descTitle:GetFont() then
+    descTitle:SetFontObject("GameFontNormalLarge")
+end
+descTitle:SetTextColor(THEME.accent[1], THEME.accent[2], THEME.accent[3])
+descTitle:SetShadowColor(0, 0, 0, 0.35)
+descTitle:SetShadowOffset(1, -1)
+descTitle:SetText("")
+
 local descText = scrollChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-descText:SetPoint("TOPLEFT", 0, 0)
+descText:SetPoint("TOPLEFT", descTitle, "BOTTOMLEFT", 0, -8)
 descText:SetWidth(280)
 descText:SetJustifyH("LEFT")
 descText:SetSpacing(12)
@@ -779,7 +812,7 @@ local tooltipToggle = CreateFrame("CheckButton", "AP_TooltipAliasToggle", RightP
 -- 标题在 RightPage -10，副标题行是 -46；和右侧「已修习」同一行
 tooltipToggle:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 38, -46)
 local toggleText = _G[tooltipToggle:GetName() .. "Text"]
-toggleText:SetText("应用到技能名")
+toggleText:SetText(AP_L["FLAVOR_APPLY_ALIAS"])
 toggleText:SetFont(toggleText:GetFont(), 8, "")
 toggleText:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
 toggleText:ClearAllPoints()
@@ -881,7 +914,7 @@ local sbSubFormula = spellBookHeader:CreateFontString(nil, "OVERLAY", "GameFontN
 sbSubFormula:SetPoint("LEFT", sbSubMax, "RIGHT", 8, 0)
 sbSubFormula:SetFont(sbSubFormula:GetFont(), 8, "")
 sbSubFormula:SetTextColor(SB_COL.muted[1], SB_COL.muted[2], SB_COL.muted[3])
-sbSubFormula:SetText("= 角色等级 × 5")
+sbSubFormula:SetText(AP_L["FLAVOR_FORMULA"])
 
 local sbSubLearned = spellBookHeader:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 sbSubLearned:SetPoint("TOPRIGHT", spellBookHeader, "TOPRIGHT", 0, -38)
@@ -906,7 +939,7 @@ sbEmpty:SetWidth(SB_CONTENT_W)
 sbEmpty:SetJustifyH("CENTER")
 sbEmpty:SetFont(sbEmpty:GetFont(), 9, "")
 sbEmpty:SetTextColor(SB_COL.soft[1], SB_COL.soft[2], SB_COL.soft[3])
-sbEmpty:SetText("该流派暂时没有词条。")
+sbEmpty:SetText(AP_L["FLAVOR_EMPTY_TERMS"])
 sbEmpty:Hide()
 
 -- 详情卡（列表下方固定区域）
@@ -948,7 +981,13 @@ detailFoot:SetJustifyH("LEFT")
 detailFoot:SetFont(detailFoot:GetFont(), 10, "")
 detailFoot:SetTextColor(SB_COL.muted[1], SB_COL.muted[2], SB_COL.muted[3])
 
-local SB_RANKS = { "见习", "熟手", "精通", "大师", "宗师" }
+local SB_RANKS = {
+    AP_L["FLAVOR_RANK_NOVICE"],
+    AP_L["FLAVOR_RANK_ADEPT"],
+    AP_L["FLAVOR_RANK_EXPERT"],
+    AP_L["FLAVOR_RANK_MASTER"],
+    AP_L["FLAVOR_RANK_GRANDMASTER"],
+}
 local sbRows, sbCatBars = {}, {}
 local sbCollapsed = {}
 local sbLastData
@@ -960,7 +999,7 @@ local SB_ShowDetail -- 先声明，行按钮创建时要用
 local sbHideUnlearned = true
 
 local sbHideBtn = CreateFrame("Button", nil, spellBookHeader)
-sbHideBtn:SetSize(80, 14)
+sbHideBtn:SetSize(110, 14)
 -- 第二行：在「应用到提示」下面
 sbHideBtn:SetPoint("TOPLEFT", spellBookHeader, "TOPLEFT", 0, -58)
 local sbHideText = sbHideBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -974,10 +1013,10 @@ end)
 
 local function SB_UpdateHideBtn()
     if sbHideUnlearned then
-        sbHideText:SetText("隐藏未学：开")
+        sbHideText:SetText(AP_L["FLAVOR_HIDE_LEARNED_ON"])
         sbHideText:SetTextColor(SB_COL.green[1], SB_COL.green[2], SB_COL.green[3])
     else
-        sbHideText:SetText("隐藏未学：关")
+        sbHideText:SetText(AP_L["FLAVOR_HIDE_LEARNED_OFF"])
         sbHideText:SetTextColor(SB_COL.muted[1], SB_COL.muted[2], SB_COL.muted[3])
     end
 end
@@ -1088,16 +1127,16 @@ local function SB_CreateCatBar()
         fs:SetText(text)
         return fs
     end
-    bar.colName = MakeCol("称谓", 34)
-    bar.colOfficial = MakeCol("官方", 116)
-    bar.colBar = MakeCol("熟练度", 192)
+    bar.colName = MakeCol(AP_L["FLAVOR_COL_ALIAS"], 34)
+    bar.colOfficial = MakeCol(AP_L["FLAVOR_COL_OFFICIAL"], 116)
+    bar.colBar = MakeCol(AP_L["FLAVOR_COL_PROF"], 192)
 
     local colTier = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     colTier:SetPoint("RIGHT", bar, "RIGHT", -2, 0)
     colTier:SetJustifyH("RIGHT")
     colTier:SetFont(colTier:GetFont(), 8, "")
     colTier:SetTextColor(SB_COL.cream[1], SB_COL.cream[2], SB_COL.cream[3], 0.9)
-    colTier:SetText("阶位")
+    colTier:SetText(AP_L["FLAVOR_COL_TIER"])
     bar.colTier = colTier
 
     bar:SetScript("OnClick", function(self)
@@ -1117,14 +1156,14 @@ function SB_ShowDetail(item)
     detailCard:Show()
     detailIcon:SetTexture(item.icon or FALLBACK_ICON)
     detailName:SetText(item.name or "?")
-    detailDesc:SetText((item.note and item.note ~= "") and item.note or "尚未留下称谓之语。")
-    local foot = "官方：" .. (item.official or "?") ..
+    detailDesc:SetText((item.note and item.note ~= "") and item.note or AP_L["FLAVOR_NO_NOTE"])
+    local foot = AP_L["FLAVOR_OFFICIAL_PREFIX"] .. (item.official or "?") ..
         "  ·  " .. (item.prof or 0) .. "/" .. (item.maxProf or 0)
     if item.rankIndex and item.rankIndex >= 5 then
-        foot = foot .. "  ·  已达宗师"
+        foot = foot .. "  ·  " .. AP_L["FLAVOR_RANK_MAX"]
     elseif item.nextRankName then
-        foot = foot .. "  ·  再积累 " .. (item.remainToNext or 1) ..
-            " 点升到「" .. item.nextRankName .. "」"
+        foot = foot .. "  ·  " .. string.format(AP_L["FLAVOR_RANK_NEXT"],
+            item.remainToNext or 1, item.nextRankName)
     end
     detailFoot:SetText(foot)
 
@@ -1139,7 +1178,7 @@ end
 local coreJumpBtn = CreateFrame("Button", nil, RightPage, "UIPanelButtonTemplate")
 coreJumpBtn:SetSize(260, 26)
 coreJumpBtn:SetPoint("BOTTOM", RightPage, "BOTTOM", 0, 26)
-coreJumpBtn:SetText("前往核心培养")
+coreJumpBtn:SetText(AP_L["FLAVOR_GO_CORE"])
 coreJumpBtn:Hide()
 coreJumpBtn:SetScript("OnClick", function()
     if AP_MainFrame then AP_MainFrame:Show() end
@@ -1150,7 +1189,7 @@ end)
 local auraPreviewBtn = CreateFrame("Button", nil, leftContent, "UIPanelButtonTemplate")
 auraPreviewBtn:SetSize(180, 30)
 auraPreviewBtn:SetPoint("TOP", spellBookBtn, "BOTTOM", 0, -10)
-auraPreviewBtn:SetText("特效预览")
+auraPreviewBtn:SetText(AP_L["FLAVOR_AURA_PREVIEW"])
 auraPreviewBtn:SetScript("OnClick", function()
     local classToken = AP_DB.flavor.previewClass
     local factionID = AP_DB.flavor.previewFaction
@@ -1293,7 +1332,7 @@ newUI.tierCaption = newUI.left:CreateFontString(nil, "OVERLAY", "GameFontNormalS
 -- 阶层标题固定回左页左上，不跟随右侧阶位区移动。
 newUI.tierCaption:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 30, -82)
 newUI.tierCaption:SetFont(newUI.tierCaption:GetFont(), 8, "")
-newUI.tierCaption:SetText("当前阶位")
+newUI.tierCaption:SetText(AP_L["FLAVOR_CURRENT_TIER"])
 newUI.tierCaption:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
 
 newUI.tierTitle = newUI.left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -1386,7 +1425,7 @@ newUI.convertBtn:Hide()
 newUI.hideRankCheck = CreateFrame("CheckButton", "AP_HideRankFrameCheck", LeftPage, "ChatConfigCheckButtonTemplate")
 newUI.hideRankCheck:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 20, -458)
 local newHideRankText = _G[newUI.hideRankCheck:GetName() .. "Text"]
-newHideRankText:SetText("隐藏头衔框边")
+newHideRankText:SetText(AP_L["FLAVOR_HIDE_RANK_FRAME"])
 newHideRankText:SetWidth(80)
 newHideRankText:SetWordWrap(false)
 newHideRankText:SetFont(newHideRankText:GetFont(), 8, "")
@@ -1416,7 +1455,7 @@ newUI.auraPreviewBtn = CreateFrame("Button", nil, LeftPage, "UIPanelButtonTempla
 newUI.auraPreviewBtn:SetSize(86, 26)
 newUI.auraPreviewBtn:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 254, -460)
 newUI.auraPreviewBtn:SetFrameLevel(LeftPage:GetFrameLevel() + 10)
-newUI.auraPreviewBtn:SetText("特效预览")
+newUI.auraPreviewBtn:SetText(AP_L["FLAVOR_AURA_PREVIEW"])
 newUI.auraPreviewBtn:SetScript("OnClick", function()
     local handler = auraPreviewBtn:GetScript("OnClick")
     if handler then handler(auraPreviewBtn) end
@@ -1461,22 +1500,24 @@ newUI.boostHit:SetScript("OnEnter", function(self)
     if not AP_GetFateBoostDetail then return end
     local d = AP_GetFateBoostDetail()
     local trait = AP_GetBirthTrait and AP_GetBirthTrait()
-    local traitName = (trait and trait.name) or "天赋"
+    local traitName = (trait and trait.name) or AP_L["FLAVOR_TALENT_FALLBACK"]
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("命运加速", 0.85, 0.65, 0.15)
-    GameTooltip:AddLine("流派声望 " .. BoostSigned(d.rep.total), 0.85, 0.65, 0.15, true)
+    GameTooltip:AddLine(AP_L["FLAVOR_TOOLTIP_BOOST_TITLE"], 0.85, 0.65, 0.15)
+    GameTooltip:AddLine(AP_L["FLAVOR_REP_LABEL"] .. BoostSigned(d.rep.total), 0.85, 0.65, 0.15, true)
     if d.rep.talent ~= 0 then
-        GameTooltip:AddLine("  天赋·" .. traitName .. " " .. BoostSigned(d.rep.talent), 0.92, 0.86, 0.72, true)
+        GameTooltip:AddLine("  " .. AP_L["FLAVOR_TALENT_PREFIX"] .. traitName .. " " ..
+            BoostSigned(d.rep.talent), 0.92, 0.86, 0.72, true)
     end
     if d.rep.fate ~= 0 then
-        GameTooltip:AddLine("  抉择与奇遇 " .. BoostSigned(d.rep.fate), 0.92, 0.86, 0.72, true)
+        GameTooltip:AddLine("  " .. AP_L["FLAVOR_FATE_BOOST"] .. BoostSigned(d.rep.fate), 0.92, 0.86, 0.72, true)
     end
-    GameTooltip:AddLine("核心修炼 " .. BoostSigned(d.core.total), 0.85, 0.65, 0.15, true)
+    GameTooltip:AddLine(AP_L["FLAVOR_CORE_LABEL"] .. BoostSigned(d.core.total), 0.85, 0.65, 0.15, true)
     if d.core.talent ~= 0 then
-        GameTooltip:AddLine("  天赋·" .. traitName .. " " .. BoostSigned(d.core.talent), 0.92, 0.86, 0.72, true)
+        GameTooltip:AddLine("  " .. AP_L["FLAVOR_TALENT_PREFIX"] .. traitName .. " " ..
+            BoostSigned(d.core.talent), 0.92, 0.86, 0.72, true)
     end
     if d.core.fate ~= 0 then
-        GameTooltip:AddLine("  抉择与奇遇 " .. BoostSigned(d.core.fate), 0.92, 0.86, 0.72, true)
+        GameTooltip:AddLine("  " .. AP_L["FLAVOR_FATE_BOOST"] .. BoostSigned(d.core.fate), 0.92, 0.86, 0.72, true)
     end
     GameTooltip:Show()
 end)
@@ -1528,11 +1569,11 @@ newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning,
     if isOwn then
         newUI.rightState:SetText("")
     elseif isLearning or isLearned then
-        newUI.rightState:SetText("（兼修中）")
+        newUI.rightState:SetText(AP_L["FLAVOR_STATE_LEARNING"])
     elseif isBetrayed then
-        newUI.rightState:SetText("（叛逃中）")
+        newUI.rightState:SetText(AP_L["FLAVOR_STATE_BETRAYED"])
     else
-        newUI.rightState:SetText("（预览中）")
+        newUI.rightState:SetText(AP_L["FLAVOR_STATE_PREVIEW"])
     end
     newUI.rightState:SetTextColor(THEME.inkSoft[1], THEME.inkSoft[2], THEME.inkSoft[3])
 
@@ -1547,13 +1588,13 @@ newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning,
         local hasRep = boost.rep.total ~= 0
         local hasCore = boost.core.total ~= 0
         if hasRep then
-            newUI.boostRep:SetText("流派声望 " .. BoostSigned(boost.rep.total))
+            newUI.boostRep:SetText(AP_L["FLAVOR_REP_LABEL"] .. BoostSigned(boost.rep.total))
             newUI.boostRep:Show()
         else
             newUI.boostRep:Hide()
         end
         if hasCore then
-            newUI.boostCore:SetText("核心修炼 " .. BoostSigned(boost.core.total))
+            newUI.boostCore:SetText(AP_L["FLAVOR_CORE_LABEL"] .. BoostSigned(boost.core.total))
             newUI.boostCore:Show()
         else
             newUI.boostCore:Hide()
@@ -1573,7 +1614,8 @@ newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning,
     if joined then
         newUI.tierCaption:Show()
         newUI.tierTitle:Show()
-        newUI.tierTitle:SetText("第 " .. ToRoman(tier.level or 1) .. " 阶 · " .. (tier.name or ""))
+        newUI.tierTitle:SetText(string.format(AP_L["FLAVOR_TIER_TITLE"],
+            ToRoman(tier.level or 1), tier.name or ""))
         newUI.tierTitle:SetTextColor(cr, cg, cb)
         newUI.timeline:ClearAllPoints()
         newUI.timeline:SetPoint("TOPLEFT", newUI.left, "TOPLEFT", 0, -48)
@@ -1664,7 +1706,7 @@ newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning,
             else
                 newUI.tierBar:SetMinMaxValues(0, 1)
                 newUI.tierBar:SetValue(1)
-                newUI.tierBarText:SetText("崇拜")
+                newUI.tierBarText:SetText(AP_L["FLAVOR_EXALTED"])
             end
             newUI.tierBar:ClearAllPoints()
             newUI.tierBar:SetPoint("TOPLEFT", newUI.timeline, "TOPLEFT", 28, y - 1)
@@ -1681,8 +1723,8 @@ classNotice:SetPoint("BOTTOM", RightPage, "BOTTOM", 0, 18)
 classNotice:SetWidth(340)
 classNotice:SetJustifyH("CENTER")
 classNotice:SetFont(classNotice:GetFont(), 9, "")
-classNotice:SetText("|cff8c261a你的职业「" .. (select(1, UnitClass("player")) or "未知")
-    .. "」的流派设定仍在撰写中|r\n|cff6b5a45当前展示德鲁伊示例，后续版本会补齐。|r")
+classNotice:SetText(string.format(AP_L["FLAVOR_CLASS_NOTICE"],
+    select(1, UnitClass("player")) or AP_L["FLAVOR_UNKNOWN"]))
 classNotice:Hide()
 
 -- 记住上一次显示的是哪个流派，切流派时把滚动条拉回顶部
@@ -1898,8 +1940,8 @@ profFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
     db[term.official] = current
 
     -- 和流派声望提示同色（蓝），并显示在卡片上方
-    local profMsg = "熟练度提升：" .. (term.alias or term.official) ..
-        "  " .. current .. "/" .. maxProf
+    local profMsg = string.format(AP_L["FLAVOR_MSG_PROF_UP"],
+        term.alias or term.official, current, maxProf)
     if AP_EmoteUI and AP_EmoteUI.Notify then
         -- 熟练度提示比声望提示更醒目：颜色更深、字号大一点、停留 4.5 秒
         AP_EmoteUI.Notify(profMsg, 0, 0.38, 0.78, 17, 4.5)
@@ -1947,7 +1989,7 @@ end
 local function SB_RankInfo(prof, maxProf)
     if maxProf <= 0 then return nil end
     if prof <= 0 then
-        return nil, "见习", math.max(1, math.ceil(maxProf * 0.2) - prof)
+        return nil, SB_RANKS[1], math.max(1, math.ceil(maxProf * 0.2) - prof)
     end
     local ratio = prof / maxProf
     if ratio >= 1 then return 5 end
@@ -1963,7 +2005,7 @@ function UI.RefreshSpellBook(previewData)
     sbLastData = previewData
     if not previewData then
         sbEmpty:Show()
-        sbEmpty:SetText("暂无数据。")
+        sbEmpty:SetText(AP_L["FLAVOR_NO_DATA"])
         spellBookHeader:Hide()
         spellScrollFrame:Hide()
         detailCard:Hide()
@@ -1976,7 +2018,7 @@ function UI.RefreshSpellBook(previewData)
         or (AP_DB.fate.choices and AP_DB.fate.choices[5]))
     local showProf = hasIdentity and (AP_DB.flavor.previewClass == AP_DB.flavor.currentClass)
     local maxProf = GetMaxSkillProf()
-    sbTitle:SetText(previewData.name .. " · 称谓典籍")
+    sbTitle:SetText(string.format(AP_L["FLAVOR_SPELLBOOK_TITLE"], previewData.name))
     -- 等级上限说明不要了，副标题行左边让给「应用到提示」复选框
     sbSubMax:Hide()
     sbSubFormula:Hide()
@@ -1988,10 +2030,10 @@ function UI.RefreshSpellBook(previewData)
     local terms = BuildTermList(AP_DB.flavor.previewClass, previewData.id)
     if not terms or #terms == 0 then
         sbEmpty:Show()
-        sbEmpty:SetText("该流派暂时没有词条。\n词条库按“职业 → 流派”整理，其他职业会陆续补上。")
+        sbEmpty:SetText(AP_L["FLAVOR_EMPTY_TERMS_LONG"])
         spellScrollFrame:Hide()
         detailCard:Hide()
-        sbSubLearned:SetText(showProf and "已修习 0 / 0" or "")
+        sbSubLearned:SetText(showProf and string.format(AP_L["FLAVOR_LEARNED_COUNT"], 0, 0) or "")
         return
     end
     sbEmpty:Hide()
@@ -2057,7 +2099,7 @@ function UI.RefreshSpellBook(previewData)
         end)
     end
 
-    sbSubLearned:SetText(showProf and ("已修习 " .. learned .. " / " .. total) or "")
+    sbSubLearned:SetText(showProf and string.format(AP_L["FLAVOR_LEARNED_COUNT"], learned, total) or "")
 
     local y = 0
     local rowCount, catCount = 0, 0
@@ -2173,7 +2215,7 @@ function UI.RefreshSpellBook(previewData)
     -- 隐藏未学后一个分类都不剩时给个提示，避免以为页面坏了
     if catCount == 0 then
         sbEmpty:Show()
-        sbEmpty:SetText("还没有修习任何称谓。\n在战斗中使用技能可以积累熟练度。")
+        sbEmpty:SetText(AP_L["FLAVOR_EMPTY_LEARNED"])
     end
 
     -- 详情卡默认显示排序后的第一项
@@ -2195,7 +2237,7 @@ function UI.RefreshHistory()
     local lines = {}
     for _, text in ipairs(AP_DB.flavor.history) do table.insert(lines, "• " .. text) end
     if #lines == 0 then
-        historyText:SetText("|cff8a7a62暂无履历，去冒险吧。|r")
+        historyText:SetText("|cff8a7a62" .. AP_L["FLAVOR_EMPTY_HISTORY"] .. "|r")
     else
         historyText:SetText(table.concat(lines, "\n"))
     end
@@ -2360,7 +2402,7 @@ function UI.Refresh()
             and AP_DB.flavor.previewClass == AP_DB.flavor.currentClass
             and previewData.id == AP_DB.flavor.currentFaction)
     end
-    local spellBookText = showingSpellBook and "流派介绍" or "称谓典籍"
+    local spellBookText = showingSpellBook and AP_L["FLAVOR_INTRO"] or AP_L["FLAVOR_SPELLBOOK"]
     spellBookBtn:SetText(spellBookText)
     newUI.spellBookBtn:SetText(spellBookText)
 
@@ -2382,18 +2424,19 @@ function UI.Refresh()
     if canConvert then
         if useNewLayout then
             -- 新布局：按钮搬到右页标题行，文字精简成「转投流派 / 兼修流派」
-            newUI.convertBtn:SetText(keepRep and "兼修流派" or "转投流派")
+            newUI.convertBtn:SetText(keepRep and AP_L["FLAVOR_BTN_LEARN_SHORT"]
+                or AP_L["FLAVOR_BTN_CONVERT_SHORT"])
             newUI.convertBtn:Show()
             convertBtn:Hide()
         else
             if keepRep then
                 if AP_DB.flavor.learnedFactions[previewData.id] then
-                    convertBtn:SetText("继续兼修 (切换目标)")
+                    convertBtn:SetText(AP_L["FLAVOR_BTN_LEARN_CONTINUE"])
                 else
-                    convertBtn:SetText("兼修流派 (声望保留)")
+                    convertBtn:SetText(AP_L["FLAVOR_BTN_LEARN"])
                 end
             else
-                convertBtn:SetText("转化流派 (声望清零)")
+                convertBtn:SetText(AP_L["FLAVOR_BTN_CONVERT_OLD"])
             end
             convertBtn:Show()
         end
@@ -2463,10 +2506,16 @@ function UI.Refresh()
         newUI.rightTitle:Show()
         newUI.rightState:Show()
         newUI.rightDivider:Show()
-        newUI.hideRankCheck:Show()
+        -- 只有「自己职业 + 自己当前主流派」才允许控制人物卡的隐藏头衔框；
+        -- 预览本职业其他流派或其他职业时隐藏，避免误以为能修改别人的显示。
+        if isOwnFaction then
+            newUI.hideRankCheck:Show()
+            newUI.hideRankCheck:SetChecked(AP_DB.emote and AP_DB.emote.hideRankFrame and true or false)
+        else
+            newUI.hideRankCheck:Hide()
+        end
         newUI.spellBookBtn:Show()
         newUI.auraPreviewBtn:Show()
-        newUI.hideRankCheck:SetChecked(AP_DB.emote and AP_DB.emote.hideRankFrame and true or false)
 
         if showingSpellBook then
             -- 典籍模式：顶部保留；原“XX·称谓典籍”标题和双分割线都不要
@@ -2570,7 +2619,7 @@ function UI.Refresh()
         sbSubFormula:Show()
         sbHideBtn:ClearAllPoints()
         sbHideBtn:SetPoint("TOPLEFT", spellBookHeader, "TOPLEFT", 0, -58)
-        sbHideBtn:SetSize(80, 14)
+        sbHideBtn:SetSize(110, 14)
         sbHideText:SetFont(sbHideText:GetFont(), 8, "")
         sbSubLearned:ClearAllPoints()
         sbSubLearned:SetPoint("TOPRIGHT", spellBookHeader, "TOPRIGHT", 0, -38)
@@ -2606,7 +2655,7 @@ function UI.Refresh()
             local spotlightDB = AP_DB.spotlight
             if spotlightDB and spotlightDB.coreSpell and spotlightDB.coreSpell ~= ""
                 and AP_DB.flavor.previewClass == AP_DB.flavor.currentClass then
-                coreJumpBtn:SetText("核心培养：" .. spotlightDB.coreSpell .. " →")
+                coreJumpBtn:SetText(string.format(AP_L["FLAVOR_GO_CORE_WITH"], spotlightDB.coreSpell))
                 coreJumpBtn:Show()
             else
                 coreJumpBtn:Hide()
@@ -2624,8 +2673,10 @@ function UI.Refresh()
     end
 
     badgeIcon:SetTexture(previewData.icon or FALLBACK_ICON)
-    descText:SetText(previewData.description or "")
-    scrollChild:SetHeight(descText:GetStringHeight() + 40)
+    local introTitle, introBody = GetFactionIntro(AP_DB.flavor.previewClass, previewData)
+    descTitle:SetText(introTitle or "")
+    descText:SetText(introBody or "")
+    scrollChild:SetHeight((descTitle:GetStringHeight() or 0) + descText:GetStringHeight() + 40)
 
     -- 切换到不同流派时，说明文字滚回顶部（声望变化触发的刷新不重置）
     if lastShownFactionID ~= previewData.id then
@@ -2694,13 +2745,17 @@ function UI.Refresh()
             tier, nextTier, rep)
     elseif tier then
         if isOwn then
-            levelDisplay:SetText("|cff5c3f23当前身份：|r" .. tier.name)
+            levelDisplay:SetText("|cff5c3f23" .. AP_L["FLAVOR_IDENTITY_CURRENT"] .. "|r" .. tier.name)
         elseif isLearning then
-            levelDisplay:SetText("|cff5c3f23兼修中：|r" .. previewData.name .. " · " .. tier.name)
+            levelDisplay:SetText("|cff5c3f23" .. AP_L["FLAVOR_IDENTITY_LEARNING"] .. "|r" ..
+                previewData.name .. " · " .. tier.name)
         elseif isLearned then
-            levelDisplay:SetText("|cff7a6a55已兼修：|r" .. previewData.name .. " · " .. tier.name .. "|cff7a6a55（未在当前培养）|r")
+            levelDisplay:SetText("|cff7a6a55" .. AP_L["FLAVOR_IDENTITY_LEARNED"] .. "|r" ..
+                previewData.name .. " · " .. tier.name .. "|cff7a6a55" ..
+                AP_L["FLAVOR_IDENTITY_NOT_ACTIVE"] .. "|r")
         else
-            levelDisplay:SetText("|cff7a6a55预览：" .. previewData.name .. " · " .. tier.name .. "|r")
+            levelDisplay:SetText("|cff7a6a55" .. AP_L["FLAVOR_IDENTITY_PREVIEW"] ..
+                previewData.name .. " · " .. tier.name .. "|r")
         end
         if nextTier then
             local prevExp = tier.exp or 0
@@ -2709,15 +2764,18 @@ function UI.Refresh()
             repBar:SetValue(rep)
             repText:SetText(string.format("%d / %d", rep, nextExp))
             if isActiveRep then
-                nextTierDisplay:SetText("下一阶级：" .. nextTier.name .. " (还需 " .. (nextExp - rep) .. ")")
+                nextTierDisplay:SetText(string.format(AP_L["FLAVOR_NEXT_TIER"],
+                    nextTier.name, nextExp - rep))
             else
-                nextTierDisplay:SetText("|cff7a6a55预览下一阶级：" .. nextTier.name .. " (还需 " .. (nextExp - rep) .. ")|r")
+                nextTierDisplay:SetText("|cff7a6a55" .. string.format(AP_L["FLAVOR_NEXT_TIER_PREVIEW"],
+                    nextTier.name, nextExp - rep) .. "|r")
             end
         else
             repBar:SetMinMaxValues(0, 1)
             repBar:SetValue(1)
-            repText:SetText("崇拜")
-            nextTierDisplay:SetText(isActiveRep and "已到达最高阶级。" or "|cff7a6a55该流派已达最高阶级。|r")
+            repText:SetText(AP_L["FLAVOR_EXALTED"])
+            nextTierDisplay:SetText(isActiveRep and AP_L["FLAVOR_MAX_TIER"]
+                or ("|cff7a6a55" .. AP_L["FLAVOR_MAX_TIER_PREVIEW"] .. "|r"))
         end
     end
 end
@@ -2734,7 +2792,7 @@ repFrame:SetScript("OnEvent", function(self, event, arg1)
         FlavorManager.AddReputation(100)
         -- 兼容处理：新一点的内核用 C_QuestLog，老内核（1.12 / 3.3.5 私服常见）没有这个接口。
         -- 拿不到名字时退回“未知任务”，绝不让一个报错打断加声望。
-        local title = "未知任务"
+        local title = AP_L["FLAVOR_UNKNOWN_QUEST"]
         if C_QuestLog and C_QuestLog.GetTitleForQuestID then
             local ok, t = pcall(C_QuestLog.GetTitleForQuestID, arg1)
             if ok and t then title = t end
@@ -2742,11 +2800,11 @@ repFrame:SetScript("OnEvent", function(self, event, arg1)
             local ok, t = pcall(GetQuestLogTitle, arg1)
             if ok and t then title = t end
         end
-        FlavorManager.AddHistory("完成任务：" .. title)
+        FlavorManager.AddHistory(string.format(AP_L["FLAVOR_HISTORY_QUEST"], title))
     elseif event == "ZONE_CHANGED_NEW_AREA" then
         local zoneName = GetZoneText()
         if zoneName and zoneName ~= "" and zoneName ~= GetRealZoneText() then
-            FlavorManager.AddHistory("抵达了 " .. zoneName)
+            FlavorManager.AddHistory(string.format(AP_L["FLAVOR_HISTORY_ZONE"], zoneName))
         end
     end
 end)

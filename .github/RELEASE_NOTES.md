@@ -1,3 +1,51 @@
+## 1.0.0-beta.16
+
+### 新增：全英文界面支持 🌍
+
+英文版终于来啦！插件会自动跟随游戏客户端语言：英文客户端显示英文界面，其他客户端（包括台湾客户端）默认简体中文。
+
+**英文化范围**：主窗口、书签、设定页及四个子页的框架文字、职业流派页、核心培养页、命运抉择界面与英文悬停、履历、雷达图、灵魂武器页、未解锁页、危机/奇遇第二窗口，以及 `/AP diag` 与 `/AP spotlog`。
+
+**内容补齐**：46 个流派介绍全部补齐英文；命运抉择 9 职业的 1/2/5 级选项、3~45 级通用年份、28 个出生资质、危机/奇遇事件，以及 24 条表情动作预设话术均支持中英双语。
+
+> 注：英文界面下，部分底层技能名、流派名和称谓仍可能显示中文，这是内容映射仍在完善中的限制，不是界面漏翻。
+
+### 优化与调整
+
+- **语言跟随客户端**：暂不提供游戏内一键切换，跟随客户端语言即可。
+- **排版修复**：修复英文说明与技能列表重叠、属性标签截断等问题。
+- **表情动作**：「最近常用」只收录 5 个自定义槽实际发出的内容；打招呼、呼救、魔法耗尽支持右键快捷动作。
+- **界面精简**：「隐藏头衔框边」只在自己主流派时显示。
+
+### 说明
+
+- 称谓典籍、施法条、鼠标提示、Fate 剧情正文与奖励数值仍保持中文。
+
+---
+
+### New: Full English UI Support 🌍
+
+The addon now follows your game client language automatically. English clients get the English UI; all other clients (including zhTW) default to Simplified Chinese.
+
+**Coverage**: main window, tabs, Settings and its four sub-pages, class paths, core training, fate UI and English hover, history, radar, soul weapon page, locked pages, crisis/encounter windows, `/AP diag` and `/AP spotlog`.
+
+**Content**: all 46 faction descriptions are translated; fate choices for all 9 classes (levels 1/2/5), common years 3–45, 28 birth traits, crisis/encounter events, and the 24 emote presets are bilingual.
+
+> Note: Some base spell names, faction names and terminology may still appear in Chinese while content mapping is being refined. This is not a missing UI translation.
+
+### Improvements & Adjustments
+
+- **Language auto-detection**: the UI follows the game client; no in-game language toggle yet.
+- **Layout fixes**: fixed overlapping English intro text and truncated stat labels in the Core page.
+- **Emote enhancements**: "Recently Used" only records content actually sent from the 5 custom slots; Hello, Help and Out of Mana support right-click actions.
+- **UI decluttering**: "Hide rank frame" only appears for your primary path.
+
+### Notes
+
+- Terminology codex, cast bar, tooltips, fate narrative and reward values remain Chinese.
+
+---
+
 ## 1.0.0-beta.15.1
 
 ### 补丁

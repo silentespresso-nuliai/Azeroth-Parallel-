@@ -2,6 +2,39 @@
 -- Core.lua: 核心框架与公共资源（翻开的冒险日记）
 -- ==========================================
 
+-- ------------------------------------------
+-- 多语言：根据客户端语言挑选 Locales 里的文本表
+-- ------------------------------------------
+-- 小白说明：
+--   语言文件由 .toc 提前加载好，放进 AP_Locales 书架里（见 Locales/Locales.lua）。
+--   这里只做一件事：问客户端“你是什么语言”，然后把 AP_L 指向对应文本表。
+--   查表时套了一层“自动回退”：
+--     当前语言没有的键 → 找 enUS → 还没有就把键名原样显示。
+--   这样补翻译期间也不会出现 nil 导致 SetText 报错。
+local function ApplyClientLocale()
+    local clientLocale = (type(GetLocale) == "function" and GetLocale()) or "enUS"
+    -- 英文客户端用英文；其他客户端（含 zhCN / zhTW）一律用简体中文。
+    -- 客户端在 Lua 文件执行完之后才注入 SavedVariables，所以这里读不到
+    -- 「玩家自选语言」的存档；详见引继.md 的语言说明。
+    local useEnglish = clientLocale:sub(1, 2) == "en"
+
+    AP_UseEnglish = useEnglish
+    AP_LocaleCode = useEnglish and "enUS" or "zhCN"
+
+    local fallback = (AP_Locales and (AP_Locales.enUS or AP_Locales.zhCN)) or {}
+    local selected = (AP_Locales and AP_Locales[AP_LocaleCode]) or fallback
+
+    AP_L = setmetatable({}, {
+        __index = function(_, key)
+            local value = selected[key]
+            if value == nil then value = fallback[key] end
+            if value == nil then return key end
+            return value
+        end,
+    })
+end
+ApplyClientLocale()
+
 AP_DB = AP_DB or {}
 
 -- ------------------------------------------
@@ -135,9 +168,9 @@ AP_MainFrame.bookArt = bookArt
 -- 每套主题先只管一张书底图；以后要加配色也在这里扩展。
 -- ------------------------------------------
 AP_Themes = {
-    neutral = { name = "中立", book = "book\\Book_neutral.tga", portraitY = 0 },
-    good    = { name = "善良", book = "book\\Book_good.tga", portraitY = 0 },
-    evil    = { name = "邪恶", book = "book\\Book_evil.tga", portraitY = 25 },
+    neutral = { name = AP_L["THEME_NEUTRAL"], book = "book\\Book_neutral.tga", portraitY = 0 },
+    good    = { name = AP_L["THEME_GOOD"], book = "book\\Book_good.tga", portraitY = 0 },
+    evil    = { name = AP_L["THEME_EVIL"], book = "book\\Book_evil.tga", portraitY = 25 },
 }
 local THEME_ORDER = { "neutral", "good", "evil" }
 
@@ -174,7 +207,7 @@ AP_ApplyTheme((AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral")
 AP_MainFrame.TitleBg = AP_MainFrame:CreateTexture(nil, "BACKGROUND")
 AP_MainFrame.TitleBg:Hide()
 AP_MainFrame.title = AP_MainFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-AP_MainFrame.title:SetText("艾泽拉斯平行宇宙 (Azeroth Parallel)")
+AP_MainFrame.title:SetText(AP_L["ADDON_TITLE"])
 AP_MainFrame.title:Hide()
 
 -- 右上角关闭按钮已按需求隐藏：默认用 ESC 关闭（上面已登记 UISpecialFrames）
@@ -192,8 +225,13 @@ AP_Tabs = {}
 AP_Panels = {}
 -- 视觉顺序 → 实际面板号：核心培养（面板 4）排第三，灵魂武器（面板 3）排最后
 local tabPage = { 1, 2, 4, 3 }
-local tabNames = { "设定", "职业流派", "核心培养", "灵魂武器" }
-local tabLabels = { "设定", "职业\n流派", "核心\n培养", "灵魂\n武器" }
+local tabNames = {
+    AP_L["TAB_SETTINGS"], AP_L["TAB_FLAVOR"], AP_L["TAB_CORE"], AP_L["TAB_WEAPON"],
+}
+local tabLabels = {
+    AP_L["TAB_SETTINGS_LABEL"], AP_L["TAB_FLAVOR_LABEL"],
+    AP_L["TAB_CORE_LABEL"], AP_L["TAB_WEAPON_LABEL"],
+}
 local tabColors = {
     { 0.55, 0.30, 0.62 }, -- 紫：设定
     { 0.78, 0.40, 0.14 }, -- 橙：职业流派
@@ -243,7 +281,7 @@ local function SelectTab(index)
     if index == 2 then
         local level = (UnitLevel and UnitLevel("player")) or 1
         if level < 5 then
-            print("|cffffd700[AP]|r 第五年（5 级）才能选择职业流派。")
+            print("|cffffd700[AP]|r " .. AP_L["HINT_FLAVOR_LOCKED"])
             return
         end
 
@@ -269,7 +307,7 @@ local function SelectTab(index)
         local unlocked = level >= 15
             and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
         if not unlocked then
-            print("|cffffd700[AP]|r 第十五年（15 级）才能开启核心培养。")
+            print("|cffffd700[AP]|r " .. AP_L["HINT_CORE_LOCKED"])
         end
     end
 
@@ -352,7 +390,8 @@ for i = 1, 4 do
     label:SetSpacing(2)
     label:SetText(tabLabels[i])
     local fontPath = label:GetFont()
-    label:SetFont(fontPath, 14, "OUTLINE")
+    -- 中文每行两个字，14 号正好；英文单词更长，缩到 12 号避免超出丝带宽度
+    label:SetFont(fontPath, AP_UseEnglish and 12 or 14, "OUTLINE")
     label:SetTextColor(1, 0.96, 0.86)
     tab.label = label
 
@@ -434,13 +473,13 @@ brandWarning:Hide()
 
 local aboutTitle = aboutPage:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
 aboutTitle:SetPoint("TOP", aboutPage, "TOP", 0, -24)
-aboutTitle:SetText("艾泽拉斯平行宇宙")
+aboutTitle:SetText(AP_L["ABOUT_TITLE"])
 aboutTitle:SetFont(aboutTitle:GetFont(), 26, "OUTLINE")
 AP_Theme.Paint(aboutTitle, "accent")
 
 local aboutSub = aboutPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 aboutSub:SetPoint("TOP", aboutTitle, "BOTTOM", 0, -4)
-aboutSub:SetText("Azeroth Parallel")
+aboutSub:SetText(AP_L["ABOUT_SUB"])
 aboutSub:SetFont(aboutSub:GetFont(), 13, "")
 AP_Theme.Paint(aboutSub, "inkSoft")
 
@@ -450,15 +489,14 @@ aboutIntro:SetWidth(330)
 aboutIntro:SetJustifyH("LEFT")
 aboutIntro:SetSpacing(3)
 aboutIntro:SetFont(aboutIntro:GetFont(), 14, "")
-aboutIntro:SetText(
-"一套面向角色扮演的界面扩展：把职业、天赋与技能的官方称呼，换成符合角色种族与流派背景的说法；并提供聊天弹幕、称谓典籍、表情动作、同好名录与高光特写。\n\n所有改动只发生在本地界面，不修改服务器数据。RP 名称与流派简称只通过插件消息，在同队/同团/同会且双方都安装插件的人之间共享；可在设定页的「奇遇社交」分页关闭。")
+aboutIntro:SetText(AP_L["ABOUT_INTRO"])
 AP_Theme.Paint(aboutIntro, "ink")
 
 -- 表情动作卡总开关：从右页「表情动作」分页移到这里，居左
 local emoteCardToggle = CreateFrame("CheckButton", "AP_AboutEmoteCardToggle", aboutPage, "ChatConfigCheckButtonTemplate")
 emoteCardToggle:SetPoint("TOPLEFT", aboutIntro, "BOTTOMLEFT", 0, -8)
 local emoteCardToggleText = _G[emoteCardToggle:GetName() .. "Text"]
-emoteCardToggleText:SetText("开启人物微型卡片")
+emoteCardToggleText:SetText(AP_L["TOGGLE_EMOTE_CARD"])
 emoteCardToggleText:SetFont(emoteCardToggleText:GetFont(), 13, "")
 emoteCardToggleText:SetTextColor(0.08, 0.42, 0.08)
 emoteCardToggle:SetChecked(false)
@@ -473,7 +511,7 @@ end)
 local aboutModelToggle = CreateFrame("CheckButton", "AP_ModelToggle", aboutPage, "ChatConfigCheckButtonTemplate")
 aboutModelToggle:SetPoint("TOPLEFT", emoteCardToggle, "BOTTOMLEFT", 0, -2)
 local aboutModelToggleText = _G[aboutModelToggle:GetName() .. "Text"]
-aboutModelToggleText:SetText("开启正面形象（施法时显示）")
+aboutModelToggleText:SetText(AP_L["TOGGLE_MODEL"])
 aboutModelToggleText:SetFont(aboutModelToggleText:GetFont(), 13, "")
 aboutModelToggleText:SetTextColor(0.08, 0.42, 0.08)
 aboutModelToggle:SetChecked(false)
@@ -489,7 +527,7 @@ end)
 local aboutDanmakuToggle = CreateFrame("CheckButton", "AP_AboutDanmakuToggle", aboutPage, "ChatConfigCheckButtonTemplate")
 aboutDanmakuToggle:SetPoint("TOPLEFT", aboutModelToggle, "BOTTOMLEFT", 0, -2)
 local aboutDanmakuToggleText = _G[aboutDanmakuToggle:GetName() .. "Text"]
-aboutDanmakuToggleText:SetText("开启聊天弹幕")
+aboutDanmakuToggleText:SetText(AP_L["TOGGLE_DANMAKU"])
 aboutDanmakuToggleText:SetFont(aboutDanmakuToggleText:GetFont(), 13, "")
 aboutDanmakuToggleText:SetTextColor(0.08, 0.42, 0.08)
 aboutDanmakuToggle:SetChecked(false)
@@ -510,7 +548,7 @@ function AP_RefreshThemeButton()
     themeBtn:SetShown(isAdmin and true or false)
     local key = (AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral"
     local t = AP_Themes[key] or AP_Themes.neutral
-    themeBtn:SetText("书页主题：" .. t.name)
+    themeBtn:SetText(AP_L["THEME_BUTTON"]:format(t.name))
 end
 themeBtn:SetScript("OnClick", function()
     local key = (AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral"
@@ -542,13 +580,13 @@ end
 
 local aboutVersion = aboutPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 aboutVersion:SetPoint("TOP", aboutLine, "BOTTOM", 0, -6)
-aboutVersion:SetText("版本：" .. addonVersion)
+aboutVersion:SetText(AP_L["VERSION"]:format(addonVersion))
 aboutVersion:SetFont(aboutVersion:GetFont(), 13, "")
 AP_Theme.Paint(aboutVersion, "inkSoft")
 
 local aboutAuthor = aboutPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 aboutAuthor:SetPoint("TOP", aboutVersion, "BOTTOM", 0, -4)
-aboutAuthor:SetText("作者：" .. BRAND.author)
+aboutAuthor:SetText(AP_L["AUTHOR"]:format(BRAND.author))
 aboutAuthor:SetFont(aboutAuthor:GetFont(), 13, "")
 AP_Theme.Paint(aboutAuthor, "inkSoft")
 
@@ -581,7 +619,7 @@ tinsert(UISpecialFrames, "AP_CopyPopup")
 
 local copyTitle = copyPopup:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 copyTitle:SetPoint("TOP", 0, -14)
-copyTitle:SetText("复制链接")
+copyTitle:SetText(AP_L["COPY_TITLE"])
 copyTitle:SetFont(copyTitle:GetFont(), 18, "")
 AP_Theme.Paint(copyTitle, "accent")
 
@@ -611,14 +649,14 @@ end)
 
 local copyHint = copyPopup:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 copyHint:SetPoint("TOP", copyBox, "BOTTOM", 0, -8)
-copyHint:SetText("按 Ctrl+C 复制，Esc 关闭")
+copyHint:SetText(AP_L["COPY_HINT"])
 copyHint:SetFont(copyHint:GetFont(), 12, "")
 AP_Theme.Paint(copyHint, "inkSoft")
 
 local copyClose = CreateFrame("Button", nil, copyPopup, "UIPanelButtonTemplate")
 copyClose:SetSize(90, 24)
 copyClose:SetPoint("BOTTOM", 0, 14)
-copyClose:SetText("关闭")
+copyClose:SetText(AP_L["CLOSE"])
 copyClose:SetScript("OnClick", function() copyPopup:Hide() end)
 
 copyPopup:SetScript("OnHide", function() copyBox:ClearFocus() end)
@@ -649,7 +687,7 @@ local function CreateCopyLink(label, url, anchor, yOffset)
     btn:SetScript("OnEnter", function(self)
         fs:SetTextColor(LINK_HOVER[1], LINK_HOVER[2], LINK_HOVER[3])
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("点击复制链接", 1, 1, 1)
+        GameTooltip:AddLine(AP_L["TOOLTIP_CLICK_COPY"], 1, 1, 1)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function(self)
@@ -671,9 +709,9 @@ AP_AboutXhsLink = xhsLink
 -- 软防伪：签名不匹配时只警告，不影响插件功能
 local function CheckBrand()
     if GetBrandSignature() ~= BRAND_SIGNATURE then
-        brandWarning:SetText("此副本的作者/联系方式已被修改，非原作者发布版本。原作者：怒里哀")
+        brandWarning:SetText(AP_L["BRAND_WARNING"])
         brandWarning:Show()
-        print("|cffff2020[AP]|r 检测到作者/联系方式被修改。原作者：怒里哀。")
+        print("|cffff2020[AP]|r " .. AP_L["BRAND_WARNING_PRINT"])
     end
 end
 CheckBrand()
@@ -724,10 +762,10 @@ end
 -- 安全读一个值并转成文本；secret / 报错 / 为空都返回“无法读取”
 local function DiagReadText(fn, ...)
     local ok, value = pcall(fn, ...)
-    if not ok or DiagIsSecret(value) then return "无法读取" end
+    if not ok or DiagIsSecret(value) then return AP_L["DIAG_UNREADABLE"] end
     local okText, text = pcall(tostring, value)
     if okText and not DiagIsSecret(text) then return text end
-    return "无法读取"
+    return AP_L["DIAG_UNREADABLE"]
 end
 
 -- 安全读布尔值；读不到返回 nil，调用方显示“未知”
@@ -738,8 +776,8 @@ local function DiagReadBool(fn, ...)
 end
 
 local function DiagOnOff(value)
-    if value == nil then return "未知" end
-    return value and "开启" or "关闭"
+    if value == nil then return AP_L["DIAG_UNKNOWN"] end
+    return value and AP_L["DIAG_ON"] or AP_L["DIAG_OFF"]
 end
 
 -- 插件自己的版本号，从 .toc 的 Version 字段取
@@ -752,7 +790,7 @@ local function DiagGetVersion()
         local ok, value = pcall(GetAddOnMetadata, addonName, "Version")
         if ok and value then return tostring(value) end
     end
-    return "未知"
+    return AP_L["DIAG_UNKNOWN"]
 end
 
 -- 常见动作条 / 界面插件是否加载；没有就说明大概率是原生动作条
@@ -775,73 +813,76 @@ local function PrintDiagnostics()
 
     -- 流派指针按中文名输出，不把内部英文 id 暴露给玩家
     local function FactionLabel(classToken, factionID)
-        if factionID == true then return "已选择" end
-        if not factionID or factionID == "" then return "无" end
+        if factionID == true then return AP_L["DIAG_SELECTED"] end
+        if not factionID or factionID == "" then return AP_L["DIAG_NONE"] end
         local classData = AP_FlavorData and classToken and AP_FlavorData[classToken]
         if classData and classData.factions then
             for _, f in ipairs(classData.factions) do
                 if f.id == factionID then return f.name end
             end
         end
-        return "未知"
+        return AP_L["DIAG_UNKNOWN"]
     end
 
-    Line("===== 以下内容可整段复制 =====")
-    Line("插件版本：" .. DiagGetVersion())
+    Line(AP_L["DIAG_COPY_START"])
+    Line(string.format(AP_L["DIAG_VERSION"], DiagGetVersion()))
 
     -- 客户端版本 / 内部版本号 / Interface 号
     local okBuild, clientVersion, build, _, toc = pcall(GetBuildInfo)
     if okBuild then
-        Line("客户端：" .. DiagReadText(tostring, clientVersion)
-            .. " (" .. DiagReadText(tostring, build) .. ")"
-            .. " / Interface " .. DiagReadText(tostring, toc))
+        Line(string.format(AP_L["DIAG_CLIENT"],
+            DiagReadText(tostring, clientVersion),
+            DiagReadText(tostring, build),
+            DiagReadText(tostring, toc)))
     else
-        Line("客户端：无法读取")
+        Line(AP_L["DIAG_CLIENT_UNREADABLE"])
     end
 
     -- 角色名 / 职业 / 等级
     local okClass, className, classToken = pcall(UnitClass, "player")
     if not okClass or DiagIsSecret(className) or DiagIsSecret(classToken) then
-        className, classToken = "无法读取", "?"
+        className, classToken = AP_L["DIAG_UNREADABLE"], "?"
     end
-    Line("角色：" .. DiagReadText(UnitName, "player")
-        .. " / " .. tostring(className) .. "(" .. tostring(classToken) .. ")"
-        .. " / " .. DiagReadText(UnitLevel, "player") .. " 级")
+    Line(string.format(AP_L["DIAG_CHARACTER"],
+        DiagReadText(UnitName, "player"),
+        tostring(className), tostring(classToken),
+        DiagReadText(UnitLevel, "player")))
 
     -- 宠物：这次动作栏问题集中在带宠物的职业，单独列一行
     local hasPet = DiagReadBool(UnitExists, "pet")
     if hasPet == nil then
-        Line("宠物：无法读取")
+        Line(AP_L["DIAG_PET_UNREADABLE"])
     elseif hasPet then
-        Line("宠物：有（" .. DiagReadText(UnitName, "pet") .. "）")
+        Line(string.format(AP_L["DIAG_PET_HAS"], DiagReadText(UnitName, "pet")))
     else
-        Line("宠物：无")
+        Line(AP_L["DIAG_PET_NONE"])
     end
 
     -- 是否在战斗中，以及 CombatEntry 把这次进战判成主动还是被动
     local inCombat = DiagReadBool(UnitAffectingCombat, "player")
-    local entryText = "无"
+    local entryText = AP_L["DIAG_ENTRY_NONE"]
     if type(AP_CombatEntry) == "table" and type(AP_CombatEntry.Get) == "function" then
         local okEntry, entry = pcall(AP_CombatEntry.Get)
         if okEntry and entry == "active" then
-            entryText = "主动"
+            entryText = AP_L["DIAG_ENTRY_ACTIVE"]
         elseif okEntry and entry == "passive" then
-            entryText = "被动"
+            entryText = AP_L["DIAG_ENTRY_PASSIVE"]
         elseif not okEntry then
-            entryText = "无法读取"
+            entryText = AP_L["DIAG_UNREADABLE"]
         end
     end
-    Line("当前状态：" .. (inCombat == nil and "无法读取" or (inCombat and "战斗中" or "脱战"))
-        .. " / 进战判定：" .. entryText)
+    local combatText = inCombat == nil and AP_L["DIAG_UNREADABLE"]
+        or (inCombat and AP_L["DIAG_IN_COMBAT"] or AP_L["DIAG_OUT_COMBAT"])
+    Line(string.format(AP_L["DIAG_STATE"], combatText, entryText))
 
     -- 屏幕与 UI 缩放：界面遮挡、位置错位类问题需要
-    local uiScale = "未知"
+    local uiScale = AP_L["DIAG_UNKNOWN"]
     local okScale, scaleValue = pcall(function() return UIParent:GetScale() end)
     if okScale and type(scaleValue) == "number" then
         uiScale = string.format("%.0f%%", scaleValue * 100)
     end
-    Line("屏幕：" .. DiagReadText(GetScreenWidth) .. "x" .. DiagReadText(GetScreenHeight)
-        .. " / UI 缩放：" .. uiScale)
+    Line(string.format(AP_L["DIAG_SCREEN"],
+        DiagReadText(GetScreenWidth), DiagReadText(GetScreenHeight), uiScale))
 
     -- 动作条来源：动作栏消失类问题必须先排除第三方动作条
     local barAddons = {}
@@ -850,7 +891,8 @@ local function PrintDiagnostics()
             barAddons[#barAddons + 1] = addonName
         end
     end
-    Line("动作条插件：" .. (#barAddons > 0 and table.concat(barAddons, ", ") or "未检测到（原生）"))
+    Line(string.format(AP_L["DIAG_ACTIONBARS"],
+        (#barAddons > 0 and table.concat(barAddons, ", ") or AP_L["DIAG_ACTIONBARS_NONE"])))
 
     -- 本插件的关键开关，方便判断是否和某个功能同时出现
     local flavorDB = (AP_DB and AP_DB.flavor) or {}
@@ -859,35 +901,39 @@ local function PrintDiagnostics()
     local networkDB = (AP_DB and AP_DB.network) or {}
     local emoteCardShown = AP_EmoteCard and AP_EmoteCard.IsShown and AP_EmoteCard:IsShown()
 
-    Line("称谓覆盖：" .. DiagOnOff(flavorDB.tooltipAlias))
+    Line(string.format(AP_L["DIAG_ALIAS"], DiagOnOff(flavorDB.tooltipAlias)))
     -- 流派指针：排查“命运选了流派但页面只显示预览 / 人物卡图标变问号”
     local fateDB = (AP_DB and AP_DB.fate) or {}
     local fate5 = fateDB.choices and fateDB.choices[5]
-    Line("流派数据：职业=" .. tostring(flavorDB.currentClass)
-        .. " / 当前=" .. FactionLabel(flavorDB.currentClass, flavorDB.currentFaction)
-        .. " / 预览职业=" .. tostring(flavorDB.previewClass)
-        .. " / 预览=" .. FactionLabel(flavorDB.previewClass, flavorDB.previewFaction))
-    Line("命运第五年：" .. FactionLabel(flavorDB.currentClass, fate5 and fate5.faction)
-        .. " / 已确定流派=" .. FactionLabel(flavorDB.currentClass, fateDB.factionChosen))
-    Line("表情卡：" .. (emoteCardShown and "打开" or "关闭")
-        .. " / 3D 正面形象：" .. DiagOnOff(emoteDB.showModel))
-    Line("高光总开关：" .. DiagOnOff(spotDB.enabled)
-        .. " / 40 级施放特效：" .. DiagOnOff(spotDB.auraEnabled)
-        .. " / 50 级头顶特效：" .. DiagOnOff(spotDB.headAuraEnabled))
-    Line("网络互通：" .. DiagOnOff(networkDB.enabled))
+    Line(string.format(AP_L["DIAG_FLOW"],
+        tostring(flavorDB.currentClass),
+        FactionLabel(flavorDB.currentClass, flavorDB.currentFaction),
+        tostring(flavorDB.previewClass),
+        FactionLabel(flavorDB.previewClass, flavorDB.previewFaction)))
+    Line(string.format(AP_L["DIAG_FATE5"],
+        FactionLabel(flavorDB.currentClass, fate5 and fate5.faction),
+        FactionLabel(flavorDB.currentClass, fateDB.factionChosen)))
+    Line(string.format(AP_L["DIAG_EMOTE_CARD"],
+        emoteCardShown and AP_L["DIAG_OPEN"] or AP_L["DIAG_CLOSED"],
+        DiagOnOff(emoteDB.showModel)))
+    Line(string.format(AP_L["DIAG_SPOT"],
+        DiagOnOff(spotDB.enabled),
+        DiagOnOff(spotDB.auraEnabled),
+        DiagOnOff(spotDB.headAuraEnabled)))
+    Line(string.format(AP_L["DIAG_NETWORK"], DiagOnOff(networkDB.enabled)))
 
     -- 没有打开脚本错误时，玩家复现了也看不到报错，这里直接提醒
-    local scriptErrors = "未知"
+    local scriptErrors = AP_L["DIAG_UNKNOWN"]
     if type(GetCVar) == "function" then
         local ok, value = pcall(GetCVar, "scriptErrors")
         if ok and not DiagIsSecret(value) then
             scriptErrors = tostring(value)
         end
     end
-    Line("错误显示 scriptErrors：" .. scriptErrors
-        .. (scriptErrors == "1" and "" or "（复现前建议 /console scriptErrors 1）"))
+    Line(string.format(AP_L["DIAG_SCRIPT_ERRORS"], scriptErrors)
+        .. (scriptErrors == "1" and "" or AP_L["DIAG_SCRIPT_HINT"]))
 
-    Line("===== 结束，可复制以上内容 =====")
+    Line(AP_L["DIAG_COPY_END"])
 end
 
 SLASH_AZEROTHPARALLEL1 = "/AP"
@@ -896,10 +942,18 @@ SLASH_AZEROTHPARALLEL2 = "/平行宇宙"
 SlashCmdList["AZEROTHPARALLEL"] = function(msg)
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
 
+    -- /AP lang：排查语言（客户端语言与当前生效语言）
+    if cmd == "lang" then
+        print("[AP lang] client=" .. tostring(GetLocale())
+            .. " effective=" .. tostring(AP_LocaleCode)
+            .. " english=" .. tostring(AP_UseEnglish))
+        return
+    end
+
     -- /AP brand：查看作者/联系方式区块的当前签名，方便自己改链接后更新 BRAND_SIGNATURE
     if cmd == "brand" then
-        print("|cffffd700[AP]|r 当前作者区块签名：" .. GetBrandSignature())
-        print("|cffffd700[AP]|r 期望签名：" .. BRAND_SIGNATURE)
+        print("|cffffd700[AP]|r " .. AP_L["MSG_BRAND_CURRENT"] .. GetBrandSignature())
+        print("|cffffd700[AP]|r " .. AP_L["MSG_BRAND_EXPECTED"] .. BRAND_SIGNATURE)
         return
     end
 
@@ -930,7 +984,7 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
         if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
         if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
-        print("|cffffd700[AP]|r 已清空当前角色的命运抉择、出生资质、职业流派和核心培养数据。")
+        print("|cffffd700[AP]|r " .. AP_L["MSG_RESET_DONE"])
         return
     end
     -- /AP emote：开关“表情动作”图标面板（也可以直接输入 /ape）
@@ -938,7 +992,7 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         if AP_EmoteUI and AP_EmoteUI.Toggle then
             AP_EmoteUI.Toggle()
         else
-            print("|cffffd700[AP]|r 表情模块未加载。")
+            print("|cffffd700[AP]|r " .. AP_L["ERR_EMOTE_MODULE"])
         end
         return
     end
@@ -949,7 +1003,7 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         if AP_CastBar and AP_CastBar.Debug then
             AP_CastBar.Debug()
         else
-            print("|cffffd700[AP]|r 施法条模块未加载。")
+            print("|cffffd700[AP]|r " .. AP_L["ERR_CASTBAR_MODULE"])
         end
         return
     end
@@ -969,7 +1023,7 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
             end
             AP_Network.SetEnabled(value)
         else
-            print("|cffffd700[AP]|r 网络模块未加载。")
+            print("|cffffd700[AP]|r " .. AP_L["ERR_NETWORK_MODULE"])
         end
         return
     end
@@ -979,7 +1033,7 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         if AP_Spotlight and AP_Spotlight.ToggleDebug then
             AP_Spotlight.ToggleDebug()
         else
-            print("|cffffd700[AP]|r 高光模块未加载。")
+            print("|cffffd700[AP]|r " .. AP_L["ERR_SPOTLIGHT_MODULE"])
         end
         return
     end
@@ -989,7 +1043,7 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         if AP_Spotlight and AP_Spotlight.AddCoreProf then
             AP_Spotlight.AddCoreProf(tonumber(arg) or 10)
         else
-            print("|cffffd700[AP]|r 高光模块未加载。")
+            print("|cffffd700[AP]|r " .. AP_L["ERR_SPOTLIGHT_MODULE"])
         end
         return
     end
@@ -1002,7 +1056,7 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
                 AP_Aura.Toggle()
             end
         else
-            print("|cffffd700[AP]|r 冰霜特效模块未加载。")
+            print("|cffffd700[AP]|r " .. AP_L["ERR_AURA_MODULE"])
         end
         return
     end
@@ -1011,7 +1065,7 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         if AP_Fate and AP_Fate.ToggleAdmin then
             AP_Fate.ToggleAdmin()
         else
-            print("|cffffd700[AP]|r 命运模块未加载。")
+            print("|cffffd700[AP]|r " .. AP_L["ERR_FATE_MODULE"])
         end
         return
     end
@@ -1020,7 +1074,7 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         if AP_Fate and AP_Fate.OpenAdminPanel then
             AP_Fate.OpenAdminPanel()
         else
-            print("|cffffd700[AP]|r 命运模块未加载。")
+            print("|cffffd700[AP]|r " .. AP_L["ERR_FATE_MODULE"])
         end
         return
     end
@@ -1049,7 +1103,7 @@ loginFrame:SetScript("OnEvent", function()
 
     print("|cff00ff00++++++++++++++++++++++++|r")
     print("|cff00ff00+|r |cffd4af37AP: Azeroth Parallel|r |cff00ff00+|r")
-    print("|cff00ff00+|r |cffffcc00点击人物卡或小地图上的插件图标开启|r  |cff00ff00+|r")
+    print("|cff00ff00+|r |cffffcc00" .. AP_L["WELCOME_HINT"] .. "|r  |cff00ff00+|r")
     print("|cff00ff00++++++++++++++++++++++++|r")
 end)
 
@@ -1159,10 +1213,10 @@ minimapBtn:SetScript("OnClick", function(self, button)
 end)
 minimapBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("艾泽拉斯平行宇宙", 1, 0.82, 0.25)
-    GameTooltip:AddLine("左键：打开主界面", 1, 1, 1)
-    GameTooltip:AddLine("右键：关闭小地图图标", 0.9, 0.9, 0.9)
-    GameTooltip:AddLine("可以在 插件设置 里重新开启", 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(AP_L["ADDON_NAME"], 1, 0.82, 0.25)
+    GameTooltip:AddLine(AP_L["MINIMAP_LEFT"], 1, 1, 1)
+    GameTooltip:AddLine(AP_L["MINIMAP_RIGHT"], 0.9, 0.9, 0.9)
+    GameTooltip:AddLine(AP_L["MINIMAP_REOPEN"], 0.7, 0.7, 0.7)
     GameTooltip:Show()
 end)
 minimapBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1184,19 +1238,19 @@ optionsPanel:SetSize(560, 420)
 
 local optionsTitle = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 optionsTitle:SetPoint("TOPLEFT", 16, -16)
-optionsTitle:SetText("Azeroth Parallel · 艾泽拉斯平行宇宙")
+optionsTitle:SetText(AP_L["OPTIONS_TITLE"])
 
 local optionsIntro = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 optionsIntro:SetPoint("TOPLEFT", optionsTitle, "BOTTOMLEFT", 0, -10)
 optionsIntro:SetWidth(520)
 optionsIntro:SetJustifyH("LEFT")
-optionsIntro:SetText("点击人物卡或小地图上的插件图标，即可打开插件主界面。")
+optionsIntro:SetText(AP_L["OPTIONS_INTRO"])
 
 local optionsCommands = {
-    { "/AP", "打开主界面" },
-    { "/平行宇宙", "中文备用命令" },
-    { "/ape", "开关表情动作卡片" },
-    { "/AP diag", "遇到报错时执行，把输出发给作者" },
+    { "/AP", AP_L["OPTIONS_CMD_OPEN"] },
+    { "/平行宇宙", AP_L["OPTIONS_CMD_CN"] },
+    { "/ape", AP_L["OPTIONS_CMD_EMOTE"] },
+    { "/AP diag", AP_L["OPTIONS_CMD_DIAG"] },
 }
 local optionsY = -64
 for _, item in ipairs(optionsCommands) do
@@ -1215,13 +1269,13 @@ local optionsHelp = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHighl
 optionsHelp:SetPoint("TOPLEFT", 24, optionsY - 6)
 optionsHelp:SetWidth(500)
 optionsHelp:SetJustifyH("LEFT")
-optionsHelp:SetText("如果遇到报错或界面异常，请执行 /AP diag，把整段输出复制后发给作者。联系方式见设定页。")
+optionsHelp:SetText(AP_L["OPTIONS_HELP"])
 
 local minimapCheck = CreateFrame("CheckButton", "AP_OptionsMinimapCheck", optionsPanel, "InterfaceOptionsCheckButtonTemplate")
 minimapCheck:SetPoint("TOPLEFT", 16, optionsY - 52)
 local minimapCheckText = _G[minimapCheck:GetName() .. "Text"]
 if minimapCheckText then
-    minimapCheckText:SetText("在小地图显示悬浮图标")
+    minimapCheckText:SetText(AP_L["OPTIONS_MINIMAP"])
 end
 AP_OptionsMinimapCheck = minimapCheck
 minimapCheck:SetScript("OnClick", function(self)
