@@ -207,6 +207,17 @@ function AP_FateText.AppendTraitTooltip(traitId)
     if entry[2] then GameTooltip:AddLine(entry[2], 0.88, 0.84, 0.75, true) end
 end
 
+-- 第二窗口（危机 / 奇遇）的英文悬停：按事件 kind 取标题和一句摘要。
+function AP_FateText.GetEncounter(kind)
+    local texts = AP_FateText[AP_LocaleCode] or AP_FateText.enUS
+    return texts and texts.encounters and kind and texts.encounters[kind]
+end
+
+function AP_FateText.GetCrisis(kind)
+    local texts = AP_FateText[AP_LocaleCode] or AP_FateText.enUS
+    return texts and texts.crises and kind and texts.crises[kind]
+end
+
 function AP_GetBirthTrait()
     local id = AP_DB and AP_DB.fate and AP_DB.fate.birthTrait
     return id and AP_BirthTraits[id] or nil
@@ -7327,6 +7338,23 @@ crisisDiceIcon:SetSize(36, 36)
 crisisDiceIcon:SetPoint("RIGHT", crisisRollText, "LEFT", -8, 0)
 crisisDiceIcon:Hide()
 
+-- 第二窗口的英文悬停：覆盖图标/标题/说明区域，不改卡片正文
+crisisCard.hover = CreateFrame("Frame", nil, crisisCard)
+crisisCard.hover:SetPoint("TOPLEFT", crisisCard, "TOPLEFT", 8, -8)
+crisisCard.hover:SetPoint("TOPRIGHT", crisisCard, "TOPRIGHT", -8, -8)
+crisisCard.hover:SetHeight(150)
+crisisCard.hover:EnableMouse(true)
+crisisCard.hover:SetScript("OnEnter", function(self)
+    if AP_LocaleCode == "zhCN" then return end
+    local entry = AP_FateText.GetCrisis(crisisCard.eventKind)
+    if not entry then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(entry[1], 1, 0.82, 0.25)
+    if entry[2] then GameTooltip:AddLine(entry[2], 1, 1, 1, true) end
+    GameTooltip:Show()
+end)
+crisisCard.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 local crisisFightBtn = CreateFrame("Button", nil, crisisCard, "UIPanelButtonTemplate")
 crisisFightBtn:SetSize(160, 34)
 crisisFightBtn:SetPoint("BOTTOM", crisisCard, "BOTTOM", 0, 20)
@@ -7447,6 +7475,7 @@ StartCrisis = function(level, crisis)
     pendingCrisis = { level = level, data = crisis }
     crisisIconTex:SetTexture(crisis.icon or "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01")
     crisisTitle:SetText("危机 · " .. crisis.name)
+    crisisCard.eventKind = crisis.kind
     crisisTextFS:SetText(crisis.text)
     crisisPhase = "fight"
     crisisRollText:SetText("")
@@ -7568,6 +7597,23 @@ encounterLeaveBtn:SetSize(160, 34)
 encounterLeaveBtn:SetPoint("BOTTOM", encounterCard, "BOTTOM", 0, 20)
 encounterLeaveBtn:SetText("离开")
 
+-- 第二窗口的英文悬停：覆盖图标/标题/说明区域，不改卡片正文
+encounterCard.hover = CreateFrame("Frame", nil, encounterCard)
+encounterCard.hover:SetPoint("TOPLEFT", encounterCard, "TOPLEFT", 8, -8)
+encounterCard.hover:SetPoint("TOPRIGHT", encounterCard, "TOPRIGHT", -8, -8)
+encounterCard.hover:SetHeight(120)
+encounterCard.hover:EnableMouse(true)
+encounterCard.hover:SetScript("OnEnter", function(self)
+    if AP_LocaleCode == "zhCN" then return end
+    local entry = AP_FateText.GetEncounter(encounterCard.eventKind)
+    if not entry then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(entry[1], 1, 0.82, 0.25)
+    if entry[2] then GameTooltip:AddLine(entry[2], 1, 1, 1, true) end
+    GameTooltip:Show()
+end)
+encounterCard.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 StartEncounter = function(level, ev)
     EnsureFateDB()
     ev = ev or GetFixedEvent(level, "encounter")
@@ -7590,6 +7636,7 @@ StartEncounter = function(level, ev)
     }
 
     encounterIcon:SetTexture(ev.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    encounterCard.eventKind = ev.kind
     encounterTitle:SetText("奇遇 · " .. ev.name)
     encounterDesc:SetText(ev.text or "")
     encounterResult:SetText(resultText)

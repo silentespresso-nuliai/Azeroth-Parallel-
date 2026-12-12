@@ -50,6 +50,21 @@ AP_FateText.enUS = {
     -- --------------------------------------
     -- 各等级通用选项：高年份动态生成时复用
     -- --------------------------------------
+    -- 第二窗口：危机 / 奇遇事件的英文悬停
+    encounters = {
+        dice = { "Encounter · Tavern Dice", "You play dice with a goblin in the tavern and guess odd or even." },
+        panda = { "Encounter · Pandaren Nuliai", "A plump pandaren traveler offers you tea and remarks on one of your traits." },
+        weapon = { "Encounter · Weapon Wear", "Overuse has cracked your weapon; you can spend time repairing it." },
+        ambush = { "Encounter · Enemy Ambush", "A shadow stalks you, temporarily suppressing your specialization." },
+        crisis = { "Encounter · Path Crisis", "The tribe sends urgent word; an elder needs one of your traits to avert disaster." },
+    },
+    crises = {
+        ogre = { "Crisis · Ogre", "An ogre blocks the mountain road, ready to crush you with its hammer." },
+        vampire = { "Crisis · Vampire", "Red eyes watch from the dark woods; a vampire bares its fangs and lunges." },
+        werewolf = { "Crisis · Werewolf", "Under the full moon, a mad werewolf bursts from the brush." },
+        rival = { "Crisis · Path Rival", "A rival from another path blocks your way and mocks your unorthodox training." },
+    },
+
     common = {
         ["奇遇"] = { "Mysterious Encounter", "You do not know what waits ahead; you can only step in." },
         ["替部族跑一趟"] = { "Run an Errand for the Tribe", "You take a long road for the tribe and return to an elder's approval." },
