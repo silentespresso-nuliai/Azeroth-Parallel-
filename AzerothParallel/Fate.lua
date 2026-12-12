@@ -190,11 +190,19 @@ AP_FateText = AP_FateText or {}
 function AP_FateText.GetOption(classToken, level, chineseTitle)
     local texts = AP_FateText[AP_LocaleCode] or AP_FateText.enUS
     if not texts or not chineseTitle then return nil end
-    local classText = texts[classToken]
-    local levelText = classText and classText.levels and classText.levels[level]
-    local entry = levelText and levelText[chineseTitle]
-    if entry then return entry end
-    return texts.common and texts.common[chineseTitle]
+    local function LookupIn(classTable, title)
+        local levelText = classTable and classTable.levels and classTable.levels[level]
+        return levelText and levelText[title]
+    end
+    local entry = LookupIn(texts[classToken], chineseTitle)
+    if not entry then
+        -- 其他职业复用了德鲁伊的通用年份，只把「部族」换成了「同伴」
+        entry = LookupIn(texts.DRUID, (chineseTitle:gsub("同伴", "部族")))
+    end
+    if not entry then
+        entry = texts.common and texts.common[chineseTitle]
+    end
+    return entry
 end
 
 -- 出生资质：在中文提示末尾追加英文名与一句摘要，不翻译效果数值。
