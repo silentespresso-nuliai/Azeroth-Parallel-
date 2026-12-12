@@ -1465,18 +1465,16 @@ if panel and panel.LeftPage and panel.RightPage then
             end
         end
 
-        -- 2) 旧版天赋树：补上法术书里没有的天赋技能和技能图标
+        -- 2) 旧版天赋树：补上法术书里没有的天赋技能
         if type(GetNumTalentTabs) == "function" and type(GetTalentInfo) == "function" then
             local okTabs, tabCount = pcall(GetNumTalentTabs)
             if okTabs and type(tabCount) == "number" then
                 for tab = 1, tabCount do
                     for index = 1, 30 do
-                        local ok, name, icon = pcall(GetTalentInfo, tab, index)
+                        local ok, name = pcall(GetTalentInfo, tab, index)
                         if not ok or type(name) ~= "string" or name == "" then break end
                         if not map[name] then
-                            map[name] = { icon = icon, talent = true }
-                        elseif not map[name].icon and icon then
-                            map[name].icon = icon
+                            map[name] = { talent = true }
                         end
                     end
                 end
@@ -1486,21 +1484,8 @@ if panel and panel.LeftPage and panel.RightPage then
         return map
     end
 
-    local function TrySpellTexture(spellID)
-        if type(spellID) ~= "number" then return nil end
-        if C_Spell and C_Spell.GetSpellTexture then
-            local ok, tex = pcall(C_Spell.GetSpellTexture, spellID)
-            if ok and tex then return tex end
-        end
-        if type(GetSpellTexture) == "function" then
-            local ok, tex = pcall(GetSpellTexture, spellID)
-            if ok and tex then return tex end
-        end
-        return nil
-    end
-
     -- 按技能名反查 spellID：旧客户端 GetSpellInfo 的第 7 个返回值就是 ID。
-    -- 重选技能时按钮上可能没有 ID，用它补上，避免图标退化成职业图标。
+    -- 重选技能时按钮上可能没有 ID，用它补上，避免高光触发时缺少识别信息。
     local function TrySpellIDByName(name)
         if type(name) ~= "string" or name == "" then return nil end
         if type(GetSpellInfo) == "function" then
@@ -1508,43 +1493,6 @@ if panel and panel.LeftPage and panel.RightPage then
             if ok and type(spellID) == "number" then return spellID end
         end
         return nil
-    end
-
-    -- 按技能名直接取图标：旧客户端 GetSpellTexture 允许传名字
-    local function TrySpellTextureByName(name)
-        if type(name) ~= "string" or name == "" then return nil end
-        if C_Spell and C_Spell.GetSpellTexture then
-            local ok, tex = pcall(C_Spell.GetSpellTexture, name)
-            if ok and tex then return tex end
-        end
-        if type(GetSpellTexture) == "function" then
-            local ok, tex = pcall(GetSpellTexture, name)
-            if ok and tex then return tex end
-        end
-        return nil
-    end
-
-    local function GetCoreSpellIcon(official)
-        EnsureDB()
-        -- 1) 施放时记录过 spellID 的，直接取原图标，最准
-        local tex = TrySpellTexture(AP_DB.spotlight.coreSpellID)
-        if tex then return tex end
-
-        -- 2) 刚重选、还没施放过的技能没有 ID，按名字取一次图标
-        tex = TrySpellTextureByName(official)
-        if tex then return tex end
-        tex = TrySpellTexture(TrySpellIDByName(official))
-        if tex then return tex end
-
-        -- 3) 法术书 / 旧版天赋树扫描到的技能
-        local info = BuildSpellBookInfoMap()[official]
-        if info then
-            tex = TrySpellTexture(info.spellID)
-            if tex then return tex end
-            if info.icon then return info.icon end
-        end
-
-        return "Interface\\Icons\\ClassIcon_" .. tostring(CurrentClass())
     end
 
     local chooseButtons = {}
@@ -1570,20 +1518,14 @@ if panel and panel.LeftPage and panel.RightPage then
         chooseButtons[i] = btn
     end
 
-    -- ---------- 已选：核心技能名 + 左侧职业图标 ----------
-    -- 整行略往右挪，给左边图标留位置；图标和技能名字同高。
+    -- ---------- 已选：核心技能名 ----------
     local coreName = coreFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    coreName:SetPoint("TOP", coreFrame, "TOP", 18, -50)
+    coreName:SetPoint("TOP", coreFrame, "TOP", 0, -50)
     coreName:SetWidth(260)   -- 右侧留给 × 按钮
     coreName:SetJustifyH("CENTER")
     coreName:SetFont(coreName:GetFont(), 28, "OUTLINE")
     coreName:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
     coreName:SetText(AP_L["SPOT_CORE_NAME"])
-
-    local classIcon = coreFrame:CreateTexture(nil, "OVERLAY")
-    classIcon:SetSize(26, 26)
-    classIcon:SetPoint("RIGHT", coreName, "CENTER", -80, 0)
-    classIcon:SetTexture("Interface\\Icons\\ClassIcon_" .. tostring(CurrentClass()))
 
     -- ---------- 球池：满溢程度 = 核心等级 ----------
     -- 旧客户端没有圆形遮罩，所以把球拆成 64 条横条：
@@ -2138,7 +2080,7 @@ if panel and panel.LeftPage and panel.RightPage then
             if term then
                 local info = spellInfo[term.official]
                 btn.term = term
-                -- 扫描不到 ID 时按技能名再查一次，保证选完就能显示技能原图标
+                -- 扫描不到 ID 时按技能名再查一次，保证高光触发时能认出这个技能
                 btn.spellID = (info and info.spellID) or TrySpellIDByName(term.official)
                 if not AP_UseEnglish then
                     btn:SetText((term.alias or term.official) .. "（" .. term.official .. "）")
@@ -2230,13 +2172,6 @@ if panel and panel.LeftPage and panel.RightPage then
                 descLabel:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
             end
         end
-
-        -- 职业图标跟着当前职业走，尺寸跟随技能名文字高度，贴着文字左边缘
-        classIcon:SetTexture("Interface\\Icons\\ClassIcon_" .. tostring(CurrentClass()))
-        local nameWidth = coreName:GetStringWidth() or 120
-        local nameHeight = coreName:GetStringHeight() or 28
-        classIcon:SetSize(nameHeight, nameHeight)
-        classIcon:SetPoint("RIGHT", coreName, "CENTER", -nameWidth / 2 - 8, 0)
 
         local function LevelState(n)
             if level >= n then return AP_L["SPOT_CORE_LEVEL_UNLOCKED"] end
