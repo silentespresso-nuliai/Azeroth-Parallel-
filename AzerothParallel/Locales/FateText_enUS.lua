@@ -50,19 +50,67 @@ AP_FateText.enUS = {
     -- --------------------------------------
     -- 各等级通用选项：高年份动态生成时复用
     -- --------------------------------------
-    -- 第二窗口：危机 / 奇遇事件的英文悬停
+    -- 第二窗口：危机 / 奇遇事件的英文悬停与正文
     encounters = {
-        dice = { "Encounter · Tavern Dice", "You play dice with a goblin in the tavern and guess odd or even." },
-        panda = { "Encounter · Pandaren Nuliai", "A plump pandaren traveler offers you tea and remarks on one of your traits." },
-        weapon = { "Encounter · Weapon Wear", "Overuse has cracked your weapon; you can spend time repairing it." },
-        ambush = { "Encounter · Enemy Ambush", "A shadow stalks you, temporarily suppressing your specialization." },
-        crisis = { "Encounter · Path Crisis", "The tribe sends urgent word; an elder needs one of your traits to avert disaster." },
+        dice = { "Encounter · Tavern Dice", "You play dice with a goblin in the tavern and guess odd or even.",
+            "You play dice with a goblin in the tavern. Guess odd or even?" },
+        panda = { "Encounter · Pandaren Nuliai", "A plump pandaren traveler offers you tea and remarks on one of your traits.",
+            "A plump pandaren traveler appears: 'One of your traits is promising. Shall we have tea?'" },
+        weapon = { "Encounter · Weapon Wear", "Overuse has cracked your weapon; you can spend time repairing it.",
+            "Overuse has cracked your weapon, and it whimpers. You can spend some time repairing it." },
+        ambush = { "Encounter · Enemy Ambush", "A shadow stalks you, temporarily suppressing your specialization.",
+            "A shadow has marked you. Your specialization is temporarily suppressed." },
+        crisis = { "Encounter · Path Crisis", "The tribe sends urgent word; an elder needs one of your traits to avert disaster.",
+            "The tribe sends urgent word. An elder needs one of your traits to avert disaster." },
     },
     crises = {
-        ogre = { "Crisis · Ogre", "An ogre blocks the mountain road, ready to crush you with its hammer." },
-        vampire = { "Crisis · Vampire", "Red eyes watch from the dark woods; a vampire bares its fangs and lunges." },
-        werewolf = { "Crisis · Werewolf", "Under the full moon, a mad werewolf bursts from the brush." },
-        rival = { "Crisis · Path Rival", "A rival from another path blocks your way and mocks your unorthodox training." },
+        ogre = { "Crisis · Ogre", "An ogre blocks the mountain road, ready to crush you with its hammer.",
+            "An ogre blocks your mountain road. It points a grease-stained hammer at you, ready to crush you into paste." },
+        vampire = { "Crisis · Vampire", "Red eyes watch from the dark woods; a vampire bares its fangs and lunges.",
+            "In the dark woods, a pair of crimson eyes fixes on you. A vampire bares its fangs and lunges with a sickly sweet scent." },
+        werewolf = { "Crisis · Werewolf", "Under the full moon, a mad werewolf bursts from the brush.",
+            "Under the full moon, a mad werewolf bursts from the brush. Its claws still carry the last victim's blood." },
+        rival = { "Crisis · Path Rival", "A rival from another path blocks your way and mocks your unorthodox training.",
+            "On the road you meet a rival from a completely different path. They glare and sneer: 'Your unorthodox training is a disgrace to that power.'" },
+    },
+
+    encounterResults = {
+        dice = {
+            win = "You guessed right, and luck returned to your side.",
+            lose = "You guessed wrong, and the goblin laughed at your charm for a while.",
+        },
+        panda = {
+            win = "He nodded, and you felt a little lighter all over.",
+            lose = "He shook his head and said the time was not right.",
+        },
+        weapon = { done = "You spent some time repairing it, and its durability recovered a little." },
+        ambush = { done = "Your specialization was suppressed, and your people's trust slowed for a while." },
+        crisis = {
+            win = "You hurried back and helped; an elder looked at you longer by the fire.",
+            lose = "You arrived too late, but no one blamed you.",
+        },
+    },
+
+    weaponStories = {
+        [10] = { "Soul Weapon", "You obtain an old weapon suited to your path; its true power will awaken later." },
+        [15] = { "Core Spell", "You hear the core spell answer for the first time." },
+        [20] = { "Weapon Encounter", "Your old weapon absorbed the will you left in it; main and secondary attributes feel smoother." },
+        [25] = { "Weapon Encounter", "Green light rises from the blade, and all attributes improve." },
+        [35] = { "Weapon Encounter", "The green light sinks into deep blue, and the weapon remembers more than you do." },
+    },
+
+    crisisResults = {
+        win = {
+            rival = "You shattered their arrogance in your own way.",
+            bravery = "You met its attack head-on and drove it back into the dark.",
+            cunning = "You feigned an opening; when it lunged, you finished it from the side.",
+            luck = "It slipped, and you put your weapon through its weak point.",
+            charm = "A few words unsettled it; that instant of doubt was enough.",
+        },
+        lose = {
+            rival = "They struck you down and mocked your path with the cruelest words.",
+            other = "It struck you down, and you lay there for a long while.",
+        },
     },
 
     -- 第五行：主属性（框里仍显示中文称号）

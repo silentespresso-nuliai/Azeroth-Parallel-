@@ -231,36 +231,69 @@ function AP_FateText.GetAttribute(attr)
     return texts and texts.attributes and attr and texts.attributes[attr]
 end
 
+function AP_FateText.GetEncounterResult(kind, resultKey)
+    local texts = AP_FateText[AP_LocaleCode] or AP_FateText.enUS
+    local byKind = texts and texts.encounterResults and texts.encounterResults[kind]
+    return byKind and resultKey and byKind[resultKey]
+end
+
+function AP_FateText.GetCrisisResult(win, kind, highest)
+    local texts = AP_FateText[AP_LocaleCode] or AP_FateText.enUS
+    local results = texts and texts.crisisResults
+    if not results then return nil end
+    if win then
+        local winTable = results.win
+        local attrKey = ({ ["幸运"] = "luck", ["魅力"] = "charm",
+            ["勇猛"] = "bravery", ["狡诈"] = "cunning" })[highest]
+        return winTable and (winTable[kind] or (attrKey and winTable[attrKey]) or winTable.bravery)
+    end
+    local loseTable = results.lose
+    return loseTable and (loseTable[kind] or loseTable.other)
+end
+
 function AP_FateText.GetAlignment(alignKey)
     local texts = AP_FateText[AP_LocaleCode] or AP_FateText.enUS
     return texts and texts.alignments and alignKey and texts.alignments[alignKey]
 end
 
--- 第一/第二/第五年履历行：在中文 tooltip 末尾追加英文标题与一句摘要。
-function AP_FateText.AppendRecordTooltip(level, title)
-    if AP_LocaleCode == "zhCN" or not title then return end
+-- 按年份 + 中文标题找英文条目；普通选项、危机、奇遇都走这里。
+function AP_FateText.GetHistoryEntry(level, title)
+    if not title then return nil end
+    local texts = AP_FateText[AP_LocaleCode] or AP_FateText.enUS
+    if (level == 10 or level == 15)
+        and texts and texts.weaponStories and texts.weaponStories[level] then
+        return texts.weaponStories[level]
+    end
+    if title == "武器的奇遇" and texts and texts.weaponStories and texts.weaponStories[level] then
+        return texts.weaponStories[level]
+    end
     local _, classToken = UnitClass("player")
     local entry = AP_FateText.GetOption(classToken, level, title)
-    if not entry then
-        local crisisName = title:match("^危机 · (.+)$")
-        if crisisName then
-            local kinds = {
-                ["食人魔"] = "ogre", ["吸血鬼"] = "vampire",
-                ["狼人"] = "werewolf", ["流派冲突"] = "rival",
-            }
-            entry = AP_FateText.GetCrisis(kinds[crisisName])
-        else
-            local encounterName = title:match("^奇遇 · (.+)$")
-            if encounterName then
-                local kinds = {
-                    ["酒馆色子"] = "dice", ["熊猫人怒里哀"] = "panda",
-                    ["武器消耗"] = "weapon", ["敌人偷袭"] = "ambush",
-                    ["流派的危机"] = "crisis",
-                }
-                entry = AP_FateText.GetEncounter(kinds[encounterName])
-            end
-        end
+    if entry then return entry end
+    local crisisName = title:match("^危机 · (.+)$")
+    if crisisName then
+        local kinds = {
+            ["食人魔"] = "ogre", ["吸血鬼"] = "vampire",
+            ["狼人"] = "werewolf", ["流派冲突"] = "rival",
+        }
+        return AP_FateText.GetCrisis(kinds[crisisName])
     end
+    local encounterName = title:match("^奇遇 · (.+)$")
+    if encounterName then
+        local kinds = {
+            ["酒馆色子"] = "dice", ["熊猫人怒里哀"] = "panda",
+            ["武器消耗"] = "weapon", ["敌人偷袭"] = "ambush",
+            ["流派的危机"] = "crisis",
+        }
+        return AP_FateText.GetEncounter(kinds[encounterName])
+    end
+    return nil
+end
+
+-- 第一/第二/第五年履历行：在中文 tooltip 末尾追加英文标题与一句摘要。
+function AP_FateText.AppendRecordTooltip(level, title)
+    if AP_LocaleCode == "zhCN" then return end
+    local entry = AP_FateText.GetHistoryEntry(level, title)
     if not entry then return end
     GameTooltip:AddLine(" ", 1, 1, 1)
     GameTooltip:AddLine(entry[1], 1, 0.82, 0.25)
@@ -3872,17 +3905,19 @@ local function ApplyEncounter(kind)
     EnsureFateDB()
     local attrs = NormalizeOpportunityAttrs()
     local repBoost = AP_DB.fate.opportunityRepBoost or 0
-    local text
+    local text, resultKey
     local changes = {}
 
     if kind == "dice" then
         if math.random() < 0.5 then
             attrs["幸运"] = attrs["幸运"] + 1
             text = "你猜对了，幸运跟着你回来了。"
+            resultKey = "win"
             changes[1] = { text = "幸运 +1", negative = false }
         else
             attrs["魅力"] = attrs["魅力"] - 1
             text = "你猜错了，魅力被地精笑了好一阵。"
+            resultKey = "lose"
             changes[1] = { text = "魅力 -1", negative = true }
         end
     elseif kind == "panda" then
@@ -3892,31 +3927,37 @@ local function ApplyEncounter(kind)
             attrs["勇猛"] = attrs["勇猛"] + 1
             attrs["狡诈"] = attrs["狡诈"] + 1
             text = "他点了点头，你觉得自己整个人都轻了一点。"
+            resultKey = "win"
             changes[1] = { text = "全属性 +1", negative = false }
         else
             text = "他摇了摇头，说时机还没到。"
+            resultKey = "lose"
         end
     elseif kind == "weapon" then
         AP_DB.fate.durability = math.min(GetDurabilityMax(), (AP_DB.fate.durability or GetDurabilityMax()) + 1)
         text = "你花了些时间修补，耐久稍微回来了一点。"
+        resultKey = "done"
         changes[1] = { text = "耐久 +1", negative = false }
     elseif kind == "ambush" then
         repBoost = repBoost - 0.1
         text = "你的专精力量被压制，部族对你的信任也慢了一些。"
+        resultKey = "done"
         changes[1] = { text = "声望速度 -10%", negative = true }
     else
         if math.random() < 0.5 then
             repBoost = repBoost + 0.1
             text = "你赶回去帮上了忙，长老在火塘边多看了你一眼。"
+            resultKey = "win"
             changes[1] = { text = "声望速度 +10%", negative = false }
         else
             text = "你赶到时已经晚了，好在没有人怪你。"
+            resultKey = "lose"
         end
     end
 
     AP_DB.fate.opportunityAttrs = attrs
     AP_DB.fate.opportunityRepBoost = repBoost
-    return text, changes
+    return text, changes, resultKey
 end
 
 local function GetFixedEvent(level, effect)
@@ -4768,7 +4809,7 @@ local function NewPageBody(page, text, y)
     return fs
 end
 
-local weaponPageTitle = NewPageTitle(leftPage, "灵魂武器")
+local weaponPageTitle = NewPageTitle(leftPage, AP_L["FATE_WEAPON_TITLE"])
 -- 标题往下让半行，给顶部圆环留空间
 weaponPageTitle:SetPoint("TOP", leftPage, "TOP", 0, -32)
 
@@ -4942,7 +4983,7 @@ weaponEmptyText:SetJustifyV("TOP")
 weaponEmptyText:SetSpacing(4)
 weaponEmptyText:SetFont(weaponEmptyText:GetFont(), 14, "")
 AP_Theme.Paint(weaponEmptyText, "inkSoft")
-weaponEmptyText:SetText("尚未获得。\n\n当你走过第十年，它会在这里显现。")
+weaponEmptyText:SetText(AP_L["FATE_WEAPON_EMPTY"])
 
 local weaponDescText = leftPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 -- 先临时放在页面顶部；等下面 weaponTip 创建后再移到提示框右侧
@@ -5866,9 +5907,14 @@ end
 -- 四轴标签
 local function AddRadarLabel(name, x, y, anchor)
     local c = ATTR_COLORS[name]
+    local displayName = name
+    if AP_LocaleCode ~= "zhCN" then
+        local en = AP_FateText.GetAttribute(name)
+        displayName = en and en[1] or name
+    end
     local fs = radar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    fs:SetFont(fs:GetFont(), 16, "OUTLINE")
-    fs:SetText(name)
+    fs:SetFont(fs:GetFont(), (AP_LocaleCode == "zhCN") and 16 or 13, "OUTLINE")
+    fs:SetText(displayName)
     fs:SetTextColor(c[1], c[2], c[3])
     fs:SetPoint(anchor, radar, "TOPLEFT", x, -y)
     return fs
@@ -5894,10 +5940,16 @@ end
 -- 雷达提示：四个属性的当前总值
 radar:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("属性雷达", 0.55, 0.40, 0.18)
+    GameTooltip:AddLine(AP_L["FATE_RADAR_TITLE"], 0.55, 0.40, 0.18)
     for _, name in ipairs(ATTR_ORDER) do
         local c = ATTR_COLORS[name]
-        GameTooltip:AddLine(name .. "：" .. tostring(radarValues[name] or 0), c[1], c[2], c[3], true)
+        local displayName = name
+        if AP_LocaleCode ~= "zhCN" then
+            local en = AP_FateText.GetAttribute(name)
+            displayName = en and en[1] or name
+        end
+        GameTooltip:AddLine(string.format(AP_L["FATE_RADAR_LINE"], displayName,
+            tostring(radarValues[name] or 0)), c[1], c[2], c[3], true)
     end
     GameTooltip:Show()
 end)
@@ -6062,7 +6114,7 @@ end
 backToPanelBtn = CreateFrame("Button", nil, rightPage, "UIPanelButtonTemplate")
 backToPanelBtn:SetSize(130, 24)
 backToPanelBtn:SetPoint("TOPRIGHT", rightPage, "TOPRIGHT", -32, -64)
-backToPanelBtn:SetText("回到人物面板")
+backToPanelBtn:SetText(AP_L["FATE_BACK_TO_PANEL"])
 backToPanelBtn:SetScript("OnClick", function() SetHistoryMode(false) end)
 backToPanelBtn:Hide()
 
@@ -6167,55 +6219,85 @@ local function RefreshHistory()
     local choices = AP_DB.fate.choices
     local conversions = AP_DB.fate.conversions or {}
     local entries = {}
+    local isEnglish = AP_LocaleCode ~= "zhCN"
     -- 倒序：最新的一年永远在最上面
     for level = 60, 1, -1 do
         local c = choices[level]
         if c then
             local tag = c.factionName or c.title
-            local headline = "【" .. LevelToYearText(level)
-            if tag then headline = headline .. " · " .. tag end
-            local body = {}
-            if c.title and c.title ~= c.factionName and c.title ~= tag then
-                table.insert(body, "「" .. c.title .. "」")
+            if isEnglish then
+                -- 1/2 级优先用选项标题查；tag 里存的是出身组/流派名，容易查不到
+                local entry = c.title and AP_FateText.GetHistoryEntry(level, c.title)
+                if not entry and tag and tag ~= c.title then
+                    entry = AP_FateText.GetHistoryEntry(level, tag)
+                end
+                local headline = "【" .. string.format(AP_L["FATE_HISTORY_YEAR"], level)
+                if entry then headline = headline .. " · " .. entry[1] end
+                table.insert(entries, {
+                    headline = headline .. "】",
+                    body = (entry and entry[2]) or c.text or "",
+                })
+            else
+                local headline = "【" .. LevelToYearText(level)
+                if tag then headline = headline .. " · " .. tag end
+                local body = {}
+                if c.title and c.title ~= c.factionName and c.title ~= tag then
+                    table.insert(body, "「" .. c.title .. "」")
+                end
+                table.insert(body, c.text or "")
+                if c.attributeName and (c.bonus or 0) > 0 then
+                    table.insert(body, "|cffd4af5a" .. c.attributeName .. " +" .. c.bonus .. "|r")
+                end
+                if c.weaponStats and c.weaponStats ~= "" then
+                    table.insert(body, "|cffd4af5a" .. c.weaponStats .. "|r")
+                end
+                if c.tribeStory then
+                    table.insert(body, "|cff6b5a45" .. c.tribeStory .. "|r")
+                end
+                if c.trainStory then
+                    table.insert(body, "|cff6b5a45" .. c.trainStory .. "|r")
+                end
+                if c.effect == "rep" then
+                    table.insert(body, "|cffffd700流派声望 +5%|r")
+                elseif c.effect == "core" then
+                    table.insert(body, "|cffffd700核心修炼 +5%|r")
+                elseif c.effect == "rep10" then
+                    table.insert(body, "|cffffd700流派声望 +10%|r")
+                elseif c.effect == "core10" then
+                    table.insert(body, "|cffffd700核心修炼 +10%|r")
+                elseif c.effect == "rep15" then
+                    table.insert(body, "|cffffd700流派声望 +15%|r")
+                elseif c.effect == "crisis" and c.result then
+                    table.insert(body, "|cffff8000" .. c.result .. "|r")
+                end
+                table.insert(entries, { headline = headline .. "】", body = table.concat(body, "\n") })
             end
-            table.insert(body, c.text or "")
-            if c.attributeName and (c.bonus or 0) > 0 then
-                table.insert(body, "|cffd4af5a" .. c.attributeName .. " +" .. c.bonus .. "|r")
-            end
-            if c.weaponStats and c.weaponStats ~= "" then
-                table.insert(body, "|cffd4af5a" .. c.weaponStats .. "|r")
-            end
-            if c.tribeStory then
-                table.insert(body, "|cff6b5a45" .. c.tribeStory .. "|r")
-            end
-            if c.trainStory then
-                table.insert(body, "|cff6b5a45" .. c.trainStory .. "|r")
-            end
-            if c.effect == "rep" then
-                table.insert(body, "|cffffd700流派声望 +5%|r")
-            elseif c.effect == "core" then
-                table.insert(body, "|cffffd700核心修炼 +5%|r")
-            elseif c.effect == "rep10" then
-                table.insert(body, "|cffffd700流派声望 +10%|r")
-            elseif c.effect == "core10" then
-                table.insert(body, "|cffffd700核心修炼 +10%|r")
-            elseif c.effect == "rep15" then
-                table.insert(body, "|cffffd700流派声望 +15%|r")
-            elseif c.effect == "crisis" and c.result then
-                table.insert(body, "|cffff8000" .. c.result .. "|r")
-            end
-            table.insert(entries, { headline = headline .. "】", body = table.concat(body, "\n") })
         end
 
         -- 同一年里的转投放在该年抉择之后；多次转投则后发生的先显示
         for i = #conversions, 1, -1 do
             local conv = conversions[i]
             if (conv.level or 5) == level then
-                table.insert(entries, {
-                    headline = "【" .. LevelToYearText(level) .. " · 转投】",
-                    body = conv.text or
-                        ("你从「" .. (conv.fromName or "?") .. "」转投「" .. (conv.toName or "?") .. "」。"),
-                })
+                if isEnglish then
+                    local classToken = select(2, UnitClass("player"))
+                    local ft = AP_FactionText and (AP_FactionText[AP_LocaleCode] or AP_FactionText.enUS)
+                    local byClass = ft and ft[classToken]
+                    local fromEntry = byClass and conv.from and byClass[conv.from]
+                    local toEntry = byClass and conv.to and byClass[conv.to]
+                    local fromName = (fromEntry and fromEntry.name) or conv.fromName or "?"
+                    local toName = (toEntry and toEntry.name) or conv.toName or "?"
+                    table.insert(entries, {
+                        headline = "【" .. string.format(AP_L["FATE_HISTORY_YEAR"], level) ..
+                            " · " .. AP_L["FATE_HISTORY_CONVERSION_TITLE"] .. "】",
+                        body = string.format(AP_L["FATE_HISTORY_CONVERSION_BODY"], fromName, toName),
+                    })
+                else
+                    table.insert(entries, {
+                        headline = "【" .. LevelToYearText(level) .. " · 转投】",
+                        body = conv.text or
+                            ("你从「" .. (conv.fromName or "?") .. "」转投「" .. (conv.toName or "?") .. "」。"),
+                    })
+                end
             end
         end
     end
@@ -6239,7 +6321,7 @@ local function RefreshHistory()
     end
 
     if #entries == 0 then
-        local fs = PlaceWidget("命运尚未留下痕迹。\n\n当你在旅途中做出第一次抉择，它会被记在这里。", 13, 4)
+        local fs = PlaceWidget(AP_L["FATE_HISTORY_EMPTY_PAGE"], 13, 4)
         AP_Theme.Paint(fs, "inkSoft")
     else
         for _, entry in ipairs(entries) do
@@ -6320,7 +6402,7 @@ if corePanel then
     lockTitle:SetPoint("CENTER", corePanel, "CENTER", -225, 40)
     lockTitle:SetFont(lockTitle:GetFont(), 28, "OUTLINE")
     lockTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    lockTitle:SetText("尚未解锁")
+    lockTitle:SetText(AP_L["FATE_CORE_LOCK_TITLE"])
 
     local lockDesc = lockLayer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     lockDesc:SetPoint("TOP", lockTitle, "BOTTOM", 0, -18)
@@ -6329,7 +6411,7 @@ if corePanel then
     lockDesc:SetSpacing(4)
     lockDesc:SetFont(lockDesc:GetFont(), 16, "")
     lockDesc:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
-    lockDesc:SetText("第十五年，听见核心技能的回应后，这里才会开启。")
+    lockDesc:SetText(AP_L["FATE_CORE_LOCK_DESC"])
 
     function AP_RefreshCoreLock()
         EnsureFateDB()
@@ -6781,6 +6863,21 @@ weaponStoryFS:SetSpacing(3)
 weaponStoryFS:SetFont(weaponStoryFS:GetFont(), 14, "")
 weaponStoryFS:SetTextColor(0.85, 0.82, 0.75)
 
+-- 第十年武器卡：英文环境悬停显示通用英文说明，正文保持中文
+weaponCard.hover = CreateFrame("Frame", nil, weaponCard)
+weaponCard.hover:SetPoint("TOPLEFT", weaponCard, "TOPLEFT", 6, -6)
+weaponCard.hover:SetPoint("TOPRIGHT", weaponCard, "TOPRIGHT", -6, -6)
+weaponCard.hover:SetHeight(300)
+weaponCard.hover:EnableMouse(true)
+weaponCard.hover:SetScript("OnEnter", function(self)
+    if AP_LocaleCode == "zhCN" then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(AP_L["FATE_WEAPON_HOVER_TITLE"], 1, 0.82, 0.25)
+    GameTooltip:AddLine(AP_L["FATE_WEAPON_HOVER_DESC"], 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+weaponCard.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 local pendingWeapon = nil
 
 local function ShowWeapon()
@@ -6812,7 +6909,7 @@ end
 local acceptWeaponBtn = CreateFrame("Button", nil, weaponCard, "UIPanelButtonTemplate")
 acceptWeaponBtn:SetSize(160, 32)
 acceptWeaponBtn:SetPoint("BOTTOM", weaponCard, "BOTTOM", 0, 22)
-acceptWeaponBtn:SetText("收下")
+acceptWeaponBtn:SetText(AP_L["FATE_WEAPON_ACCEPT"])
 acceptWeaponBtn:SetScript("OnClick", function()
     if not pendingWeapon then return end
     EnsureFateDB()
@@ -6885,13 +6982,28 @@ coreStoryFS:SetSpacing(3)
 coreStoryFS:SetFont(coreStoryFS:GetFont(), 14, "")
 coreStoryFS:SetTextColor(0.85, 0.82, 0.75)
 
+-- 第十五年核心解锁卡：英文环境悬停显示通用英文说明
+coreCard.hover = CreateFrame("Frame", nil, coreCard)
+coreCard.hover:SetPoint("TOPLEFT", coreCard, "TOPLEFT", 6, -6)
+coreCard.hover:SetPoint("TOPRIGHT", coreCard, "TOPRIGHT", -6, -6)
+coreCard.hover:SetHeight(300)
+coreCard.hover:EnableMouse(true)
+coreCard.hover:SetScript("OnEnter", function(self)
+    if AP_LocaleCode == "zhCN" then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(AP_L["FATE_CORE_HOVER_TITLE"], 1, 0.82, 0.25)
+    GameTooltip:AddLine(AP_L["FATE_CORE_HOVER_DESC"], 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+coreCard.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 local pendingCoreUnlock = false
 
 local function ShowCoreStory()
     EnsureFateDB()
     local C = GetClassConfig()
     local originTitle = (AP_DB.fate.choices[1] and AP_DB.fate.choices[1].title) or "出身"
-    coreNameFS:SetText("核心技能")
+    coreNameFS:SetText(AP_L["FATE_CORE_HOVER_TITLE"])
     coreIcon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
     coreStoryFS:SetText(string.format((C and C.coreStory) or CORE_STORY, originTitle))
     pendingCoreUnlock = true
@@ -6916,7 +7028,7 @@ end
 local acceptCoreBtn = CreateFrame("Button", nil, coreCard, "UIPanelButtonTemplate")
 acceptCoreBtn:SetSize(160, 32)
 acceptCoreBtn:SetPoint("BOTTOM", coreCard, "BOTTOM", 0, 22)
-acceptCoreBtn:SetText("我明白了")
+acceptCoreBtn:SetText(AP_L["FATE_CORE_ACCEPT"])
 acceptCoreBtn:SetScript("OnClick", function()
     if not pendingCoreUnlock then return end
     pendingCoreUnlock = false
@@ -7424,7 +7536,7 @@ crisisCard.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 local crisisFightBtn = CreateFrame("Button", nil, crisisCard, "UIPanelButtonTemplate")
 crisisFightBtn:SetSize(160, 34)
 crisisFightBtn:SetPoint("BOTTOM", crisisCard, "BOTTOM", 0, 20)
-crisisFightBtn:SetText("战斗")
+crisisFightBtn:SetText(AP_L["FATE_CRISIS_FIGHT"])
 
 local crisisPhase = "fight" -- fight = 等玩家点战斗；done = 已结算，等玩家离开
 
@@ -7527,8 +7639,16 @@ local function FinishCrisis(win)
             "，声望速度 -10%，获得「" .. dbName .. "」。")
     end
 
+    if AP_LocaleCode ~= "zhCN" then
+        local enResult = AP_FateText.GetCrisisResult(win, crisis.kind, highest)
+        if enResult then
+            local prefix = win and AP_L["FATE_CRISIS_WIN"] or AP_L["FATE_CRISIS_LOSE"]
+            crisisResultText:SetText(prefix .. "\n" .. enResult)
+        end
+    end
+
     crisisPhase = "done"
-    crisisFightBtn:SetText("离开")
+    crisisFightBtn:SetText(AP_L["FATE_CRISIS_LEAVE"])
     crisisFightBtn:Enable()
     crisisFightBtn:SetAlpha(1)
 end
@@ -7540,15 +7660,16 @@ StartCrisis = function(level, crisis)
     end
     pendingCrisis = { level = level, data = crisis }
     crisisIconTex:SetTexture(crisis.icon or "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01")
-    crisisTitle:SetText("危机 · " .. crisis.name)
+    local en = AP_LocaleCode ~= "zhCN" and AP_FateText.GetCrisis(crisis.kind)
+    crisisTitle:SetText(en and en[1] or ("危机 · " .. crisis.name))
     crisisCard.eventKind = crisis.kind
-    crisisTextFS:SetText(crisis.text)
+    crisisTextFS:SetText(en and en[3] or crisis.text)
     crisisPhase = "fight"
     crisisRollText:SetText("")
     crisisResultText:SetText("")
     crisisResultText:SetTextColor(0.86, 0.80, 0.74)
     crisisDiceIcon:Hide()
-    crisisFightBtn:SetText("战斗")
+    crisisFightBtn:SetText(AP_L["FATE_CRISIS_FIGHT"])
     crisisFightBtn:Enable()
     crisisFightBtn:SetAlpha(1)
 
@@ -7584,7 +7705,7 @@ crisisFightBtn:SetScript("OnClick", function()
     if not pendingCrisis then return end
     crisisFightBtn:Disable()
     crisisFightBtn:SetAlpha(0.5)
-    crisisFightBtn:SetText("战斗中…")
+    crisisFightBtn:SetText(AP_L["FATE_CRISIS_FIGHTING"])
     crisisDiceIcon:Show()
 
     local highest = GetHighestAttribute()
@@ -7661,7 +7782,7 @@ encounterResult:SetTextColor(0.92, 0.82, 0.45)
 local encounterLeaveBtn = CreateFrame("Button", nil, encounterCard, "UIPanelButtonTemplate")
 encounterLeaveBtn:SetSize(160, 34)
 encounterLeaveBtn:SetPoint("BOTTOM", encounterCard, "BOTTOM", 0, 20)
-encounterLeaveBtn:SetText("离开")
+encounterLeaveBtn:SetText(AP_L["FATE_CRISIS_LEAVE"])
 
 -- 第二窗口的英文悬停：覆盖图标/标题/说明区域，不改卡片正文
 encounterCard.hover = CreateFrame("Frame", nil, encounterCard)
@@ -7683,7 +7804,7 @@ encounterCard.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 StartEncounter = function(level, ev)
     EnsureFateDB()
     ev = ev or GetFixedEvent(level, "encounter")
-    local resultText, changes = ApplyEncounter(ev.kind)
+    local resultText, changes, resultKey = ApplyEncounter(ev.kind)
 
     local changeLines = {}
     local hasNegative = false
@@ -7703,9 +7824,11 @@ StartEncounter = function(level, ev)
 
     encounterIcon:SetTexture(ev.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
     encounterCard.eventKind = ev.kind
-    encounterTitle:SetText("奇遇 · " .. ev.name)
-    encounterDesc:SetText(ev.text or "")
-    encounterResult:SetText(resultText)
+    local en = AP_LocaleCode ~= "zhCN" and AP_FateText.GetEncounter(ev.kind)
+    encounterTitle:SetText(en and en[1] or ("奇遇 · " .. ev.name))
+    encounterDesc:SetText(en and en[3] or (ev.text or ""))
+    local enResult = en and AP_FateText.GetEncounterResult(ev.kind, resultKey)
+    encounterResult:SetText(enResult or resultText)
 
     if #changeLines > 0 then
         encounterChanges:SetText(table.concat(changeLines, "\n"))

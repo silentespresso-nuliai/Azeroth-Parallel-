@@ -1130,7 +1130,7 @@ local lastTriggerAt = 0
 local debugEnabled = false
 local function DebugPrint(text)
     if not debugEnabled then return end
-    print("|cffffd700[高光调试]|r " .. tostring(text))
+    print("|cffffd700[" .. AP_L["DEBUG_SPOT_TAG"] .. "]|r " .. tostring(text))
 end
 
 local eventFrame = CreateFrame("Frame")
@@ -1159,9 +1159,8 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
     end
 
     if debugEnabled then
-        DebugPrint("事件参数类型：unit=" .. type(arg1)
-            .. " arg2=" .. type(arg2) .. " arg3=" .. type(arg3) .. " arg4=" .. type(arg4)
-            .. " secret3=" .. tostring(IsSecret(arg3)))
+        DebugPrint(string.format(AP_L["DEBUG_SPOT_ARGS"],
+            type(arg1), type(arg2), type(arg3), type(arg4), tostring(IsSecret(arg3))))
     end
 
     -- 只关心自己；队友的技能由广播那边处理。
@@ -1202,9 +1201,8 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
     end
 
     if debugEnabled then
-        DebugPrint("收到施法：spellID=" .. tostring(spellID)
-            .. "，事件名=" .. tostring(eventName)
-            .. "，查询名=" .. tostring(FetchSpellName(spellID)))
+        DebugPrint(string.format(AP_L["DEBUG_SPOT_RECEIVED"],
+            tostring(spellID), tostring(eventName), tostring(FetchSpellName(spellID))))
     end
 
     EnsureDB()
@@ -1212,7 +1210,7 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
     local highLightEnabled = AP_DB.spotlight.enabled
     -- 勾选“只在组队/团队中触发”后，单人状态直接跳过
     if AP_DB.spotlight.groupOnly and not IsInGroupNow() then
-        DebugPrint("触发范围是“仅组队/团队”，当前是单人，整次触发跳过")
+        DebugPrint(AP_L["DEBUG_SPOT_SOLO"])
         return
     end
 
@@ -1225,13 +1223,15 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
     local info
 
     if debugEnabled then
-        DebugPrint("核心技能=" .. tostring(custom)
-            .. "，核心等级=" .. tostring(coreLevel))
+        DebugPrint(string.format(AP_L["DEBUG_SPOT_CORE"],
+            tostring(custom), tostring(coreLevel)))
     end
 
     if debugEnabled then
-        DebugPrint("当前模式：" .. (custom and ("自定义大招=" .. custom) or "默认职业表")
-            .. "，职业=" .. tostring(classToken))
+        DebugPrint(string.format(AP_L["DEBUG_SPOT_MODE"],
+            custom and string.format(AP_L["DEBUG_SPOT_MODE_CUSTOM"], custom)
+                or AP_L["DEBUG_SPOT_MODE_DEFAULT"],
+            tostring(classToken)))
     end
 
     if custom then
@@ -1248,7 +1248,8 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
         end
         if not matched then
             if debugEnabled then
-                DebugPrint("自定义大招未命中：设置=" .. custom .. "，实际技能名=" .. tostring(officialName))
+                DebugPrint(string.format(AP_L["DEBUG_SPOT_CUSTOM_MISS"],
+                    custom, tostring(officialName)))
             end
             return
         end
@@ -1284,7 +1285,8 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
     end
     if not info then
         if debugEnabled then
-            DebugPrint("未命中默认表：职业=" .. tostring(classToken) .. "，spellID=" .. tostring(spellID))
+            DebugPrint(string.format(AP_L["DEBUG_SPOT_DEFAULT_MISS"],
+            tostring(classToken), tostring(spellID)))
         end
         return
     end
@@ -1293,7 +1295,7 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
 
     -- 每场战斗只触发一次：本场已经出过高光，剩下时间再放核心技能也不弹
     if inCombat and shownThisCombat then
-        if debugEnabled then DebugPrint("本场战斗已经触发过高光，本次跳过") end
+        if debugEnabled then DebugPrint(AP_L["DEBUG_SPOT_ALREADY"]) end
         return
     end
 
@@ -1307,8 +1309,8 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
             local cooldownSec = cooldownMinutes * 60
             if lastTriggerAt > 0 and now - lastTriggerAt < cooldownSec then
                 if debugEnabled then
-                    DebugPrint("触发间隔中，剩余约 "
-                        .. math.ceil(cooldownSec - (now - lastTriggerAt)) .. " 秒")
+                    DebugPrint(string.format(AP_L["DEBUG_SPOT_COOLDOWN"],
+                        math.ceil(cooldownSec - (now - lastTriggerAt))))
                 end
                 return
             end
@@ -1335,19 +1337,19 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
 
     -- 起手让位给正面形象时，只跳过本次高光视觉和广播；特效已经执行过了
     if suppressedHighLight then
-        if debugEnabled then DebugPrint("本次高光让位给正面形象，特效继续") end
+        if debugEnabled then DebugPrint(AP_L["DEBUG_SPOT_YIELD"]) end
         return
     end
 
     -- 20 级才出现高光视觉与广播
     if custom and coreLevel < 20 then
         if debugEnabled then
-            DebugPrint("核心技能 Lv." .. coreLevel .. "，未到 20 级，本次不弹高光")
+            DebugPrint(string.format(AP_L["DEBUG_SPOT_LOW"], coreLevel))
         end
         return
     end
     if not highLightEnabled then
-        if debugEnabled then DebugPrint("高光总开关已关闭，本次只走特效，不弹高光") end
+        if debugEnabled then DebugPrint(AP_L["DEBUG_SPOT_DISABLED"]) end
         return
     end
 
