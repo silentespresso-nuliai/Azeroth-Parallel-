@@ -12,9 +12,9 @@ unused_args = false
 -- 以后新增 AP_XXX 全局时，记得在下面补一行，否则会被当成拼写错误报出来。
 globals = {
     "SlashCmdList", "StaticPopupDialogs",
-    "AP_AboutXhsLink", "AP_Aura", "AP_BirthTraitByClass",
+    "AP_AboutXhsLink", "AP_Alerts", "AP_Aura", "AP_BirthTraitByClass",
     "AP_BirthTraits", "AP_BirthTraitUniversal", "AP_CastBar",
-    "AP_CloseDanmakuSettings", "AP_CombatEntry", "AP_DB",
+    "AP_CloseDanmakuSettings", "AP_CombatEntry", "AP_DB", "AP_DanmakuLowerBox",
     "AP_EmoteCard", "AP_EmoteSettingsPage", "AP_EmoteUI",
     "AP_EnsureBirthTrait", "AP_EnsureSecondBirthTrait", "AP_Fate",
     "AP_FateSettingsPage", "AP_FlavorData", "AP_FlavorManager",
@@ -66,6 +66,9 @@ read_globals = {
     -- 法术与技能
     "C_Spell", "C_SpellBook", "GetSpellInfo", "GetSpellTexture",
     "GetSpellCooldown", "GetSpellBookItemInfo",
+    "GetProfessions", "GetProfessionInfo",
+    "GetLootRollItemLink", "GetLootRollItemInfo",
+    "GetMoney", "GetMoneyString",
     "UnitCastingInfo", "UnitChannelInfo",
     "GetActionInfo", "IsShiftKeyDown",
     "GetTalentInfo", "GetTalentTabInfo", "GetNumTalentTabs",

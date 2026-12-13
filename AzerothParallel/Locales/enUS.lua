@@ -43,7 +43,7 @@ AP_Locales.enUS = {
     TOGGLE_EMOTE_CARD = "Show the character mini-card",
     TOGGLE_MODEL = "Show the 3D portrait when casting",
     TOGGLE_DANMAKU = "Enable chat danmaku",
-    TOGGLE_HIDE_CHAT = "Hide chat frame (critical alerts on)",
+    TOGGLE_HIDE_CHAT = "Enable critical alerts (hide chat frame)",
     VERSION = "Version: %s",
     AUTHOR = "Author: %s",
 
@@ -127,6 +127,34 @@ AP_Locales.enUS = {
     DANMAKU_SIZE_LABEL = "Font size",
     DANMAKU_TIP = "Tip: changes take effect immediately.",
     DANMAKU_UNKNOWN_AUTHOR = "Unknown",
+
+    -- --------------------------------------
+    -- Critical alerts
+    -- --------------------------------------
+    ALERT_TITLE = "Critical Alerts",
+    ALERT_SUBTITLE = "Chat hidden only",
+    ALERT_LOOT = "Loot",
+    ALERT_MONEY = "Gold",
+    ALERT_MONEY_GAIN = "Gold gained: %s",
+    ALERT_MONEY_SPEND = "Gold spent: %s",
+    ALERT_ROLL_START = "Roll start",
+    ALERT_ROLL_RESULT = "Roll result",
+    ALERT_LEADER = "Leader msg",
+    ALERT_XP = "Experience",
+    ALERT_HONOR = "Honor",
+    ALERT_SKILL = "Skill up",
+    ALERT_PROFESSION = "Professions",
+    ALERT_ACHIEVEMENT = "Achievement",
+    ALERT_REPUTATION = "Reputation",
+    ALERT_APPEARANCE = "Appearance",
+    ALERT_ROLL_STARTED = "%s: roll started (%d sec)",
+    ALERT_LEVEL_UP = "Reached level %d",
+    ALERT_FADE_LABEL = "Fade speed (sec)",
+    ALERT_FADE_FAST = "Fast (0.5s)",
+    ALERT_FADE_SLOW = "Slow (4s)",
+    ALERT_PREVIEW = "Preview",
+    ALERT_PREVIEW_SAMPLE = "Test message",
+    ALERT_PREVIEW_LONG = "A longer test line to check truncation at larger font sizes.",
 
     -- --------------------------------------
     -- Fellow adventurers (social) page

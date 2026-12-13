@@ -4980,9 +4980,11 @@ weaponQuestRowBtn:SetScript("OnClick", function()
     elseif wa.stage == "kill" then
         local kills = wa.kills or 0
         local needed = wa.needed or 100
+        local msg = string.format("武器觉醒：击杀 %d / %d", kills, needed)
         if UIErrorsFrame then
-            UIErrorsFrame:AddMessage(string.format("武器觉醒：击杀 %d / %d", kills, needed), 0.8, 0.9, 1)
+            UIErrorsFrame:AddMessage(msg, 0.8, 0.9, 1)
         end
+        if AP_Alerts and AP_Alerts.Addon then AP_Alerts.Addon(msg, 0.8, 0.9, 1) end
     end
 end)
 -- 完成后的圆印章
@@ -7520,9 +7522,11 @@ local function CompleteWeaponAwaken(opt)
     if fateHeader and fateHeader.RefreshChoiceBoxes then
         fateHeader.RefreshChoiceBoxes()
     end
+    local awakenMsg = "武器觉醒：" .. ((w and w.name) or opt.title)
     if UIErrorsFrame then
-        UIErrorsFrame:AddMessage("武器觉醒：" .. ((w and w.name) or opt.title), 0.35, 0.75, 1)
+        UIErrorsFrame:AddMessage(awakenMsg, 0.35, 0.75, 1)
     end
+    if AP_Alerts and AP_Alerts.Addon then AP_Alerts.Addon(awakenMsg, 0.35, 0.75, 1) end
 end
 
 local weaponAwakenBtn = CreateFrame("Button", nil, weaponAwakenCard, "UIPanelButtonTemplate")
@@ -7555,6 +7559,9 @@ function AP_ShowWeaponAwakenCard()
         if UIErrorsFrame then
             UIErrorsFrame:AddMessage("你还没有一件属于自己的武器。", 1, 0.2, 0.2)
         end
+        if AP_Alerts and AP_Alerts.Addon then
+            AP_Alerts.Addon("你还没有一件属于自己的武器。", 1, 0.2, 0.2)
+        end
         return
     end
     weaponAwakenIcon:SetTexture(w.icon or "Interface\\Icons\\INV_Sword_04")
@@ -7584,8 +7591,15 @@ local function AddWeaponQuestKill()
         if UIErrorsFrame then
             UIErrorsFrame:AddMessage("武器觉醒：你听见了武器的回应，可以交付了。", 1, 0.82, 0.2)
         end
-    elseif wa.kills % 10 == 0 and UIErrorsFrame then
-        UIErrorsFrame:AddMessage(string.format("武器觉醒：击杀 %d / %d", wa.kills, needed), 0.8, 0.9, 1)
+        if AP_Alerts and AP_Alerts.Addon then
+            AP_Alerts.Addon("武器觉醒：你听见了武器的回应，可以交付了。", 1, 0.82, 0.2)
+        end
+    elseif wa.kills % 10 == 0 then
+        local msg = string.format("武器觉醒：击杀 %d / %d", wa.kills, needed)
+        if UIErrorsFrame then
+            UIErrorsFrame:AddMessage(msg, 0.8, 0.9, 1)
+        end
+        if AP_Alerts and AP_Alerts.Addon then AP_Alerts.Addon(msg, 0.8, 0.9, 1) end
     end
     if AP_RefreshWeaponQuestPanel then AP_RefreshWeaponQuestPanel() end
     if weaponQuestCard and weaponQuestCard:IsShown() and AP_ShowWeaponQuestCard then

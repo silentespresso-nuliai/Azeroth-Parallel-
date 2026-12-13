@@ -44,7 +44,7 @@ AP_Locales.zhCN = {
     TOGGLE_EMOTE_CARD = "开启人物微型卡片",
     TOGGLE_MODEL = "开启正面形象（施法时显示）",
     TOGGLE_DANMAKU = "开启聊天弹幕",
-    TOGGLE_HIDE_CHAT = "隐藏聊天框（开启关键信息提醒）",
+    TOGGLE_HIDE_CHAT = "开启关键信息提醒（隐藏聊天框）",
     VERSION = "版本：%s",
     AUTHOR = "作者：%s",
 
@@ -128,6 +128,34 @@ AP_Locales.zhCN = {
     DANMAKU_SIZE_LABEL = "字体大小",
     DANMAKU_TIP = "提示：调节滑块立即生效。",
     DANMAKU_UNKNOWN_AUTHOR = "未知",
+
+    -- --------------------------------------
+    -- 关键信息悬浮窗
+    -- --------------------------------------
+    ALERT_TITLE = "关键信息提醒",
+    ALERT_SUBTITLE = "仅隐藏聊天框时生效",
+    ALERT_LOOT = "物品拾取",
+    ALERT_MONEY = "金币 / 货币",
+    ALERT_MONEY_GAIN = "获得金币：%s",
+    ALERT_MONEY_SPEND = "花费金币：%s",
+    ALERT_ROLL_START = "掷骰开始",
+    ALERT_ROLL_RESULT = "掷骰结果",
+    ALERT_LEADER = "队长消息",
+    ALERT_XP = "经验",
+    ALERT_HONOR = "荣誉",
+    ALERT_SKILL = "技能提升",
+    ALERT_PROFESSION = "商业技能",
+    ALERT_ACHIEVEMENT = "成就",
+    ALERT_REPUTATION = "声望",
+    ALERT_APPEARANCE = "外观收藏",
+    ALERT_ROLL_STARTED = "%s 开始掷骰（%d 秒）",
+    ALERT_LEVEL_UP = "等级提升到 %d 级",
+    ALERT_FADE_LABEL = "消失速度 (秒)",
+    ALERT_FADE_FAST = "快(0.5s)",
+    ALERT_FADE_SLOW = "慢(4s)",
+    ALERT_PREVIEW = "预览",
+    ALERT_PREVIEW_SAMPLE = "测试消息",
+    ALERT_PREVIEW_LONG = "这是一条较长的测试消息，用来检查大字号时的截断效果。",
 
     -- --------------------------------------
     -- 奇遇社交（同好名录）分页

@@ -169,6 +169,10 @@ function AP_SetHideChatFrame(enabled)
     local cb = _G.AP_AboutHideChatToggle
     if cb then cb:SetChecked(db.hideChatFrame) end
     ApplyHideChatFrame(db.hideChatFrame)
+    -- 取消隐藏聊天框时，顺便把左侧的关键信息悬浮窗清空
+    if not db.hideChatFrame and AP_Alerts and AP_Alerts.HideAll then
+        AP_Alerts.HideAll()
+    end
 end
 
 -- 客户端改聊天设置、其他插件重建聊天窗口时会重新把窗口显示出来，
@@ -421,8 +425,10 @@ end
 -- 上框放聊天弹幕设定：左栏「频道过滤」、右栏「参数」并排，所以高度可以压短；
 -- 省出来的空间留给下框，下框以后放新功能。
 local danmakuUpperBox = CreateInkBox(danmakuRightPage, BOX_X, -2, BOX_W, 216)
--- 下框底部比之前上提约 3 行（312 → 256）
-CreateInkBox(danmakuRightPage, BOX_X, -226, BOX_W, 256)
+-- 下框底部比之前上提约 3 行（312 → 256）；
+-- Alerts.lua 会在这里挂「关键信息提醒」的类别勾选，所以暴露给后续模块。
+local danmakuLowerBox = CreateInkBox(danmakuRightPage, BOX_X, -226, BOX_W, 256)
+AP_DanmakuLowerBox = danmakuLowerBox
 
 local dmTitle = danmakuUpperBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
 dmTitle:SetPoint("TOPLEFT", danmakuUpperBox, "TOPLEFT", 10, -6)
@@ -446,17 +452,50 @@ local channelsList = {
 -- 频道过滤放在左栏：两列四行，字号 13，刚好让出右栏放参数。
 -- 整组比标题低约 1.5 行，让第一行「说 / 喊」和右栏「飞行时间」在同一水平线上。
 local CHANNEL_COL_X = { 10, 108 }
+-- 自绘勾选框：Button 只负责 32×32 的方框点击，文字是独立的 FontString。
+-- 不用 ChatConfigCheckButtonTemplate，彻底避开模板里文字/点击区域互相串的问题。
+local function CreateDanmakuCheckBox(name, parent, x, y, label)
+    local cb = CreateFrame("Button", name, parent)
+    cb:SetSize(32, 32)
+    cb:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    cb:SetNormalTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    cb:SetPushedTexture("Interface\\Buttons\\UI-CheckBox-Down")
+    cb:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
+
+    local check = cb:CreateTexture(nil, "OVERLAY")
+    check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    check:SetAllPoints()
+    check:Hide()
+    cb.checkTexture = check
+
+    local text = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+    text:SetText(label)
+    text:SetFont(text:GetFont(), 13, "")
+    text:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+
+    function cb:SetChecked(value)
+        self.checked = value and true or false
+        check:SetShown(self.checked)
+    end
+    function cb:GetChecked()
+        return self.checked and true or false
+    end
+    return cb
+end
+
 for i, chan in ipairs(channelsList) do
+    -- Lua 5.1 的循环变量是共用的：必须在这里单独保存频道 key，
+    -- 否则所有 OnClick 都会写到最后一个频道上。
+    local chanKey = chan.key
     local col = (i - 1) % 2
     local row = math.floor((i - 1) / 2)
-    local cb = CreateFrame("CheckButton", "AP_CB" .. i, danmakuUpperBox, "ChatConfigCheckButtonTemplate")
-    cb:SetPoint("TOPLEFT", danmakuUpperBox, "TOPLEFT", CHANNEL_COL_X[col + 1], -77 - (row * 26))
-    _G[cb:GetName() .. "Text"]:SetText(chan.name)
-    _G[cb:GetName() .. "Text"]:SetFont(_G[cb:GetName() .. "Text"]:GetFont(), 13, "")
-    _G[cb:GetName() .. "Text"]:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    cb:SetChecked(EnsureDanmakuSetting().channels[chan.key])
+    local cb = CreateDanmakuCheckBox("AP_CB" .. i, danmakuUpperBox,
+        CHANNEL_COL_X[col + 1], -77 - (row * 32), chan.name)
+    cb:SetChecked(EnsureDanmakuSetting().channels[chanKey])
     cb:SetScript("OnClick", function(self)
-        EnsureDanmakuSetting().channels[chan.key] = self:GetChecked()
+        self:SetChecked(not self.checked)
+        EnsureDanmakuSetting().channels[chanKey] = self.checked
     end)
 end
 
@@ -509,7 +548,11 @@ for _, suffix in ipairs({ "Low", "High", "Text" }) do
 end
 sliderSize:SetValue(EnsureDanmakuSetting().fontSize)
 sliderSize:SetScript("OnValueChanged", function(self, value)
-    if type(value) == "number" then EnsureDanmakuSetting().fontSize = value end
+    if type(value) == "number" then
+        EnsureDanmakuSetting().fontSize = value
+        -- 关键信息悬浮窗的字号也跟随这个滑条，已经显示的行一起变
+        if AP_Alerts and AP_Alerts.RefreshFont then AP_Alerts.RefreshFont() end
+    end
 end)
 
 local tip = danmakuUpperBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")

@@ -20,6 +20,7 @@ Core.lua
 Danmaku.lua
 CombatEntry.lua
 Emotes.lua
+Alerts.lua
 Terms.lua
 Data.lua
 Flavor.lua
