@@ -106,7 +106,7 @@ end
 -- 去掉物品链接、颜色代码和图标标记，只留能直接显示的纯文本。
 -- 不再做宽度截断：玩家把字号调大时，消息整行显示，不会出现省略号或半个汉字。
 local function SanitizeText(text)
-    if not text then return "" end
+    if not text or IsSecret(text) then return "" end
     text = text:gsub("|H.-|h(.-)|h", "%1") -- 链接保留显示名
     text = text:gsub("|c%x%x%x%x%x%x%x%x", "") -- 去掉颜色代码
     text = text:gsub("|r", "")
@@ -116,7 +116,7 @@ end
 
 -- 聊天原文里只有正文，团队警告/队长消息需要自己补上说话人。
 local function FormatAuthor(author, text)
-    if author and author ~= "" and not IsSecret(author) then
+    if author and not IsSecret(author) and author ~= "" then
         return author .. "：" .. text
     end
     return text
@@ -222,7 +222,7 @@ end
 
 local function PushAlert(text, color)
     if not CanShow() then return end
-    if not text or text == "" or IsSecret(text) then return end
+    if not text or IsSecret(text) or text == "" then return end
 
     local now = GetTime()
     local fontSize = GetAlertFontSize()
@@ -471,7 +471,7 @@ alertEvents:SetScript("OnEvent", function(self, event, arg1, arg2)
     -- 会用登录时的旧金额算出一个巨大的假差额。
     if event == "PLAYER_MONEY" then
         local ok, money = pcall(GetMoney)
-        if not ok or type(money) ~= "number" then return end
+        if not ok or type(money) ~= "number" or IsSecret(money) then return end
         local previous = lastMoney
         lastMoney = money
         if not previous then return end
@@ -492,6 +492,7 @@ alertEvents:SetScript("OnEvent", function(self, event, arg1, arg2)
 
     if event == "PLAYER_LEVEL_UP" then
         -- 升级没有开关，始终显示
+        if IsSecret(arg1) then return end
         local level = tonumber(arg1) or 0
         PushAlert(AP_L["ALERT_LEVEL_UP"]:format(level), COLORS.level)
         return
@@ -500,7 +501,8 @@ alertEvents:SetScript("OnEvent", function(self, event, arg1, arg2)
     if event == "START_LOOT_ROLL" then
         -- 掷骰开始没有开关，始终显示
         local rollId = arg1
-        local rollTime = tonumber(arg2) or 0
+        local rollTime = 0
+        if not IsSecret(arg2) then rollTime = tonumber(arg2) or 0 end
         local link
         -- 优先拿物品链接；拿不到就退回物品名；再不行显示问号
         if type(GetLootRollItemLink) == "function" then
@@ -512,12 +514,13 @@ alertEvents:SetScript("OnEvent", function(self, event, arg1, arg2)
             if ok then link = itemName end
         end
         link = link or "?"
+        if IsSecret(link) then link = "?" end
         PushAlert(AP_L["ALERT_ROLL_STARTED"]:format(link, rollTime), COLORS.rollStart)
         return
     end
 
     if event == "CHAT_MSG_SYSTEM" then
-        if not arg1 or arg1 == "" or IsSecret(arg1) then return end
+        if not arg1 or IsSecret(arg1) or arg1 == "" then return end
         -- 公会成员上下线、接受任务不显示
         if IsMemberStatusText(arg1) or IsQuestAcceptedText(arg1) then return end
         if IsRollResultText(arg1) then
@@ -533,7 +536,7 @@ alertEvents:SetScript("OnEvent", function(self, event, arg1, arg2)
     end
 
     if event == "CHAT_MSG_SKILL" then
-        if not arg1 or arg1 == "" or IsSecret(arg1) then return end
+        if not arg1 or IsSecret(arg1) or arg1 == "" then return end
         if IsProfessionText(arg1) then
             if IsCategoryOn("profession") then PushAlert(arg1, COLORS.profession) end
         elseif IsCategoryOn("skill") then
@@ -544,7 +547,7 @@ alertEvents:SetScript("OnEvent", function(self, event, arg1, arg2)
 
     local def = SIMPLE_EVENTS[event]
     if def and (def.always or IsCategoryOn(def.cat)) then
-        if not arg1 or arg1 == "" then return end
+        if not arg1 or IsSecret(arg1) or arg1 == "" then return end
         local line = def.author and FormatAuthor(arg2, arg1) or arg1
         PushAlert(line, def.color)
     end

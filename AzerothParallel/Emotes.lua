@@ -1843,29 +1843,23 @@ factionMiniIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_QuestionMark",
     end)
 
 -- 2) 属性：显示 / 隐藏下面的属性条。
---    重新打开时回到最初的三位一体位置，不沿用上次单独拖走的位置。
+--    重新打开时保持上次拖走的位置，不重置。
 MakeMiniButton(2, "Interface\\Icons\\Spell_Nature_Strength",
     AP_L["EMOTE_MINI_STATS"], function(self)
         local show = not statsBar:IsShown()
-        if show then
-            EnsureEmoteDB().statsPos = nil
-            if UI.RestoreStatsPosition then UI.RestoreStatsPosition() end
-        end
         statsBar:SetShown(show)
         self:SetAlpha(show and 1 or 0.5)
     end)
 
 -- 3) 表情动作卡：只切换下面的表情图标面板，
---    上面的人物卡/名牌保持显示（和右上角 × 的行为一致）。
---    重新打开时回到最初的三位一体位置，不沿用上次单独拖走的位置。
+--    上面的人物卡/名牌保持显示。
+--    重新打开时保持上次拖走的位置，不重置。
 local emoteToggleIcon
 emoteToggleIcon = MakeMiniButton(3, "Interface\\Icons\\INV_Misc_Note_01",
     AP_L["EMOTE_MINI_EMOTES"], function(self)
         if frame:IsShown() then
             frame:Hide()
         else
-            EnsureEmoteDB().framePos = nil
-            if UI.RestoreFramePosition then UI.RestoreFramePosition() end
             frame:Show()
         end
         self:SetAlpha(frame:IsShown() and 1 or 0.5)
@@ -2675,6 +2669,7 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     loadedFrame:SetScript("OnEvent", function(self, event, addonName)
         if addonName ~= "AzerothParallel" then return end
         self:UnregisterEvent("ADDON_LOADED")
+        ApplyTheme(EnsureEmoteDB().theme)
         RefreshSettingsPage()
         if UI.RestorePosition then UI.RestorePosition() end
         if UI.RestoreFramePosition then UI.RestoreFramePosition() end
