@@ -44,6 +44,7 @@ AP_Locales.zhCN = {
     TOGGLE_EMOTE_CARD = "开启人物微型卡片",
     TOGGLE_MODEL = "开启正面形象（施法时显示）",
     TOGGLE_DANMAKU = "开启聊天弹幕",
+    TOGGLE_HIDE_CHAT = "隐藏聊天框（开启关键信息提醒）",
     VERSION = "版本：%s",
     AUTHOR = "作者：%s",
 
@@ -102,7 +103,7 @@ AP_Locales.zhCN = {
     -- 设定页右缘子书签
     -- --------------------------------------
     SETTINGS_TAB_FATE = "命运抉择",
-    SETTINGS_TAB_DANMAKU = "聊天弹幕",
+    SETTINGS_TAB_DANMAKU = "聊天设定",
     SETTINGS_TAB_EMOTE = "表情动作",
     SETTINGS_TAB_PEERS = "奇遇社交",
 

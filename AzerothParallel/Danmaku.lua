@@ -2,34 +2,34 @@
 -- Danmaku.lua: 独立人生 - 弹幕子模块 (超大字体版)
 -- ==========================================
 
-local dmDB = AP_DB.danmaku
 -- 聊天弹幕总开关（设定页左页的「开启聊天弹幕」）。
 -- 默认开启；关掉后不再接收新弹幕，设定页右缘的聊天弹幕书签会淡化且不可点击。
--- 存档可能在文件加载后才注入，所以每次用之前都重新确认一次。
+-- 注意：SavedVariables 可能在 Lua 文件执行完之后才注入，注入时整个 AP_DB 会被换成新表；
+-- 所以这里不能长期保存 AP_DB.danmaku 的引用，每次读写都要重新取一次，
+-- 否则频道勾选、滑条数值会写进已经被替换掉的旧表，重进游戏就“reset”了。
 local function EnsureDanmakuSetting()
     AP_DB = AP_DB or {}
     AP_DB.danmaku = AP_DB.danmaku or {}
     local db = AP_DB.danmaku
     if db.enabled == nil then db.enabled = true end
+    -- 旧版默认 12 秒，第一次遇到时改成 17 秒；之后玩家自己拖到 12 秒也不再改回。
+    if not db.timeFixed then
+        if type(db.time) ~= "number" or db.time == 12 then db.time = 17 end
+        db.timeFixed = true
+    end
+    if type(db.fontSize) ~= "number" then db.fontSize = 25 end
+    db.channels = db.channels or {
+        ["SAY"] = true,
+        ["YELL"] = false,
+        ["PARTY"] = true,
+        ["RAID"] = true,
+        ["CHANNEL"] = false,
+        ["WHISPER"] = true,
+        ["GUILD"] = true,
+    }
     return db
 end
-if dmDB.enabled == nil then dmDB.enabled = true end
--- 强制把初始时间设为 17，并将字体大小居中设为 25
-if type(dmDB.time) ~= "number" or dmDB.time == 12 then
-    dmDB.time = 17
-end
-if type(dmDB.fontSize) ~= "number" then
-    dmDB.fontSize = 25
-end
-dmDB.channels = dmDB.channels or {
-    ["SAY"] = true,
-    ["YELL"] = false,
-    ["PARTY"] = true,
-    ["RAID"] = true,
-    ["CHANNEL"] = false,
-    ["WHISPER"] = true,
-    ["GUILD"] = true,
-}
+EnsureDanmakuSetting()
 
 -- 弹幕核心逻辑 (保持不变)
 local MAX_DANMAKU = 20
@@ -43,14 +43,17 @@ local activeDanmakuCount = 0
 
 local function CreateDanmaku(text, author, chatType, languageName)
     if activeDanmakuCount >= MAX_DANMAKU then return end
+    local db = EnsureDanmakuSetting()
     local danmaku = danmakuContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    danmaku:SetFont(danmaku:GetFont(), dmDB.fontSize, "OUTLINE")
+    danmaku:SetFont(danmaku:GetFont(), db.fontSize, "OUTLINE")
 
     local colorPrefix = "|cffffffff"
     if chatType == "WHISPER" then
         colorPrefix = "|cffff80ff" -- 密语粉色
     elseif chatType == "GUILD" then
         colorPrefix = "|cff40ff40" -- ★ 强制指定公会聊天为经典亮绿色
+    elseif chatType == "RAID" then
+        colorPrefix = "|cffff7f00" -- ★ 强制指定团队聊天为经典橙色
     elseif ChatTypeInfo and ChatTypeInfo[chatType] then
         -- 如果系统有 colorStr 就用，没有的话用 RGB 数值拼凑，保证不丢颜色
         if ChatTypeInfo[chatType].colorStr and ChatTypeInfo[chatType].colorStr ~= "" then
@@ -71,12 +74,12 @@ local function CreateDanmaku(text, author, chatType, languageName)
     local textWidth = danmaku:GetStringWidth()
     local screenWidth = UIParent:GetWidth()
     local trackIndex = (activeDanmakuCount % 10) + 1
-    local yPos = -50 - ((trackIndex - 1) * (dmDB.fontSize + 10))
+    local yPos = -50 - ((trackIndex - 1) * (db.fontSize + 10))
 
     danmaku:SetPoint("TOPLEFT", danmakuContainer, "TOPLEFT", screenWidth, yPos)
     activeDanmakuCount = activeDanmakuCount + 1
 
-    local baseDuration = dmDB.time or 12
+    local baseDuration = db.time or 17
     local totalDistance = screenWidth + textWidth
     local speedMultiplier = 1
     local thresholdWidth = screenWidth * 0.4
@@ -104,8 +107,11 @@ local events = {
     ["CHAT_MSG_SAY"] = "SAY",
     ["CHAT_MSG_YELL"] = "YELL",
     ["CHAT_MSG_PARTY"] = "PARTY",
-    ["CHAT_MSG_RAID"] =
-    "RAID",
+    ["CHAT_MSG_RAID"] = "RAID",
+    -- 团队领袖和团队警告是独立事件，只登记 CHAT_MSG_RAID 会漏掉这两类消息；
+    -- 统一归到 RAID，用同一个「团队」勾选和橙色显示。
+    ["CHAT_MSG_RAID_LEADER"] = "RAID",
+    ["CHAT_MSG_RAID_WARNING"] = "RAID",
     ["CHAT_MSG_CHANNEL"] = "CHANNEL",
     ["CHAT_MSG_WHISPER"] = "WHISPER",
     ["CHAT_MSG_GUILD"] = "GUILD"
@@ -121,11 +127,56 @@ local function IsSecret(value)
 end
 
 eventFrame:SetScript("OnEvent", function(self, event, text, author, languageName)
-    -- 总开关关掉后，新消息直接丢弃，不再生成弹幕
-    if not EnsureDanmakuSetting().enabled then return end
+    -- 每次事件都重新取存档表；总开关关掉后，新消息直接丢弃，不再生成弹幕
+    local db = EnsureDanmakuSetting()
+    if not db.enabled then return end
     if IsSecret(text) or IsSecret(author) or IsSecret(languageName) then return end
     if not text or text == "" then return end
-    if dmDB.channels[events[event]] then CreateDanmaku(text, author, events[event], languageName) end
+    if db.channels[events[event]] then CreateDanmaku(text, author, events[event], languageName) end
+end)
+
+-- ==========================================
+-- 隐藏聊天框（设定页左页的「隐藏聊天框」开关）
+-- ==========================================
+-- 勾上后把暴雪主聊天窗口连同输入框、页签一起藏起来，把屏幕让给弹幕。
+-- 括号里的「关键信息提醒」还没做，目前这里只负责隐藏；以后要在密语/队长消息时
+-- 单独弹提示，可以在 ApplyHideChatFrame 旁边加事件监听，不需要改这里。
+local function EnsureHideChatSetting()
+    local db = EnsureDanmakuSetting()
+    if db.hideChatFrame == nil then db.hideChatFrame = false end
+    return db
+end
+
+-- 不同客户端/其他聊天插件对聊天框的命名不完全一样，缺哪个就跳过哪个。
+-- 用 pcall 包住，避免某个客户端把 Hide/Show 设成受保护操作时报错。
+local function SetFrameShownSafe(frame, shown)
+    if not frame then return end
+    pcall(function()
+        if shown then frame:Show() else frame:Hide() end
+    end)
+end
+
+local function ApplyHideChatFrame(hidden)
+    SetFrameShownSafe(_G.ChatFrame1, not hidden)
+    SetFrameShownSafe(_G.ChatFrame1EditBox, not hidden)
+    SetFrameShownSafe(_G.ChatFrame1Tab, not hidden)
+end
+
+-- 对外入口：左页 checkbox 只调用这一个函数，存档和界面状态都在这里统一处理。
+function AP_SetHideChatFrame(enabled)
+    local db = EnsureHideChatSetting()
+    db.hideChatFrame = enabled and true or false
+    local cb = _G.AP_AboutHideChatToggle
+    if cb then cb:SetChecked(db.hideChatFrame) end
+    ApplyHideChatFrame(db.hideChatFrame)
+end
+
+-- 客户端改聊天设置、其他插件重建聊天窗口时会重新把窗口显示出来，
+-- 收到这个事件后按存档再藏一次，保证勾选状态始终有效。
+local hideChatEventFrame = CreateFrame("Frame")
+hideChatEventFrame:RegisterEvent("UPDATE_CHAT_WINDOWS")
+hideChatEventFrame:SetScript("OnEvent", function()
+    ApplyHideChatFrame(EnsureHideChatSetting().hideChatFrame)
 end)
 
 -- ==========================================
@@ -285,7 +336,7 @@ local function NewSubRibbon(key, label, color, baseY)
     return btn
 end
 
--- 四个子书签，从上到下：命运抉择、聊天弹幕、表情动作、奇遇社交
+-- 四个子书签，从上到下：命运抉择、聊天设定、表情动作、奇遇社交
 local subTabDefs = {
     { key = "fate",    label = AP_L["SETTINGS_TAB_FATE"], color = { 0.48, 0.28, 0.66 } }, -- 紫
     { key = "danmaku", label = AP_L["SETTINGS_TAB_DANMAKU"], color = { 0.92, 0.50, 0.18 } }, -- 橙
@@ -332,15 +383,55 @@ entryBtn:SetText(AP_L["DANMAKU_TITLE"])
 entryBtn:SetScript("OnClick", function() SelectRightTab("danmaku") end)
 AP_RegisterSettingsEntry(entryBtn)
 
--- ---------- 聊天弹幕分页内容 ----------
-local dmTitle = danmakuRightPage:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-dmTitle:SetPoint("TOPLEFT", danmakuRightPage, "TOPLEFT", 30, -2)
+-- ---------- 聊天设定分页内容 ----------
+-- 整个分页分成上下两个框：
+--   上框 = 聊天弹幕设定（频道过滤 + 参数），把原来的控件压缩排进这一框；
+--   下框 = 预留给以后的功能，目前留空，不放任何说明文字。
+local BOX_X, BOX_W = 10, 352
+
+-- 造一个墨线细框容器：淡羊皮纸底 + 四条 1px 边线，颜色全部走 AP_Theme，
+-- 这样切换书页主题（中立/善良/邪恶）时不用再改这里。
+local function CreateInkBox(parent, x, y, width, height)
+    local box = CreateFrame("Frame", nil, parent)
+    box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    box:SetSize(width, height)
+
+    local bg = box:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture("Interface\\Buttons\\WHITE8x8")
+    bg:SetAllPoints()
+    bg:SetVertexColor(AP_Theme.cream[1], AP_Theme.cream[2], AP_Theme.cream[3], 0.25)
+
+    local c = AP_Theme.line
+    -- 横线：左右两个点 + 高度 1；竖线：上下两个点 + 宽度 1
+    local function Edge(p1, p2, isVertical)
+        local t = box:CreateTexture(nil, "BORDER")
+        t:SetTexture("Interface\\Buttons\\WHITE8x8")
+        t:SetPoint(p1)
+        t:SetPoint(p2)
+        if isVertical then t:SetWidth(1) else t:SetHeight(1) end
+        t:SetVertexColor(c[1], c[2], c[3], 0.55)
+    end
+    Edge("TOPLEFT", "TOPRIGHT", false)
+    Edge("BOTTOMLEFT", "BOTTOMRIGHT", false)
+    Edge("TOPLEFT", "BOTTOMLEFT", true)
+    Edge("TOPRIGHT", "BOTTOMRIGHT", true)
+    return box
+end
+
+-- 上框放聊天弹幕设定：左栏「频道过滤」、右栏「参数」并排，所以高度可以压短；
+-- 省出来的空间留给下框，下框以后放新功能。
+local danmakuUpperBox = CreateInkBox(danmakuRightPage, BOX_X, -2, BOX_W, 216)
+-- 下框底部比之前上提约 3 行（312 → 256）
+CreateInkBox(danmakuRightPage, BOX_X, -226, BOX_W, 256)
+
+local dmTitle = danmakuUpperBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+dmTitle:SetPoint("TOPLEFT", danmakuUpperBox, "TOPLEFT", 10, -6)
 dmTitle:SetText(AP_L["DANMAKU_TITLE"])
 dmTitle:SetFont(dmTitle:GetFont(), 20, "")
 dmTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 
-local channelsTitle = danmakuRightPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-channelsTitle:SetPoint("TOPLEFT", danmakuRightPage, "TOPLEFT", 30, -36)
+local channelsTitle = danmakuUpperBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+channelsTitle:SetPoint("TOPLEFT", danmakuUpperBox, "TOPLEFT", 10, -34)
 channelsTitle:SetText(AP_L["DANMAKU_CHANNELS_TITLE"])
 channelsTitle:SetFont(channelsTitle:GetFont(), 14, "")
 channelsTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
@@ -352,62 +443,80 @@ local channelsList = {
     { key = "GUILD", name = AP_L["DANMAKU_CHANNEL_GUILD"] },
 }
 
+-- 频道过滤放在左栏：两列四行，字号 13，刚好让出右栏放参数。
+-- 整组比标题低约 1.5 行，让第一行「说 / 喊」和右栏「飞行时间」在同一水平线上。
+local CHANNEL_COL_X = { 10, 108 }
 for i, chan in ipairs(channelsList) do
-    local cb = CreateFrame("CheckButton", "AP_CB" .. i, danmakuRightPage, "ChatConfigCheckButtonTemplate")
-    cb:SetPoint("TOPLEFT", danmakuRightPage, "TOPLEFT", 30, -62 - ((i - 1) * 30))
+    local col = (i - 1) % 2
+    local row = math.floor((i - 1) / 2)
+    local cb = CreateFrame("CheckButton", "AP_CB" .. i, danmakuUpperBox, "ChatConfigCheckButtonTemplate")
+    cb:SetPoint("TOPLEFT", danmakuUpperBox, "TOPLEFT", CHANNEL_COL_X[col + 1], -77 - (row * 26))
     _G[cb:GetName() .. "Text"]:SetText(chan.name)
-    _G[cb:GetName() .. "Text"]:SetFont(_G[cb:GetName() .. "Text"]:GetFont(), 15, "")
+    _G[cb:GetName() .. "Text"]:SetFont(_G[cb:GetName() .. "Text"]:GetFont(), 13, "")
     _G[cb:GetName() .. "Text"]:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    cb:SetChecked(dmDB.channels[chan.key])
-    cb:SetScript("OnClick", function(self) dmDB.channels[chan.key] = self:GetChecked() end)
+    cb:SetChecked(EnsureDanmakuSetting().channels[chan.key])
+    cb:SetScript("OnClick", function(self)
+        EnsureDanmakuSetting().channels[chan.key] = self:GetChecked()
+    end)
 end
 
-local paramTitle = danmakuRightPage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-paramTitle:SetPoint("TOPLEFT", danmakuRightPage, "TOPLEFT", 30, -276)
+local paramTitle = danmakuUpperBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+paramTitle:SetPoint("TOPLEFT", danmakuUpperBox, "TOPLEFT", 232, -34)
 paramTitle:SetText(AP_L["DANMAKU_PARAMS_TITLE"])
 paramTitle:SetFont(paramTitle:GetFont(), 14, "")
 paramTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 
-local sliderSpeed = CreateFrame("Slider", "AP_SpeedSlider", danmakuRightPage, "OptionsSliderTemplate")
-sliderSpeed:SetPoint("TOPLEFT", danmakuRightPage, "TOPLEFT", 30, -316)
-sliderSpeed:SetWidth(300)
+-- 右栏放参数：两个滑条上下排，提示压在两个滑条下面。
+-- 第一个滑条下移 5px，让「飞行时间」这几个字和左栏第一行选项垂直对齐。
+local sliderSpeed = CreateFrame("Slider", "AP_SpeedSlider", danmakuUpperBox, "OptionsSliderTemplate")
+sliderSpeed:SetPoint("TOPLEFT", danmakuUpperBox, "TOPLEFT", 232, -79)
+sliderSpeed:SetWidth(110)
 sliderSpeed:SetMinMaxValues(5, 30)
 sliderSpeed:SetValueStep(1)
 sliderSpeed:SetObeyStepOnDrag(true)
 _G[sliderSpeed:GetName() .. "Low"]:SetText(AP_L["DANMAKU_SPEED_FAST"])
 _G[sliderSpeed:GetName() .. "High"]:SetText(AP_L["DANMAKU_SPEED_SLOW"])
 _G[sliderSpeed:GetName() .. "Text"]:SetText(AP_L["DANMAKU_SPEED_LABEL"])
-_G[sliderSpeed:GetName() .. "Text"]:SetFont(_G[sliderSpeed:GetName() .. "Text"]:GetFont(), 15, "")
+_G[sliderSpeed:GetName() .. "Text"]:SetFont(_G[sliderSpeed:GetName() .. "Text"]:GetFont(), 12, "")
 for _, suffix in ipairs({ "Low", "High", "Text" }) do
     local fs = _G[sliderSpeed:GetName() .. suffix]
-    if fs then fs:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3]) end
+    if fs then
+        fs:SetFont(fs:GetFont(), 12, "")
+        fs:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+    end
 end
-sliderSpeed:SetValue(dmDB.time)
+sliderSpeed:SetValue(EnsureDanmakuSetting().time)
 sliderSpeed:SetScript("OnValueChanged", function(self, value)
-    if type(value) == "number" then dmDB.time = value end
+    if type(value) == "number" then EnsureDanmakuSetting().time = value end
 end)
 
-local sliderSize = CreateFrame("Slider", "AP_SizeSlider", danmakuRightPage, "OptionsSliderTemplate")
-sliderSize:SetPoint("TOPLEFT", sliderSpeed, "BOTTOMLEFT", 0, -60)
-sliderSize:SetWidth(300)
+local sliderSize = CreateFrame("Slider", "AP_SizeSlider", danmakuUpperBox, "OptionsSliderTemplate")
+sliderSize:SetPoint("TOPLEFT", danmakuUpperBox, "TOPLEFT", 232, -135)
+sliderSize:SetWidth(110)
 sliderSize:SetMinMaxValues(10, 40)
 sliderSize:SetValueStep(2)
 sliderSize:SetObeyStepOnDrag(true)
 _G[sliderSize:GetName() .. "Low"]:SetText(AP_L["DANMAKU_SIZE_SMALL"])
 _G[sliderSize:GetName() .. "High"]:SetText(AP_L["DANMAKU_SIZE_LARGE"])
 _G[sliderSize:GetName() .. "Text"]:SetText(AP_L["DANMAKU_SIZE_LABEL"])
-_G[sliderSize:GetName() .. "Text"]:SetFont(_G[sliderSize:GetName() .. "Text"]:GetFont(), 15, "")
+_G[sliderSize:GetName() .. "Text"]:SetFont(_G[sliderSize:GetName() .. "Text"]:GetFont(), 12, "")
 for _, suffix in ipairs({ "Low", "High", "Text" }) do
     local fs = _G[sliderSize:GetName() .. suffix]
-    if fs then fs:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3]) end
+    if fs then
+        fs:SetFont(fs:GetFont(), 12, "")
+        fs:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+    end
 end
-sliderSize:SetValue(dmDB.fontSize)
+sliderSize:SetValue(EnsureDanmakuSetting().fontSize)
 sliderSize:SetScript("OnValueChanged", function(self, value)
-    if type(value) == "number" then dmDB.fontSize = value end
+    if type(value) == "number" then EnsureDanmakuSetting().fontSize = value end
 end)
 
-local tip = danmakuRightPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-tip:SetPoint("TOPLEFT", sliderSize, "BOTTOMLEFT", 0, -36)
+local tip = danmakuUpperBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+tip:SetPoint("TOPLEFT", danmakuUpperBox, "TOPLEFT", 232, -181)
+tip:SetWidth(110)
+tip:SetJustifyH("LEFT")
+tip:SetFont(tip:GetFont(), 12, "")
 tip:SetFont(tip:GetFont(), 13, "")
 tip:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
 tip:SetText("|cff6b5a45" .. AP_L["DANMAKU_TIP"] .. "|r")
@@ -422,6 +531,19 @@ dmLoginFrame:SetScript("OnEvent", function(self)
     local db = EnsureDanmakuSetting()
     local cb = _G.AP_AboutDanmakuToggle
     if cb then cb:SetChecked(db.enabled) end
+    -- 隐藏聊天框的勾选状态和实际显隐也等存档注入后再同步一次
+    local hideDb = EnsureHideChatSetting()
+    local hideCb = _G.AP_AboutHideChatToggle
+    if hideCb then hideCb:SetChecked(hideDb.hideChatFrame) end
+    ApplyHideChatFrame(hideDb.hideChatFrame)
+    -- 存档注入后，频道勾选和两个滑条要按真实存档重刷一遍，
+    -- 否则界面上显示的是文件加载时那份临时表的默认值。
+    for i, chan in ipairs(channelsList) do
+        local channelCb = _G["AP_CB" .. i]
+        if channelCb then channelCb:SetChecked(db.channels[chan.key] and true or false) end
+    end
+    if sliderSpeed then sliderSpeed:SetValue(db.time) end
+    if sliderSize then sliderSize:SetValue(db.fontSize) end
     RefreshTabButtons()
 end)
 

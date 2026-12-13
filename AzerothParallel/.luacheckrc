@@ -31,7 +31,7 @@ globals = {
     "AP_RefreshCoreLock", "AP_RefreshFlavorTabLock", "AP_RefreshThemeButton",
     "AP_RefreshSecondTraitBox", "AP_RefreshWeaponQuestPanel",
     "AP_RegisterSettingsEntry", "AP_SelectSettingsTab", "AP_SelectTab",
-    "AP_SetDanmakuEnabled", "AP_SetFatePortraitPending", "AP_SyncAlignmentTheme",
+    "AP_SetDanmakuEnabled", "AP_SetHideChatFrame", "AP_SetFatePortraitPending", "AP_SyncAlignmentTheme",
     "AP_SettingsEntryFrames", "AP_ShowBirthTraitCard",
     "AP_ShowSecondTraitCard", "AP_ShowWeaponAwakenCard",
     "AP_ShowWeaponQuestCard", "AP_Spotlight",

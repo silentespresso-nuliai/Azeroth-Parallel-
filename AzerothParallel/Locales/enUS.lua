@@ -43,6 +43,7 @@ AP_Locales.enUS = {
     TOGGLE_EMOTE_CARD = "Show the character mini-card",
     TOGGLE_MODEL = "Show the 3D portrait when casting",
     TOGGLE_DANMAKU = "Enable chat danmaku",
+    TOGGLE_HIDE_CHAT = "Hide chat frame (critical alerts on)",
     VERSION = "Version: %s",
     AUTHOR = "Author: %s",
 
@@ -101,7 +102,7 @@ AP_Locales.enUS = {
     -- Settings page, right-edge sub-tabs
     -- --------------------------------------
     SETTINGS_TAB_FATE = "Fate",
-    SETTINGS_TAB_DANMAKU = "Danmaku",
+    SETTINGS_TAB_DANMAKU = "Chat Settings",
     SETTINGS_TAB_EMOTE = "Emotes",
     SETTINGS_TAB_PEERS = "Social",
 
