@@ -11,7 +11,7 @@
 local MAX_ROWS = 10          -- 最多同时显示 10 行
 local ROW_HEIGHT = 20        -- 每行高度
 local HOLD_SECONDS = 5       -- 一行文字停留多久后开始淡出
-local FADE_SECONDS = 1       -- 默认淡出时长（玩家可以在设置里调）
+local FADE_SECONDS = 6       -- 默认淡出时长（玩家可以在设置里调）
 local PUSH_FADE_SECONDS = 0.4 -- 被挤出视野时快速淡出
 local TEXT_MAX_WIDTH = 360   -- 提醒区基础宽度（只影响预览拖动区域，不再截断文字）
 local fadeSeconds = FADE_SECONDS -- 当前淡出时长，由下方滑条同步
@@ -76,7 +76,18 @@ local function EnsureAlertDB()
             db.alerts[def.key] = def.default
         end
     end
-    -- 消失速度（淡出时长），默认 1 秒，范围 0.5~4 秒
+    -- 消失速度（淡出时长）：滑条区间整体慢 5 秒，旧值（含默认 1 秒）统一 +5，
+    -- 新区间 5.5~9 秒，默认 6 秒；只迁移一次。
+    if not db.alertFadeShift5 then
+        local base = tonumber(db.alertFade) or 1
+        db.alertFade = base + 5
+        if db.alertFade < 5.5 then
+            db.alertFade = 5.5
+        elseif db.alertFade > 9 then
+            db.alertFade = 9
+        end
+        db.alertFadeShift5 = true
+    end
     if type(db.alertFade) ~= "number" then db.alertFade = FADE_SECONDS end
     fadeSeconds = db.alertFade
     return db
@@ -533,7 +544,10 @@ if lowerBox then
     title:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 
     local subtitle = lowerBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    subtitle:SetPoint("TOPLEFT", lowerBox, "TOPLEFT", 10, -32)
+    -- 固定在标题下方，不再跟着滑条文字走，避免和 20 号大标题重叠
+    subtitle:SetPoint("TOPLEFT", lowerBox, "TOPLEFT", 10, -40)
+    subtitle:SetWidth(200)
+    subtitle:SetJustifyH("LEFT")
     subtitle:SetText(AP_L["ALERT_SUBTITLE"])
     subtitle:SetFont(subtitle:GetFont(), 12, "")
     subtitle:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
@@ -589,12 +603,11 @@ if lowerBox then
     end
 
     -- 消失速度滑条：尺寸和上框「飞行时间 / 字体大小」两个滑条一致（宽 110、12 号字），
-    -- 往下挪到和「仅隐藏聊天框时生效」同一行（滑条文字在横条下方），左快右慢，
-    -- 两端标出秒数，控制一行文字淡出要多久（0.5~4 秒）。
+    -- 左快右慢，两端标出秒数，控制一行文字淡出要多久（5.5~9 秒）。
     alertFadeSlider = CreateFrame("Slider", "AP_AlertFadeSlider", lowerBox, "OptionsSliderTemplate")
     alertFadeSlider:SetPoint("TOPLEFT", lowerBox, "TOPLEFT", 232, -25)
     alertFadeSlider:SetWidth(110)
-    alertFadeSlider:SetMinMaxValues(0.5, 4)
+    alertFadeSlider:SetMinMaxValues(5.5, 9)
     alertFadeSlider:SetValueStep(0.5)
     alertFadeSlider:SetObeyStepOnDrag(true)
     _G[alertFadeSlider:GetName() .. "Low"]:SetText(AP_L["ALERT_FADE_FAST"])
@@ -616,16 +629,8 @@ if lowerBox then
         end
     end)
 
-    -- 让「仅隐藏聊天框时生效」和滑条自带的「消失速度 (秒)」严格同一行：
-    -- 不靠手算 y 值，直接把小字的垂直中心锚到滑条文字的垂直中心。
-    local fadeLabel = _G[alertFadeSlider:GetName() .. "Text"]
-    local subtitleWidth = 200
-    subtitle:SetWidth(subtitleWidth)
-    subtitle:SetJustifyH("LEFT")
-    subtitle:ClearAllPoints()
-    -- 小字左边缘保持在 x=10；滑条文字中心在 232 + 110/2 = 287
-    subtitle:SetPoint("CENTER", fadeLabel, "CENTER",
-        (10 + subtitleWidth / 2) - (232 + 110 / 2), 0)
+    -- 小字「仅隐藏聊天框时生效」固定在标题下方（创建时已设好），
+    -- 不再跟随滑条文字，避免和 20 号大标题重叠。
 
     -- 最下面的预览按钮：收起 AP、循环播放测试消息；按 ESC 结束并回到 AP
     local previewBtn = CreateFrame("Button", nil, lowerBox, "UIPanelButtonTemplate")

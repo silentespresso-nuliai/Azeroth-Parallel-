@@ -17,6 +17,14 @@ local function EnsureDanmakuSetting()
         if type(db.time) ~= "number" or db.time == 12 then db.time = 17 end
         db.timeFixed = true
     end
+    -- 滑条区间整体慢 5 秒：旧的飞行时间（包括默认 17 秒）统一 +5，
+    -- 新区间 10~35 秒，默认 22 秒；只迁移一次。
+    if not db.timeShift5 then
+        local baseTime = tonumber(db.time) or 17
+        db.time = baseTime + 5
+        if db.time < 10 then db.time = 10 elseif db.time > 35 then db.time = 35 end
+        db.timeShift5 = true
+    end
     if type(db.fontSize) ~= "number" then db.fontSize = 25 end
     db.channels = db.channels or {
         ["SAY"] = true,
@@ -79,7 +87,7 @@ local function CreateDanmaku(text, author, chatType, languageName)
     danmaku:SetPoint("TOPLEFT", danmakuContainer, "TOPLEFT", screenWidth, yPos)
     activeDanmakuCount = activeDanmakuCount + 1
 
-    local baseDuration = db.time or 17
+    local baseDuration = db.time or 22
     local totalDistance = screenWidth + textWidth
     local speedMultiplier = 1
     local thresholdWidth = screenWidth * 0.4
@@ -315,7 +323,6 @@ local function NewSubRibbon(key, label, color, baseY)
     text:SetText(label)
     -- 统一成命运抉择的字号，并且不加描边（描边会显得字很粗）
     text:SetFont(text:GetFont(), 14, "")
-    text:SetAlpha(0) -- 默认不显示，悬停才露出来
     btn.label = text
 
     btn:SetScript("OnClick", function()
@@ -325,12 +332,10 @@ local function NewSubRibbon(key, label, color, baseY)
 
     btn:SetScript("OnEnter", function(self)
         self.isHover = true
-        self.label:SetAlpha(1)
         ApplyTabLayout(self)
     end)
     btn:SetScript("OnLeave", function(self)
         self.isHover = false
-        self.label:SetAlpha(0)
         ApplyTabLayout(self)
     end)
 
@@ -510,7 +515,7 @@ paramTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 local sliderSpeed = CreateFrame("Slider", "AP_SpeedSlider", danmakuUpperBox, "OptionsSliderTemplate")
 sliderSpeed:SetPoint("TOPLEFT", danmakuUpperBox, "TOPLEFT", 232, -79)
 sliderSpeed:SetWidth(110)
-sliderSpeed:SetMinMaxValues(5, 30)
+sliderSpeed:SetMinMaxValues(10, 35)
 sliderSpeed:SetValueStep(1)
 sliderSpeed:SetObeyStepOnDrag(true)
 _G[sliderSpeed:GetName() .. "Low"]:SetText(AP_L["DANMAKU_SPEED_FAST"])
