@@ -43,7 +43,7 @@ if not panel then return end
 local FACTION_NAMES = {
     Cenarius   = "塞纳里奥",
     Runetotem  = "符文图腾",
-    Loa        = "洛阿德鲁伊",
+    Loa        = "洛阿祭司",
     Nightclaw  = "夜爪德鲁伊",
 }
 
@@ -646,7 +646,7 @@ local LEVEL_DATA = {
                 alienText = "你触碰图腾时，大地传来了微弱的抗拒。",
             },
             Loa = {
-                title = "洛阿德鲁伊",
+                title = "洛阿祭司",
                 icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
                 text = "你与洛阿签下真名契约，从此你的獠牙将为其而战。",
                 alienText = "洛阿对你发出了警告的低吼。",

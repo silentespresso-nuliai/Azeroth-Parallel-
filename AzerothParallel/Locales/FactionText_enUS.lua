@@ -44,7 +44,7 @@ AP_FactionText.enUS = {
                 .. "The Earth Mother is watching you. Do not let her children bleed in vain.",
         },
         Loa = {
-            name = "Loa Druids",
+            name = "Loa Priests",
             description = "Troll druids draw their power from the loa, above all Gonk, god of the raptor. "
                 .. "Darkspear druids learn the shapes of beasts in the jungle, carrying Gonk's cunning and a "
                 .. "hunter's patience into battle. They do not worship the moon or pray to the Earth Mother; "
