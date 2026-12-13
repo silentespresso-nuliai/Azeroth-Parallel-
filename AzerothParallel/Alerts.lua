@@ -18,14 +18,10 @@ local fadeSeconds = FADE_SECONDS -- 当前淡出时长，由下方滑条同步
 
 -- 每个类别的默认勾选状态。
 -- 高频内容（经验、荣誉、技能）默认关闭，避免刷屏；
--- 物品、金币、掷骰、队长消息等默认打开。玩家可以随时改，存档会记住。
--- 团队警告、系统消息、插件提示、升级不提供开关，永远显示。
+-- 物品等默认打开。玩家可以随时改，存档会记住。
+-- 金币/货币、掷骰开始、掷骰结果、团队警告、队长消息、系统消息、插件提示、升级不提供开关，永远显示。
 local CATEGORY_DEFS = {
     { key = "loot",        label = "ALERT_LOOT",        default = true },
-    { key = "money",       label = "ALERT_MONEY",       default = true },
-    { key = "rollStart",   label = "ALERT_ROLL_START",  default = true },
-    { key = "rollResult",  label = "ALERT_ROLL_RESULT", default = true },
-    { key = "leader",      label = "ALERT_LEADER",      default = true },
     { key = "xp",          label = "ALERT_XP",          default = false },
     { key = "honor",       label = "ALERT_HONOR",       default = false },
     { key = "skill",       label = "ALERT_SKILL",       default = false },
@@ -171,6 +167,14 @@ local function IsMemberStatusText(text)
         or lower:find("is now offline", 1, true) ~= nil
 end
 
+-- 接受任务的系统消息也跳过，不占用左侧提醒
+local function IsQuestAcceptedText(text)
+    if text:find("接受任务", 1, true) or text:find("任务已接受", 1, true) then return true end
+    local lower = text:lower()
+    return lower:find("quest accepted", 1, true) ~= nil
+        or lower:find("accepted quest", 1, true) ~= nil
+end
+
 -- 掷骰结果和外观收藏没有独立事件，只能从系统消息里认关键字。
 -- 中文客户端认「掷」「外观」「收藏」，英文客户端认 roll / appearance / transmog。
 local function IsRollResultText(text)
@@ -286,6 +290,46 @@ local function SaveAlertPosition()
     EnsureAlertDB().alertPos = { x = left - uiLeft, y = bottom - uiBottom }
 end
 
+-- 拖动结束后：重新锚回左下角（保证字号变大时整列向上长），并保存位置。
+local function FinishAlertDrag()
+    alertFrame:StopMovingOrSizing()
+    local left, bottom = alertFrame:GetLeft(), alertFrame:GetBottom()
+    if left and bottom then
+        local uiLeft = UIParent:GetLeft() or 0
+        local uiBottom = UIParent:GetBottom() or 0
+        alertFrame:ClearAllPoints()
+        alertFrame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left - uiLeft, bottom - uiBottom)
+    end
+    SaveAlertPosition()
+end
+
+-- 预览时显示的 Shift 拖动提示，样式和正面形象顶部那条提示一致。
+-- 放在提醒堆下方，可以点住它本身拖动。
+local alertDragHint = CreateFrame("Frame", nil, alertFrame)
+alertDragHint:SetSize(220, 18)
+alertDragHint:SetPoint("TOPLEFT", alertFrame, "BOTTOMLEFT", 0, -22)
+alertDragHint:EnableMouse(true)
+alertDragHint:RegisterForDrag("LeftButton")
+
+local hintBg = alertDragHint:CreateTexture(nil, "BACKGROUND")
+hintBg:SetAllPoints()
+hintBg:SetTexture("Interface\\Buttons\\WHITE8x8")
+hintBg:SetVertexColor(0, 0, 0, 0.55)
+
+local hintText = alertDragHint:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+hintText:SetPoint("CENTER")
+hintText:SetFont(hintText:GetFont(), 11, "")
+hintText:SetTextColor(0.8, 0.8, 0.8)
+hintText:SetShadowColor(0, 0, 0, 0.9)
+hintText:SetShadowOffset(1, -1)
+hintText:SetText(AP_L["EMOTE_DRAG_HINT"])
+
+alertDragHint:SetScript("OnDragStart", function()
+    if IsShiftKeyDown() then alertFrame:StartMoving() end
+end)
+alertDragHint:SetScript("OnDragStop", FinishAlertDrag)
+alertDragHint:Hide()
+
 local function PushPreviewLine()
     previewIndex = previewIndex + 1
     local color = PREVIEW_COLORS[((previewIndex - 1) % #PREVIEW_COLORS) + 1]
@@ -304,6 +348,7 @@ local function EndAlertPreview()
     alertFrame:EnableMouse(false)
     alertFrame:SetScript("OnDragStart", nil)
     alertFrame:SetScript("OnDragStop", nil)
+    alertDragHint:Hide()
     if previewEscFrame and previewEscFrame:IsShown() then
         previewEscFrame:Hide()
     end
@@ -334,18 +379,8 @@ local function StartAlertPreview()
     alertFrame:SetScript("OnDragStart", function(self)
         if IsShiftKeyDown() then self:StartMoving() end
     end)
-    alertFrame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        -- 拖完重新锚回左下角，保证以后字号变大时整列仍然向上长
-        local left, bottom = self:GetLeft(), self:GetBottom()
-        if left and bottom then
-            local uiLeft = UIParent:GetLeft() or 0
-            local uiBottom = UIParent:GetBottom() or 0
-            self:ClearAllPoints()
-            self:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left - uiLeft, bottom - uiBottom)
-        end
-        SaveAlertPosition()
-    end)
+    alertFrame:SetScript("OnDragStop", FinishAlertDrag)
+    alertDragHint:Show()
 
     -- 用 UISpecialFrames 接管 ESC：按一次 ESC 结束预览并回到 AP 主界面
     if not previewEscFrame then
@@ -420,10 +455,10 @@ local alertEvents = CreateFrame("Frame")
 -- 这些事件都是一条消息对应一个类别，直接查表即可。
 local SIMPLE_EVENTS = {
     ["CHAT_MSG_LOOT"]                  = { cat = "loot",        color = COLORS.loot },
-    ["CHAT_MSG_CURRENCY"]              = { cat = "money",       color = COLORS.money },
+    ["CHAT_MSG_CURRENCY"]              = { cat = "money",       color = COLORS.money, always = true },
     ["CHAT_MSG_RAID_WARNING"]          = { cat = "raidWarning", color = COLORS.raidWarning, author = true, always = true },
-    ["CHAT_MSG_RAID_LEADER"]           = { cat = "leader",      color = COLORS.leader,      author = true },
-    ["CHAT_MSG_PARTY_LEADER"]          = { cat = "leader",      color = COLORS.leader,      author = true },
+    ["CHAT_MSG_RAID_LEADER"]           = { cat = "leader",      color = COLORS.leader,      author = true, always = true },
+    ["CHAT_MSG_PARTY_LEADER"]          = { cat = "leader",      color = COLORS.leader,      author = true, always = true },
     ["CHAT_MSG_COMBAT_XP_GAIN"]        = { cat = "xp",          color = COLORS.xp },
     ["CHAT_MSG_COMBAT_HONOR_GAIN"]     = { cat = "honor",       color = COLORS.honor },
     ["CHAT_MSG_COMBAT_FACTION_CHANGE"] = { cat = "reputation",  color = COLORS.reputation },
@@ -441,7 +476,7 @@ alertEvents:SetScript("OnEvent", function(self, event, arg1, arg2)
         lastMoney = money
         if not previous then return end
         local delta = money - previous
-        if delta == 0 or not CanShow() or not IsCategoryOn("money") then return end
+        if delta == 0 or not CanShow() then return end
         local text
         if delta > 0 then
             text = AP_L["ALERT_MONEY_GAIN"]:format(FormatMoney(delta))
@@ -463,31 +498,31 @@ alertEvents:SetScript("OnEvent", function(self, event, arg1, arg2)
     end
 
     if event == "START_LOOT_ROLL" then
-        if IsCategoryOn("rollStart") then
-            local rollId = arg1
-            local rollTime = tonumber(arg2) or 0
-            local link
-            -- 优先拿物品链接；拿不到就退回物品名；再不行显示问号
-            if type(GetLootRollItemLink) == "function" then
-                local ok, itemLink = pcall(GetLootRollItemLink, rollId)
-                if ok then link = itemLink end
-            end
-            if not link and type(GetLootRollItemInfo) == "function" then
-                local ok, itemName = pcall(GetLootRollItemInfo, rollId)
-                if ok then link = itemName end
-            end
-            link = link or "?"
-            PushAlert(AP_L["ALERT_ROLL_STARTED"]:format(link, rollTime), COLORS.rollStart)
+        -- 掷骰开始没有开关，始终显示
+        local rollId = arg1
+        local rollTime = tonumber(arg2) or 0
+        local link
+        -- 优先拿物品链接；拿不到就退回物品名；再不行显示问号
+        if type(GetLootRollItemLink) == "function" then
+            local ok, itemLink = pcall(GetLootRollItemLink, rollId)
+            if ok then link = itemLink end
         end
+        if not link and type(GetLootRollItemInfo) == "function" then
+            local ok, itemName = pcall(GetLootRollItemInfo, rollId)
+            if ok then link = itemName end
+        end
+        link = link or "?"
+        PushAlert(AP_L["ALERT_ROLL_STARTED"]:format(link, rollTime), COLORS.rollStart)
         return
     end
 
     if event == "CHAT_MSG_SYSTEM" then
         if not arg1 or arg1 == "" or IsSecret(arg1) then return end
-        -- 公会成员上下线不显示
-        if IsMemberStatusText(arg1) then return end
+        -- 公会成员上下线、接受任务不显示
+        if IsMemberStatusText(arg1) or IsQuestAcceptedText(arg1) then return end
         if IsRollResultText(arg1) then
-            if IsCategoryOn("rollResult") then PushAlert(arg1, COLORS.rollResult) end
+            -- 掷骰结果没有开关，始终显示
+            PushAlert(arg1, COLORS.rollResult)
         elseif IsAppearanceText(arg1) then
             if IsCategoryOn("appearance") then PushAlert(arg1, COLORS.appearance) end
         else
@@ -584,7 +619,7 @@ if lowerBox then
         return cb
     end
 
-    -- 三列四行，行距 32：和复选框自身高度一致，上下行不会互相压住点击区域。
+    -- 三列三行，行距 32：和复选框自身高度一致，上下行不会互相压住点击区域。
     -- 注意 catKey 要在每轮单独取一次，不能把 def 直接带进 OnClick——
     -- Lua 5.1 的循环变量是共用的，否则点哪个都会写到最后一个类别上。
     local COL_X = { 10, 128, 246 }
@@ -593,7 +628,7 @@ if lowerBox then
         local col = (i - 1) % 3
         local row = math.floor((i - 1) / 3)
         local cb = CreateAlertCheckBox("AP_AlertCB" .. i, lowerBox,
-            COL_X[col + 1], -65 - (row * 32), AP_L[def.label])
+            COL_X[col + 1], -97 - (row * 32), AP_L[def.label])
         cb:SetChecked(EnsureAlertDB().alerts[catKey] and true or false)
         cb:SetScript("OnClick", function(self)
             self:SetChecked(not self.checked)
@@ -605,7 +640,7 @@ if lowerBox then
     -- 消失速度滑条：尺寸和上框「飞行时间 / 字体大小」两个滑条一致（宽 110、12 号字），
     -- 左快右慢，两端标出秒数，控制一行文字淡出要多久（5.5~9 秒）。
     alertFadeSlider = CreateFrame("Slider", "AP_AlertFadeSlider", lowerBox, "OptionsSliderTemplate")
-    alertFadeSlider:SetPoint("TOPLEFT", lowerBox, "TOPLEFT", 232, -25)
+    alertFadeSlider:SetPoint("TOPLEFT", lowerBox, "TOPLEFT", 232, -57)
     alertFadeSlider:SetWidth(110)
     alertFadeSlider:SetMinMaxValues(5.5, 9)
     alertFadeSlider:SetValueStep(0.5)
@@ -668,18 +703,9 @@ end)
 -- 插件自身提示：接到「插件提示」类别
 -- ==========================================
 -- Emotes.lua 的 AP_EmoteUI.Notify 是插件对玩家说话的统一起点（声望、熟练度等）。
--- Alerts.lua 排在 Emotes 之后加载，所以可以在这里包一层：
--- 原来的提示照常显示，同时再往关键信息悬浮窗里追加一条。
+-- 声望和熟练度已经改为直接调用 AP_Alerts.Addon，不再显示在人物卡上方。
 function AP_Alerts.Addon(text, r, g, b)
     if not text or text == "" then return end
     -- 插件提示没有开关，始终显示
     PushAlert(text, { r or 0.55, g or 1.00, b or 0.55 })
-end
-
-if AP_EmoteUI and AP_EmoteUI.Notify then
-    local originalNotify = AP_EmoteUI.Notify
-    AP_EmoteUI.Notify = function(text, r, g, b, fontSize, duration)
-        originalNotify(text, r, g, b, fontSize, duration)
-        AP_Alerts.Addon(text, r, g, b)
-    end
 end

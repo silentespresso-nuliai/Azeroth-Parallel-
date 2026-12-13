@@ -356,10 +356,9 @@ function FlavorManager.AddReputation(amount)
     DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r |cff0070dd" ..
         string.format(AP_L["FLAVOR_MSG_REP_GAIN"], gain, selectedData.name) .. "|r")
     local repMsg = string.format(AP_L["FLAVOR_MSG_REP_GAIN_NOTIFY"], gain, selectedData.name)
-    if AP_EmoteUI and AP_EmoteUI.Notify then
-        AP_EmoteUI.Notify(repMsg, 0, 0.5, 1)
-    else
-        UIErrorsFrame:AddMessage(repMsg, 0, 0.5, 1, 1)
+    -- 声望提示不再显示在人物卡上方，改走左侧关键信息悬浮窗
+    if AP_Alerts and AP_Alerts.Addon then
+        AP_Alerts.Addon(repMsg, 0, 0.5, 1)
     end
 
     if oldTier and newTier and oldTier.level < newTier.level then
@@ -1931,14 +1930,11 @@ profFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
     current = current + 1
     db[term.official] = current
 
-    -- 和流派声望提示同色（蓝），并显示在卡片上方
+    -- 熟练度提示不再显示在人物卡上方，改走左侧关键信息悬浮窗
     local profMsg = string.format(AP_L["FLAVOR_MSG_PROF_UP"],
         term.alias or term.official, current, maxProf)
-    if AP_EmoteUI and AP_EmoteUI.Notify then
-        -- 熟练度提示比声望提示更醒目：颜色更深、字号大一点、停留 4.5 秒
-        AP_EmoteUI.Notify(profMsg, 0, 0.38, 0.78, 17, 4.5)
-    else
-        UIErrorsFrame:AddMessage(profMsg, 0, 0.5, 1, 1)
+    if AP_Alerts and AP_Alerts.Addon then
+        AP_Alerts.Addon(profMsg, 0, 0.38, 0.78)
     end
     QueueSpellBookRefresh()
 end)

@@ -1057,30 +1057,37 @@ modelFrame:SetFrameLevel(5000)
 -- 不要背景：只显示人物，空白区域透明，不会再有黑框/空白问题
 modelFrame:Hide()
 
--- 模型窗口位置存档：Shift 拖动后保存，重载/重新登录后恢复
+-- 模型窗口位置存档：Shift 拖动后保存，重载/重新登录后恢复。
+-- 统一保存“相对屏幕左下角的 x/y”，不再保存相对卡片或各种锚点组合；
+-- 这样无论卡片自己怎么移动，模型都回到同一个绝对位置。
 local function SaveModelPosition()
-    local point, relativeTo, relPoint, x, y = modelFrame:GetPoint()
-    if not point then return end
-    -- relativeTo 为 nil 时表示相对父级（卡片）
-    local relName = "UIParent"
-    if relativeTo == card or relativeTo == nil then relName = "card" end
-    EnsureEmoteDB().modelPos = { point, relName, relPoint, x, y }
+    local left, bottom = modelFrame:GetLeft(), modelFrame:GetBottom()
+    if not left or not bottom then return end
+    local uiLeft = UIParent:GetLeft() or 0
+    local uiBottom = UIParent:GetBottom() or 0
+    local x = left - uiLeft
+    local y = bottom - uiBottom
+    -- 靠近屏幕底部时自动贴底，方便把模型底边和游戏底边对齐
+    if math.abs(y) <= 20 then y = 0 end
+    EnsureEmoteDB().modelPos = { x = x, y = y }
+    -- 立即按修正后的位置重新锚定，不用等重载才看到贴底效果
+    modelFrame:ClearAllPoints()
+    modelFrame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
 end
 
 local function RestoreModelPosition()
     local db = EnsureEmoteDB()
 
-    -- 一次性作废旧版自由位置，改用新的“屏幕左下角 + 约 3cm”默认位置
-    if db.modelPosVersion ~= 1 then
+    -- 版本 2：作废旧版容易漂移的位置，统一改成屏幕左下角坐标
+    if db.modelPosVersion ~= 2 then
         db.modelPos = nil
-        db.modelPosVersion = 1
+        db.modelPosVersion = 2
     end
 
     local pos = db.modelPos
     modelFrame:ClearAllPoints()
-    if pos and pos[1] then
-        local anchor = (pos[2] == "card") and card or UIParent
-        modelFrame:SetPoint(pos[1], anchor, pos[3], pos[4], pos[5])
+    if pos and type(pos.x) == "number" and type(pos.y) == "number" then
+        modelFrame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
     else
         -- 贴图底边紧贴屏幕底部，左侧向右留约 3 厘米。
         -- 按屏幕宽度的 1/16 估算 3cm（常见 16:9 显示器宽度约 48cm），

@@ -165,8 +165,9 @@ local function SetFrameShownSafe(frame, shown)
 end
 
 local function ApplyHideChatFrame(hidden)
+    -- 只隐藏聊天窗口和页签，保留 ChatFrame1EditBox（输入框）：
+    -- 这样聊天记录看不见，但按回车仍然可以正常打字发言。
     SetFrameShownSafe(_G.ChatFrame1, not hidden)
-    SetFrameShownSafe(_G.ChatFrame1EditBox, not hidden)
     SetFrameShownSafe(_G.ChatFrame1Tab, not hidden)
 end
 
@@ -189,6 +190,38 @@ local hideChatEventFrame = CreateFrame("Frame")
 hideChatEventFrame:RegisterEvent("UPDATE_CHAT_WINDOWS")
 hideChatEventFrame:SetScript("OnEvent", function()
     ApplyHideChatFrame(EnsureHideChatSetting().hideChatFrame)
+end)
+
+-- 有些客户端会在收到密语、切地图、按回车等时候自己把聊天框 Show 出来。
+-- 这里从两头堵：
+--   1. hooksecurefunc 监听 Show，一露头就重新藏；
+--   2. 每 0.5 秒兜底检查一次，防止内部 C 代码绕过 Show 钩子。
+local hideHookedFrames = {}
+local function HookHideChatFrame(frame)
+    if not frame or hideHookedFrames[frame] then return end
+    hideHookedFrames[frame] = true
+    pcall(hooksecurefunc, frame, "Show", function(f)
+        if EnsureHideChatSetting().hideChatFrame then
+            pcall(function() f:Hide() end)
+        end
+    end)
+end
+
+local function InstallHideChatHooks()
+    HookHideChatFrame(_G.ChatFrame1)
+    HookHideChatFrame(_G.ChatFrame1Tab)
+end
+InstallHideChatHooks()
+
+hideChatEventFrame:SetScript("OnUpdate", function(self, elapsed)
+    self.hideCheckElapsed = (self.hideCheckElapsed or 0) + elapsed
+    if self.hideCheckElapsed < 0.5 then return end
+    self.hideCheckElapsed = 0
+    if not EnsureHideChatSetting().hideChatFrame then return end
+    local cf = _G.ChatFrame1
+    if cf and cf:IsShown() then SetFrameShownSafe(cf, false) end
+    local tab = _G.ChatFrame1Tab
+    if tab and tab:IsShown() then SetFrameShownSafe(tab, false) end
 end)
 
 -- ==========================================
@@ -450,8 +483,9 @@ channelsTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 local channelsList = {
     { key = "SAY", name = AP_L["DANMAKU_CHANNEL_SAY"] }, { key = "YELL", name = AP_L["DANMAKU_CHANNEL_YELL"] },
     { key = "PARTY", name = AP_L["DANMAKU_CHANNEL_PARTY"] }, { key = "RAID", name = AP_L["DANMAKU_CHANNEL_RAID"] },
-    { key = "CHANNEL", name = AP_L["DANMAKU_CHANNEL_CHANNEL"] }, { key = "WHISPER", name = AP_L["DANMAKU_CHANNEL_WHISPER"] },
-    { key = "GUILD", name = AP_L["DANMAKU_CHANNEL_GUILD"] },
+    -- 「公会」和「频道」上下位置互换
+    { key = "GUILD", name = AP_L["DANMAKU_CHANNEL_GUILD"] }, { key = "WHISPER", name = AP_L["DANMAKU_CHANNEL_WHISPER"] },
+    { key = "CHANNEL", name = AP_L["DANMAKU_CHANNEL_CHANNEL"] },
 }
 
 -- 频道过滤放在左栏：两列四行，字号 13，刚好让出右栏放参数。
@@ -576,6 +610,8 @@ local dmLoginFrame = CreateFrame("Frame")
 dmLoginFrame:RegisterEvent("PLAYER_LOGIN")
 dmLoginFrame:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_LOGIN")
+    -- 登录时再补一次钩子，防止聊天框在文件加载后才创建
+    InstallHideChatHooks()
     local db = EnsureDanmakuSetting()
     local cb = _G.AP_AboutDanmakuToggle
     if cb then cb:SetChecked(db.enabled) end
