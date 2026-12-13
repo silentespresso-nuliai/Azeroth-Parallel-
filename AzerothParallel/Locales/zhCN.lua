@@ -176,6 +176,7 @@ AP_Locales.zhCN = {
     EMOTE_THEME_FOREST = "森林",
     EMOTE_THEME_SHADOW = "幽暗",
     EMOTE_THEME_QUEST = "任务",
+    EMOTE_THEME_TRANSPARENT = "透明",
     EMOTE_CUSTOM_EMOTE = "自定义表情 %d",
     EMOTE_CUSTOM_SAY = "自定义说话 %d",
     EMOTE_SAVE = "保存",

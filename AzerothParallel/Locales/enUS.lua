@@ -175,6 +175,7 @@ AP_Locales.enUS = {
     EMOTE_THEME_FOREST = "Forest",
     EMOTE_THEME_SHADOW = "Shade",
     EMOTE_THEME_QUEST = "Quest",
+    EMOTE_THEME_TRANSPARENT = "Clear",
     EMOTE_CUSTOM_EMOTE = "Custom emote %d",
     EMOTE_CUSTOM_SAY = "Custom say %d",
     EMOTE_SAVE = "Save",

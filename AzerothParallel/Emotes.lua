@@ -401,8 +401,19 @@ local THEMES = {
         pickerText = { 0.28, 0.19, 0.09 },
         light = true,
     },
+    transparent = {
+        -- 透明：卡片本体没有底色和边框，只保留文字、图标和悬停反馈
+        name = AP_L["EMOTE_THEME_TRANSPARENT"],
+        border = { 1.00, 0.85, 0.30 }, frameBorder = { 0, 0, 0 },
+        panelBg = { 0, 0, 0 }, accent = { 1.00, 0.85, 0.30 },
+        buttonBorder = { 1.00, 0.85, 0.30 },
+        bodyBg = { 0, 0, 0, 0 },
+        buttonBg = { 0, 0, 0, 0 },
+        muted = { 0.85, 0.85, 0.85 },
+        clear = true,
+    },
 }
-local THEME_ORDER = { "classic", "faction", "flame", "moonlight", "forest", "shadow", "quest" }
+local THEME_ORDER = { "classic", "faction", "flame", "moonlight", "forest", "shadow", "quest", "transparent" }
 local currentTheme = THEMES.classic
 
 -- 当前角色是否已经有流派身份。
@@ -878,6 +889,16 @@ repGlowPulseFrame:SetScript("OnUpdate", function(self)
 end)
 
 local function UpdateReputationFrame()
+    -- 透明主题：人物卡不要外框和光晕
+    if currentTheme and currentTheme.clear then
+        repArt:Hide()
+        repGlow:Hide()
+        repGlowPulse = false
+        repGlowPulseFrame:Hide()
+        repFrameLevel = nil
+        return
+    end
+
     local level = 1
     if AP_FlavorManager and AP_FlavorManager.GetCurrentFactionData
         and AP_FlavorManager.GetTierInfo then
@@ -1777,6 +1798,7 @@ local miniRow = CreateFrame("Frame", nil, nameplate)
 miniRow:SetSize(MINI_SIZE * 4 + MINI_GAP * 3, MINI_SIZE)
 miniRow:SetPoint("TOP", plateFaction, "BOTTOM", 0, -4)
 
+local miniButtons = {}
 local function MakeMiniButton(index, icon, tooltipText, onClick)
     local btn = CreateFrame("Button", nil, miniRow, "BackdropTemplate")
     btn:SetSize(MINI_SIZE, MINI_SIZE)
@@ -1793,6 +1815,7 @@ local function MakeMiniButton(index, icon, tooltipText, onClick)
 
     btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     btn.tooltipText = tooltipText
+    miniButtons[#miniButtons + 1] = btn
 
     btn:SetScript("OnEnter", function(self)
         self:SetBackdropColor(currentTheme.border[1], currentTheme.border[2], currentTheme.border[3], 0.35)
@@ -1801,7 +1824,7 @@ local function MakeMiniButton(index, icon, tooltipText, onClick)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(0, 0, 0, 0.55)
+        self:SetBackdropColor(0, 0, 0, currentTheme.clear and 0 or 0.55)
         GameTooltip:Hide()
     end)
     btn:SetScript("OnClick", onClick)
@@ -1922,13 +1945,9 @@ end
 UI.RefreshMiniLocks = RefreshMiniLocks
 RefreshMiniLocks()
 
--- 关闭按钮（右上角小叉）
-local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 2, 2)
-close:SetScale(0.75)
-
+-- 表情卡不再提供右上角关闭按钮；需要关闭时用 /ape
+-- 或名牌下方的「表情面板」小图标。
 -- 不注册到 UISpecialFrames：按 ESC 不要关闭这张卡片。
--- 需要关闭时用右上角 ×（只关表情面板）或 /ape（整张卡片一起开关）。
 
 -- 「要说的话」的选择列表在下方才创建，这里先声明一下，
 -- 这样上面的按钮点击时就能引用到它（Lua 的局部变量要先声明后使用）。
@@ -2019,7 +2038,7 @@ for i = 1, #initialEntries do
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function(self)
-        self:SetBackdropBorderColor(currentTheme.buttonBorder[1], currentTheme.buttonBorder[2], currentTheme.buttonBorder[3], 1)
+        self:SetBackdropBorderColor(currentTheme.buttonBorder[1], currentTheme.buttonBorder[2], currentTheme.buttonBorder[3], currentTheme.clear and 0 or 1)
         GameTooltip:Hide()
     end)
 
@@ -2292,6 +2311,7 @@ local function ApplyTheme(themeID)
     themeID = ResolveThemeID(themeID)
     local t = (themeID == "faction" and BuildFactionTheme()) or THEMES[themeID] or THEMES.classic
     currentTheme = t
+    local clear = t.clear and true or false
 
     -- 没有单独配的字段就用深色套装的默认值
     local bodyBg = t.bodyBg or { 0.07, 0.07, 0.08, 0.96 }
@@ -2302,22 +2322,44 @@ local function ApplyTheme(themeID)
     local pickerText = t.pickerText or { 1, 1, 1 }
 
     -- 表情面板
-    frame:SetBackdropColor(bodyBg[1], bodyBg[2], bodyBg[3], bodyBg[4])
-    frame:SetBackdropBorderColor(t.frameBorder[1], t.frameBorder[2], t.frameBorder[3], 1)
+    if clear then
+        frame:SetBackdropColor(0, 0, 0, 0)
+        frame:SetBackdropBorderColor(0, 0, 0, 0)
+    else
+        frame:SetBackdropColor(bodyBg[1], bodyBg[2], bodyBg[3], bodyBg[4])
+        frame:SetBackdropBorderColor(t.frameBorder[1], t.frameBorder[2], t.frameBorder[3], 1)
+    end
 
-    -- 标题牌
-    title:SetBackdropColor(t.panelBg[1], t.panelBg[2], t.panelBg[3], 1)
-    title:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1)
-    titleText:SetTextColor(t.accent[1], t.accent[2], t.accent[3])
+    -- 标题牌：透明主题连「表情动作」四个字一起隐藏
+    if clear then
+        title:SetBackdropColor(0, 0, 0, 0)
+        title:SetBackdropBorderColor(0, 0, 0, 0)
+        titleText:Hide()
+    else
+        title:SetBackdropColor(t.panelBg[1], t.panelBg[2], t.panelBg[3], 1)
+        title:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1)
+        titleText:Show()
+        titleText:SetTextColor(t.accent[1], t.accent[2], t.accent[3])
+    end
 
     -- 名牌
-    nameplate:SetBackdropColor(t.panelBg[1], t.panelBg[2], t.panelBg[3], 0.95)
-    nameplate:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1)
+    if clear then
+        nameplate:SetBackdropColor(0, 0, 0, 0)
+        nameplate:SetBackdropBorderColor(0, 0, 0, 0)
+    else
+        nameplate:SetBackdropColor(t.panelBg[1], t.panelBg[2], t.panelBg[3], 0.95)
+        nameplate:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1)
+    end
     plateName:SetTextColor(t.accent[1], t.accent[2], t.accent[3])
 
     -- 属性条
-    statsBar:SetBackdropColor(bodyBg[1], bodyBg[2], bodyBg[3], bodyBg[4])
-    statsBar:SetBackdropBorderColor(t.frameBorder[1], t.frameBorder[2], t.frameBorder[3], 1)
+    if clear then
+        statsBar:SetBackdropColor(0, 0, 0, 0)
+        statsBar:SetBackdropBorderColor(0, 0, 0, 0)
+    else
+        statsBar:SetBackdropColor(bodyBg[1], bodyBg[2], bodyBg[3], bodyBg[4])
+        statsBar:SetBackdropBorderColor(t.frameBorder[1], t.frameBorder[2], t.frameBorder[3], 1)
+    end
     for _, label in pairs(statLabels) do
         label:SetTextColor(muted[1], muted[2], muted[3])
     end
@@ -2328,7 +2370,14 @@ local function ApplyTheme(themeID)
     -- 图标按钮
     for _, btn in ipairs(buttons) do
         btn:SetBackdropColor(buttonBg[1], buttonBg[2], buttonBg[3], buttonBg[4])
-        btn:SetBackdropBorderColor(t.buttonBorder[1], t.buttonBorder[2], t.buttonBorder[3], 1)
+        btn:SetBackdropBorderColor(t.buttonBorder[1], t.buttonBorder[2], t.buttonBorder[3], clear and 0 or 1)
+    end
+    for _, btn in ipairs(miniButtons) do
+        btn:SetBackdropColor(0, 0, 0, clear and 0 or 0.55)
+    end
+    -- 透明主题：人物卡下面的四个小图标也一起隐藏
+    if miniRow then
+        if clear then miniRow:Hide() else miniRow:Show() end
     end
 
     -- 话术列表
@@ -2340,6 +2389,18 @@ local function ApplyTheme(themeID)
         if row.text then
             row.text:SetTextColor(pickerText[1], pickerText[2], pickerText[3])
         end
+    end
+
+    -- 透明主题：人物卡的声望外框和光晕也一起收起
+    if clear then
+        repArt:Hide()
+        repGlow:Hide()
+        repGlowPulse = false
+        repGlowPulseFrame:Hide()
+        repFrameLevel = nil
+    else
+        repFrameLevel = nil
+        UpdateReputationFrame()
     end
 
     -- 浅色主题下流派颜色要重新压暗，立即刷一下名牌
@@ -2471,10 +2532,12 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
 
     for i, id in ipairs(THEME_ORDER) do
         local btn = CreateFrame("Button", nil, themeRow, "UIPanelButtonTemplate")
-        btn:SetSize(44, 22)
-        -- 第二行：从标题下方左对齐，往右依次排开
-        btn:SetPoint("TOPLEFT", themeRow, "TOPLEFT", (i - 1) * 48, -28)
+        -- 8 个主题一行放得下：宽 40、间距 2
+        btn:SetSize(40, 22)
+        btn:SetPoint("TOPLEFT", themeRow, "TOPLEFT", (i - 1) * 42, -28)
         btn:SetText(THEMES[id].name)
+        local btnFont = btn:GetFontString()
+        if btnFont then btnFont:SetFont(btnFont:GetFont(), 11, "") end
         btn:SetScript("OnClick", function()
             EnsureEmoteDB().theme = id
             ApplyTheme(id)
