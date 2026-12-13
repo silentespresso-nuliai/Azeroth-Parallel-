@@ -38,6 +38,8 @@
 - **语言跟随客户端**：暂不提供游戏内一键切换，跟随客户端语言即可。
 - **排版修复**：修复英文说明与技能列表重叠、属性标签截断等问题。
 - **表情动作**：「最近常用」只收录 5 个自定义槽实际发出的内容；打招呼、呼救、魔法耗尽支持右键快捷动作。
+- **透明风格**：新增「透明」卡片风格，人物卡、属性卡、表情卡、图标按钮和迷你按钮都不再显示底色与边框，标题「表情动作」、声望外框和人物卡下的四个小图标也会隐藏。
+- **关闭按钮**：表情卡右上角的 × 已移除，关闭面板统一用 `/ape`。
 - **界面精简**：「隐藏头衔框边」只在自己主流派时显示。
 
 ### 说明
@@ -61,6 +63,8 @@ The addon now follows your game client language automatically. English clients g
 - **Language auto-detection**: the UI follows the game client; no in-game language toggle yet.
 - **Layout fixes**: fixed overlapping English intro text and truncated stat labels in the Core page.
 - **Emote enhancements**: "Recently Used" only records content actually sent from the 5 custom slots; Hello, Help and Out of Mana support right-click actions.
+- **Transparent style**: new "Clear" card style; the character card, stat bar, emote panel, icon buttons and mini buttons lose their backgrounds and borders, and the "Emotes" title, rank frame and the four mini icons are hidden.
+- **Close button**: the × in the top-right of the emote panel has been removed; use `/ape` to close it.
 - **UI decluttering**: "Hide rank frame" only appears for your primary path.
 
 ### Notes
