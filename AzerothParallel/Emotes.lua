@@ -40,6 +40,13 @@ local PANEL_TITLE = AP_L["SETTINGS_TAB_EMOTE"]
 local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- 末尾 5 个自定义槽：前 2 个用 /e 发自定义表情，后 3 个在说话频道发自定义内容
 local CUSTOM_COUNT = 5
+-- 说话槽的「开箱默认文案」：第一次见到这个槽时自动填进去，玩家可以随手删掉或改成自己的话。
+-- 只有槽位从没被创建过才会填；玩家保存过（哪怕是保存成空白）之后就不会再自动恢复。
+-- 键是槽位编号：3 = 自定义说话 1，4 = 自定义说话 2。
+local CUSTOM_DEFAULT_TEXT = {
+    [3] = "【艾泽拉斯平行宇宙】插件已上架CurseForge和各大平台，欢迎搜索实装！",
+    [4] = "插件分享【艾泽拉斯平行宇宙】聊天内容弹幕化 角色扮演性格加点 命运抉择 核心技能特效 职业流派 只有你想不到 欢迎搜索体验",
+}
 local RP_PREFIX = AP_UseEnglish and "[RP] " or "【RP】" -- 所有「说出来」的话前面都会带上这个标记
 
 -- ---------- 预设话术（「要说的话」里可选的内容，想加就往里添） ----------
@@ -499,7 +506,15 @@ end
 function GetCustomConfig(i)
     local db = EnsureEmoteDB()
     db.custom = db.custom or {}
-    db.custom[i] = db.custom[i] or {}
+    -- 槽位第一次出现时，如果是说话槽，就顺手放进默认推广文案。
+    -- 注意判断的是「表不存在」，不是「内容为空」：玩家删空后保存，表还在，不会又被填回来。
+    if not db.custom[i] then
+        db.custom[i] = {}
+        local defaultText = CUSTOM_DEFAULT_TEXT[i]
+        if defaultText then
+            db.custom[i].text = defaultText
+        end
+    end
     return db.custom[i]
 end
 
@@ -2078,6 +2093,90 @@ for i = 1, #initialEntries do
 end
 
 -- ==========================================
+-- 透明主题专用的聊天框开关（悬浮在面板左侧外）
+-- ==========================================
+-- 位置：「要说的话」左边一格，间距和图标之间的间距完全一样。
+-- 因为第一格已经贴着面板左边缘，所以这个按钮整个挂在面板外面，
+-- 透明主题本身没有底色和边框，看起来就像一枚悬浮小图标。
+-- 显隐由 ApplyTheme 控制，只在透明主题下出现；点击效果和设定页「隐藏聊天框」开关一致。
+local chatToggleBtn = CreateFrame("Button", "AP_EmoteChatToggle", frame, "BackdropTemplate")
+chatToggleBtn:SetSize(BTN_SIZE, BTN_SIZE)
+chatToggleBtn:SetPoint("TOPLEFT", frame, "TOPLEFT",
+    PAD - BTN_SIZE - BTN_GAP, -(PAD + TITLE_AREA - 8))
+chatToggleBtn:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    edgeSize = 10,
+    insets = { left = 2, right = 2, top = 2, bottom = 2 },
+})
+chatToggleBtn:SetBackdropColor(0, 0, 0, 0)
+chatToggleBtn:SetBackdropBorderColor(0, 0, 0, 0)
+chatToggleBtn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+
+local chatToggleIcon = chatToggleBtn:CreateTexture(nil, "ARTWORK")
+chatToggleIcon:SetPoint("TOPLEFT", 4, -4)
+chatToggleIcon:SetPoint("BOTTOMRIGHT", -4, 4)
+-- 两套图标随状态切换：睁眼 = 聊天框显示中，暗眼 = 聊天框已隐藏。
+-- 这种「眼睛开关」一眼就能看出点下去是显示还是隐藏。
+chatToggleIcon:SetTexture("Interface\\Icons\\INV_Misc_Eye_01")
+chatToggleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+chatToggleBtn.icon = chatToggleIcon
+chatToggleBtn:Hide()
+
+-- 读聊天框当前是不是藏起来了。存档由 Danmaku.lua 的隐藏聊天框开关维护。
+local function IsChatFrameHidden()
+    local db = AP_DB and AP_DB.danmaku
+    return db and db.hideChatFrame == true
+end
+
+-- 按状态刷新图标：图标本身就是状态指示，睁眼表示聊天框可见，暗眼表示已隐藏。
+local function RefreshChatToggle()
+    local hidden = IsChatFrameHidden()
+    chatToggleIcon:SetTexture(hidden
+        and "Interface\\Icons\\Spell_Shadow_EvilEye"
+        or "Interface\\Icons\\INV_Misc_Eye_01")
+    chatToggleIcon:SetDesaturated(false)
+    -- 隐藏状态稍微压暗一点，和「显示中」区分开
+    chatToggleIcon:SetAlpha(hidden and 0.75 or 1)
+end
+
+chatToggleBtn:SetScript("OnClick", function()
+    -- 直接调用 Danmaku.lua 提供的统一入口：它会写存档、同步设定页勾选、真正隐藏/显示聊天框。
+    if AP_SetHideChatFrame then
+        AP_SetHideChatFrame(not IsChatFrameHidden())
+        RefreshChatToggle()
+        -- 切换后给一句屏幕提示。用 UIErrorsFrame（屏幕中上方的信息提示条），
+        -- 因为聊天框被藏起来时，写在聊天框里的字玩家根本看不到。
+        if UIErrorsFrame then
+            local msg = IsChatFrameHidden() and AP_L["EMOTE_CHAT_MSG_HIDDEN"] or AP_L["EMOTE_CHAT_MSG_SHOWN"]
+            UIErrorsFrame:AddMessage(msg, 1, 0.82, 0, 1)
+        end
+    end
+end)
+
+chatToggleBtn:SetScript("OnEnter", function(self)
+    RefreshChatToggle()
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:AddLine(AP_L["EMOTE_CHAT_TOGGLE"], 1, 0.85, 0.3)
+    GameTooltip:AddLine(IsChatFrameHidden() and AP_L["EMOTE_CHAT_HIDDEN"] or AP_L["EMOTE_CHAT_SHOWN"],
+        IsChatFrameHidden() and 0.7 or 0.45, IsChatFrameHidden() and 0.7 or 0.95, 0.45, true)
+    GameTooltip:AddLine(AP_L["EMOTE_CHAT_TOGGLE_DESC"], 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+chatToggleBtn:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
+-- 设定页的开关也可能改动聊天框状态，这里每 0.5 秒对一次图标，保证两边始终一致。
+local chatToggleElapsed = 0
+chatToggleBtn:SetScript("OnUpdate", function(_, elapsed)
+    chatToggleElapsed = chatToggleElapsed + elapsed
+    if chatToggleElapsed < 0.5 then return end
+    chatToggleElapsed = 0
+    RefreshChatToggle()
+end)
+
+-- ==========================================
 -- 选择列表（「要说的话」和「最近常用」共用，点第 1 / 第 2 个按钮时弹出）
 -- ==========================================
 local PICKER_W = 360
@@ -2372,6 +2471,11 @@ local function ApplyTheme(themeID)
     -- 透明主题：人物卡下面的四个小图标也一起隐藏
     if miniRow then
         if clear then miniRow:Hide() else miniRow:Show() end
+    end
+    -- 透明主题专用的聊天框开关：只有透明主题才露出来，其他主题保持隐藏
+    if chatToggleBtn then
+        chatToggleBtn:SetShown(clear)
+        if clear then RefreshChatToggle() end
     end
 
     -- 话术列表
