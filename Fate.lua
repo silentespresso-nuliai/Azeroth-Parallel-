@@ -43,7 +43,7 @@ if not panel then return end
 local FACTION_NAMES = {
     Cenarius   = "塞纳里奥",
     Runetotem  = "符文图腾",
-    Loa        = "洛阿德鲁伊",
+    Loa        = "洛阿祭司",
     Nightclaw  = "夜爪德鲁伊",
 }
 
@@ -646,7 +646,7 @@ local LEVEL_DATA = {
                 alienText = "你触碰图腾时，大地传来了微弱的抗拒。",
             },
             Loa = {
-                title = "洛阿德鲁伊",
+                title = "洛阿祭司",
                 icon = "Interface\\Icons\\INV_Weapon_ShortBlade_05",
                 text = "你与洛阿签下真名契约，从此你的獠牙将为其而战。",
                 alienText = "洛阿对你发出了警告的低吼。",
@@ -3641,18 +3641,6 @@ local function IsFateSupported()
     return GetClassConfig() ~= nil
 end
 
--- 当前流派的称谓等级（1~10）；18、19 级抉择要求超过 3 级。
-local function GetFactionTierLevel()
-    if not (AP_FlavorManager and AP_FlavorManager.GetCurrentFactionData
-        and AP_FlavorManager.GetTierInfo) then
-        return 0
-    end
-    local data = AP_FlavorManager.GetCurrentFactionData()
-    if not data then return 0 end
-    local tier = AP_FlavorManager.GetTierInfo(data)
-    return tier and tier.level or 0
-end
-
 -- 神器属性汇总：8、9 级是主属性，11、12、16~19 是副属性。
 -- 20 级奇遇后，主属性各再 +5，其他属性各 +1。
 local MAIN_ATTR_LEVELS = { 8, 9 }
@@ -4288,41 +4276,131 @@ local FATE_FACTION_ORDER_TAG = {
 -- 九宫格文案：name 是阵营全名，title 是框里显示的短称号。
 -- color 同时用于框体描边和文字；desc 是鼠标提示里的解释，rp 是举例。
 local FATE_ALIGNMENTS = {
-    LG = { name = "守序善良", title = "正道的光",
+    LG = { name = "守序善良", title = "盲信之盾",
            color = { 0.72, 0.55, 0.16 },
            desc = "你相信荣誉、誓言与秩序能让世界变好。保护弱者在你眼里是义务，不是可选项。",
+           chronicle = [[在那个瘟疫与泥泞交织的灾厄纪元，秩序是唯一尚未崩塌的信仰。
+{Player} 将古老的教条刻入骨髓，视律法为神明降下的冰冷锁链。
+{Player} 身披生锈的甲胄，行走在疯癫与绝望的荒原，将庇护弱者视为必须用血偿还的债务。
+为了维系那可悲的正义，{Player} 甚至不惜将刀刃对准本该拯救的同胞。
+{Player} 早已遗忘仁慈的真正含义，只知道用绝对盲从的牺牲，去填补这千疮百孔的世界。
+泥沼中燃尽的残烛，以近乎残忍的执念，徒劳地对抗着无穷无尽的无序深渊。
+圣火燃烧，审判异端，哪怕被灼伤的永远是自己干瘪的双手。
+绝不妥协，绝不宽恕，因为哪怕是一丝怜悯，都足以让整个王国倾覆。
+{Player} 所行的义，是一座用无数白骨砌成的冰冷高塔。
+愿那残缺的虚空中，能看见这面无坚不摧的盲信之盾。]],
            rp = "圣武士、白银之手、烈日行者" },
-    NG = { name = "中立善良", title = "和平主义者",
+    NG = { name = "中立善良", title = "腐土中的悲悯",
            color = { 0.28, 0.55, 0.28 },
            desc = "你愿意帮人，但不想被规矩或阵营绑住。尽力而为，也量力而行。",
+           chronicle = [[没有法典的约束，也缺乏颠覆一切的疯狂，只是在腐烂的大地上蹒跚前行。
+{Player} 倾听病态生灵的微弱喘息，医治那些被权贵抛弃的伤者。
+不加入任何狂热的教派，也不高举正义的战旗。
+{Player} 深知这些受助的生命终将再次化作泥土，但这不妨碍此刻的施救。
+这是一种没有颂歌的善举，如同荒野中无人问津的野草。
+在无尽的瘟疫中，{Player} 只将一口干净的清水递给濒死之人。
+不为了虚无的神明，只为了残存于血肉中的一丝本能。
+{Player} 游荡在黑白交界之地，任由污泥染满衣摆。
+在吃人的黑夜里，点燃一盏随时会被风吹灭的微弱孤灯。
+这就是 {Player} 对抗这荒谬世界的唯一方式。]],
            rp = "好医生、向导、圣光牧师、塞纳里奥" },
-    CG = { name = "混乱善良", title = "侠盗",
+    CG = { name = "混乱善良", title = "断头台的野狗",
            color = { 0.20, 0.52, 0.42 },
            desc = "你乐于助人，却从不按套路出牌。规矩只守你心里那一条。",
+           chronicle = [[法度与王权早已腐烂生蛆，而 {Player} 选择了用屠刀回应这堕落的时代。
+{Player} 不遵循任何章程，只听从粗鄙而暴烈的良知。
+游走于绞刑架与贫民窟之间，将贵族的头颅割下喂给野狗。
+那些被称为“正义”的教条，在 {Player} 眼中不过是压迫者的遮羞布。
+手段残忍且暴虐，却让弱者在阴沟里得以苟延残喘。
+{Player} 是教廷通缉名单上的恶徒，却是荒野中被诅咒者唯一的救赎。
+不祈求宽恕，也不在乎灵魂的救赎，只是用鲜血去涂抹这荒谬的世道。
+规矩只守心里那一条，而那条规矩往往沾满鲜血。
+在无序的狂潮中，{Player} 是一把不受控制的利刃，专刺向高塔上的伪善者。
+直到流尽最后一滴血，这荒诞的正义才算终结。]],
            rp = "游侠、独行誓者、夜爪德鲁伊" },
-    LN = { name = "守序中立", title = "规则机器",
+    LN = { name = "守序中立", title = "冰冷的提线人",
            color = { 0.26, 0.42, 0.70 },
            desc = "你只认合同、军规和流程。对错先放一边，程序必须走完。",
+           chronicle = [[既然世界注定走向毁灭，那不如让所有事物都在条理与契约中运转。
+{Player} 不关心善恶，只关注一切是否合乎规章制度的运转。
+生与死在 {Player} 眼中不过是羊皮纸上的数据，签字、盖章，然后执行。
+在灾厄的狂潮中，{Player} 是那座最严密、也最死气沉沉的堡垒。
+从不被情感左右，哪怕面对至亲的求救，只要不符合流程，也会被冷酷地拒之门外。
+{Player} 是维系这个疯狂世界最后一丝理智的齿轮，即便这齿轮早已锈迹斑斑。
+用冰冷的锁链将所有不可控的因素束缚。
+无需赞美，也拒绝怜悯，只有绝对理性的契约，才是不朽的基石。
+{Player} 永远站在风暴之外，冷眼旁观着时代的倾覆。
+规矩必须走完，哪怕代价是整个世界。]],
            rp = "军情七处、肯瑞托学者、哨兵" },
-    NN = { name = "绝对中立", title = "乐子人",
+    NN = { name = "绝对中立", title = "荒野的枯木",
            color = { 0.42, 0.40, 0.36 },
            desc = "四维越平衡，你越懒得站队。事不关己，高高挂起；打工而已，别太认真。",
+           chronicle = [[火焰席卷了村庄，神明在云端发出咆哮，而 {Player} 只是在角落静静地看着。
+不加入任何阵营的狂欢，也不为任何一方的陨落而悲泣。
+{Player} 如同荒野中一棵枯死的树，既不为旅人遮阴，也不阻挡风暴的降临。
+万物皆有其生灭的规律，{Player} 只是这条大河中随波逐流的一粒沙。
+没有信仰，没有誓言，只有本能的呼吸与存活。
+无论是教廷的钟声还是邪教徒的嘶吼，都无法在 {Player} 枯竭的眼眸中激起半点涟漪。
+在这个疯狂的纪元，不参与，便是最大的抗争。
+{Player} 不在乎历史的车轮碾向何方，只在乎今晚能否有避雨之所。
+天地不仁，而 {Player} 只是顺应这残酷的自然法则。
+在无尽的轮回中，化作最无情、也最自由的尘埃。]],
            rp = "大地之环、自由佣兵、雇佣兵法师" },
-    CN = { name = "混乱中立", title = "海盗",
+    CN = { name = "混乱中立", title = "瘟疫中的赌徒",
            color = { 0.52, 0.35, 0.68 },
            desc = "运气和狡诈是你的航海图。天下越乱，你越有活路。",
+           chronicle = [[没有什么是永恒的，除了变化本身与未知的死亡。
+{Player} 将命运掷向那盘满是鲜血的骰子，赌注是自己的性命。
+不服从教条的束缚，也不屑于道德的定义。
+{Player} 在废墟中搜寻财富，在乱军之中寻找生机。
+无论神明的教条还是恶魔的契约，在 {Player} 眼中都不如一枚金币来得真实。
+在混乱的秩序中如鱼得水，用狡诈和运气骗过死神一次又一次的收割。
+{Player} 是一团无法被定义的火焰，谁试图掌控，便会被灼伤。
+在这个烂透了的世道，只有自己的直觉和好运才是真实的存在。
+踩着别人的尸体向上爬，或者被别人踩在脚下。
+{Player} 的航海图上，没有港湾，只有下一场风暴。]],
            rp = "血帆海盗、酒馆打手、流浪奥术师" },
-    LE = { name = "守序邪恶", title = "有纪律的坏",
+    LE = { name = "守序邪恶", title = "镀金的刽子手",
            color = { 0.52, 0.12, 0.10 },
            desc = "你坏得很有条理：有编制、有章程、有自己的规矩。为了力量，灵魂也可以开发票。",
+           chronicle = [[鲜血灌溉了权力的根基，而 {Player} 正是那个手握灌溉权的执权者。
+用最严苛的律法、最冠冕堂皇的教义，将勒索与压榨粉饰为神圣的职责。
+{Player} 是腐败的当权者，用编制与章程，把整个世界变成一个巨大的屠宰场。
+不为此感到愧疚，因为所有的牺牲都是为了维持那高贵的秩序。
+哪怕灵魂被邪能污染，只要能将利益最大化，也会毫不犹豫地与深渊交易。
+{Player} 的辞典里没有仁慈，只有等价交换与铁血手腕。
+在尸骨堆砌的王座上，审视着那些在泥潭中挣扎的卑微蝼蚁。
+制定规则的人，永远享受规则带来的献祭。
+{Player} 的坏是有条理的，是有编制的，是连深渊都惊叹的严谨。
+用最体面的方式，收割最无辜的灵魂。]],
            rp = "暗影议会、军团信徒" },
-    NE = { name = "中立邪恶", title = "自私自利",
+    NE = { name = "中立邪恶", title = "食腐的鬣狗",
            color = { 0.42, 0.16, 0.40 },
            desc = "你没有立场，只有报价。钱给够，什么都干；良心？那是什么价位？",
+           chronicle = [[当火焰吞噬房屋时，{Player} 只想从灰烬中刨出未燃尽的金币。
+没有阵营，没有信仰，只有一张冷酷的价目表。
+他人眼中的灾难，是 {Player} 眼中绝佳的商机；他人的绝望，是谈判的筹码。
+只要报酬足够丰厚，无论是拯救无辜的孩童，还是割断恩人的咽喉，都可以毫不犹豫地执行。
+在这片尸体堆积的荒野上，{Player} 就像一只嗅着血腥味而行的食腐鬣狗。
+世人的咒骂犹如风过耳畔，毕竟在这个地狱里，善良换不来一块发霉的面包。
+{Player} 的刀刃永远指向利益最丰厚的那一边。
+不关心恶魔的阴谋，也不在乎王国的覆灭，只关心自己的口袋。
+将最后一点活人的体面，踩在泥泞的靴子底下。
+在绝对的自私中，{Player} 活得比任何人都长久。]],
            rp = "死灵法师、魅魔常客、遗忘之影" },
-    CE = { name = "混乱邪恶", title = "纯粹的疯子",
+    CE = { name = "混乱邪恶", title = "剥皮者的狂欢",
            color = { 0.62, 0.08, 0.08 },
            desc = "规则、承诺、人命，在你眼里都不值一提。你不是不在乎后果，你根本不等后果。",
+           chronicle = [[星辰在头顶碎裂，规则在脚下崩塌，而 {Player} 在这乱世中纵情狂舞。
+没有理由，没有目的，仅仅是为了将一切美好撕成碎片而行动。
+{Player} 不制定任何计划，因为心中那团狂暴的业火足以将眼前所有的生命烧成灰烬。
+当浓雾遮蔽理智时，对鲜血的渴望将驱使 {Player} 去收割一切能呼吸的活物。
+屠戮、剥皮、燃烧，如同深渊中爬出的邪魔，用最残忍的手段去嘲弄文明与良知。
+没人能预言 {Player} 会在这片大地上留下怎样的悲惨印记。
+规则、承诺、人命，皆如草芥般微不足道。
+{Player} 不在乎后果，因为根本不等后果发生，一切便已化为火海。
+在毁灭的盛宴中，仅有那癫狂的尖笑，在死寂的废墟上空回荡。
+世界本就是一场充满血肉的荒诞剧，而 {Player} 只是扯断了最后的提线。]],
            rp = "无耻混蛋、巫毒祭司" },
 }
 
@@ -4818,7 +4896,8 @@ weaponPageTitle:SetPoint("TOP", leftPage, "TOP", 0, -32)
 ;(function()
 local weaponQuestPage = panel.RightPage
 local weaponQuestPageTitle = weaponQuestPage:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-weaponQuestPageTitle:SetPoint("TOP", weaponQuestPage, "TOP", 0, -24)
+-- 与左页「灵魂武器」标题同一水平线；水平对齐到任务条中心（任务条左边缘 2、宽 370）
+weaponQuestPageTitle:SetPoint("TOP", weaponQuestPage, "TOP", -13, -32)
 weaponQuestPageTitle:SetFont(weaponQuestPageTitle:GetFont(), 22, "OUTLINE")
 AP_Theme.Paint(weaponQuestPageTitle, "accent")
 weaponQuestPageTitle:SetText("任务一览")
@@ -4826,8 +4905,8 @@ weaponQuestPageTitle:Hide()
 
 -- 任务条目：图标 + 标题/描述 + 进度条 + 右侧按钮
 local weaponQuestRow = CreateFrame("Frame", nil, weaponQuestPage, "BackdropTemplate")
-weaponQuestRow:SetSize(380, 104)
-weaponQuestRow:SetPoint("TOP", weaponQuestPage, "TOP", -10, -64)
+weaponQuestRow:SetSize(370, 90)
+weaponQuestRow:SetPoint("TOPLEFT", weaponQuestPage, "TOPLEFT", 2, -64)
 weaponQuestRow:SetBackdrop({
     bgFile = "Interface\\Buttons\\WHITE8x8",
     edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -4871,7 +4950,7 @@ AP_Theme.Paint(weaponQuestRowDesc, "inkSoft")
 weaponQuestRowDesc:SetText("击杀 100 个绿色难度以上的敌人。")
 
 local weaponQuestRowBar = CreateFrame("StatusBar", nil, weaponQuestRow, "BackdropTemplate")
-weaponQuestRowBar:SetSize(150, 12)
+weaponQuestRowBar:SetSize(110, 12)
 weaponQuestRowBar:SetPoint("TOPLEFT", weaponQuestRowDesc, "BOTTOMLEFT", 0, -8)
 weaponQuestRowBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
 weaponQuestRowBar:SetStatusBarColor(0.32, 0.68, 0.32)
@@ -4901,9 +4980,11 @@ weaponQuestRowBtn:SetScript("OnClick", function()
     elseif wa.stage == "kill" then
         local kills = wa.kills or 0
         local needed = wa.needed or 100
+        local msg = string.format("武器觉醒：击杀 %d / %d", kills, needed)
         if UIErrorsFrame then
-            UIErrorsFrame:AddMessage(string.format("武器觉醒：击杀 %d / %d", kills, needed), 0.8, 0.9, 1)
+            UIErrorsFrame:AddMessage(msg, 0.8, 0.9, 1)
         end
+        if AP_Alerts and AP_Alerts.Addon then AP_Alerts.Addon(msg, 0.8, 0.9, 1) end
     end
 end)
 -- 完成后的圆印章
@@ -5528,7 +5609,7 @@ local ATTR_FLAVOR = {
 -- 提前声明：RefreshChoiceBoxes 也要用它决定 D&D 阵营框是否显示。
 local historyMode = false
 
-local ROW_W, ROW_H, ROW_GAP = 126, 26, 6
+local ROW_W, ROW_H, ROW_GAP = 116, 26, 6
 local ROW_X, ROW_Y = 244, -48
 local RADAR_SIZE = 232
 local RADAR_X, RADAR_Y = 4, -58
@@ -5550,8 +5631,8 @@ local function NewFateRow(index, color)
         edgeSize = 8,
         insets = { left = 2, right = 2, top = 2, bottom = 2 },
     })
-    -- 五个条目统一用和左侧雷达图一致的米白底
-    row:SetBackdropColor(0.96, 0.88, 0.66, 0.95)
+    -- 五个条目统一去掉米白底，只留边框和文字，让书页透出来
+    row:SetBackdropColor(0.96, 0.88, 0.66, 0)
     row:SetBackdropBorderColor(color[1], color[2], color[3], 1)
     row.color = color
     return row
@@ -5568,7 +5649,8 @@ local rowColors = {
 local TRAIT_GOLD = { 1, 0.90, 0.30 }
 local traitRow = NewFateRow(1, TRAIT_GOLD)
 local traitText = traitRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-traitText:SetPoint("LEFT", 4, 0)
+traitText:SetPoint("CENTER")
+traitText:SetJustifyH("CENTER")
 traitText:SetFont(traitText:GetFont(), 13, "")
 traitText:SetTextColor(TRAIT_GOLD[1], TRAIT_GOLD[2], TRAIT_GOLD[3])
 traitText:SetText("命中注定")
@@ -5677,8 +5759,8 @@ fateRows[1] = traitRow
 for i = 1, 3 do
     local row = NewFateRow(i + 1, rowColors[i])
     local value = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    value:SetPoint("LEFT", 4, 0)
-    value:SetJustifyH("LEFT")
+    value:SetPoint("CENTER")
+    value:SetJustifyH("CENTER")
     value:SetWordWrap(false)
     value:SetFont(value:GetFont(), 13, "")
     value:SetTextColor(rowColors[i][1], rowColors[i][2], rowColors[i][3])
@@ -5708,7 +5790,8 @@ end
 -- 第五行：主属性称号（只显示称号）
 local mainRow = NewFateRow(5, AP_Theme.accent)
 local mainTitle = mainRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-mainTitle:SetPoint("LEFT", 4, 0)
+mainTitle:SetPoint("CENTER")
+mainTitle:SetJustifyH("CENTER")
 mainTitle:SetFont(mainTitle:GetFont(), 13, "")
 mainTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 mainRow.title = mainTitle
@@ -5741,7 +5824,8 @@ fateRows[5] = mainRow
 -- 框内显示短称号（如“纯粹的疯子”），鼠标提示显示阵营全名和解释。
 local alignRow = NewFateRow(6, { 0.42, 0.40, 0.36 })
 local alignTitle = alignRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-alignTitle:SetPoint("LEFT", 4, 0)
+alignTitle:SetPoint("CENTER")
+alignTitle:SetJustifyH("CENTER")
 alignTitle:SetFont(alignTitle:GetFont(), 13, "")
 alignTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
 alignRow.title = alignTitle
@@ -5773,7 +5857,8 @@ fateRows[6] = alignRow
 -- 第七行：第二次命中注定（第 40 年抉择完成后出现）
 local secondTraitRow = NewFateRow(7, TRAIT_GOLD)
 local secondTraitText = secondTraitRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-secondTraitText:SetPoint("LEFT", 4, 0)
+secondTraitText:SetPoint("CENTER")
+secondTraitText:SetJustifyH("CENTER")
 secondTraitText:SetFont(secondTraitText:GetFont(), 13, "")
 secondTraitRow.title = secondTraitText
 secondTraitText:SetText("逆天改命")
@@ -5799,6 +5884,12 @@ function AP_RefreshSecondTraitBox()
     local unlocked = AP_DB and AP_DB.fate and AP_DB.fate.choices
         and AP_DB.fate.choices[40]
     if not unlocked then
+        secondTraitRow:Hide()
+        secondTraitPulse:Hide()
+        return
+    end
+    -- 看抉择履历时人物面板整体收起，逆天改命框也不能再被刷新顶出来
+    if historyMode then
         secondTraitRow:Hide()
         secondTraitPulse:Hide()
         return
@@ -5955,6 +6046,53 @@ radar:SetScript("OnEnter", function(self)
 end)
 radar:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+-- ---------- 人物志：右页下方，由抉择、四维和资质拼成的角色小传 ----------
+-- 风格偏黑暗奇幻：短句、少形容词，强调活下来、代价和立场。
+-- 只读现有存档拼文本，不额外存任何东西；数据一变，下次刷新自动重写。
+local chronicleFrame = CreateFrame("Frame", nil, rightPage)
+chronicleFrame:SetSize(336, 220)
+chronicleFrame:SetPoint("TOPLEFT", rightPage, "TOPLEFT", 32, -292)
+
+local chronicleTitle = chronicleFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+chronicleTitle:SetPoint("TOPLEFT", 0, 0)
+chronicleTitle:SetFont(chronicleTitle:GetFont(), 12, "")
+chronicleTitle:SetTextColor(AP_Theme.accent[1], AP_Theme.accent[2], AP_Theme.accent[3])
+chronicleTitle:SetText("人物志")
+
+local chronicleText = chronicleFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+chronicleText:SetPoint("TOPLEFT", chronicleTitle, "BOTTOMLEFT", 0, -6)
+chronicleText:SetWidth(336)
+chronicleText:SetJustifyH("LEFT")
+chronicleText:SetSpacing(3)
+chronicleText:SetFont(chronicleText:GetFont(), 9, "")
+chronicleText:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
+
+-- 人物志只使用当前 D&D 阵营的长文案；{Player} 显示前替换成角色名。
+local function FillChronicleName(text)
+    local name = AP_DB.flavor and AP_DB.flavor.customName
+    if not name or name == "" then name = UnitName("player") or "你" end
+    -- 用函数替换，避免名字里的 % 被当成 gsub 的转义符
+    return (text:gsub("{Player}", function() return name end))
+end
+
+local function BuildChronicle(alignKey)
+    local info = alignKey and FATE_ALIGNMENTS[alignKey]
+    if info and info.chronicle then
+        return FillChronicleName(info.chronicle)
+    end
+    return "你的阵营还没有显形。等走过第三十年，这页会自己写下答案。"
+end
+
+local function RefreshChronicle(alignKey)
+    -- 英文客户端暂时不显示这页中文小传；看履历时也一起收起
+    if AP_UseEnglish or historyMode then
+        chronicleFrame:Hide()
+        return
+    end
+    chronicleText:SetText(BuildChronicle(alignKey))
+    chronicleFrame:Show()
+end
+
 -- 刷新雷达与右侧条目
 local function RefreshChoiceBoxes()
     EnsureFateDB()
@@ -6000,17 +6138,17 @@ local function RefreshChoiceBoxes()
         alignRow:Hide()
     end
 
-    -- 雷达数值
-    local scaleMax = 10
+    -- 雷达数值：按固定满格值缩放，不再用“当前最高项”拉满。
+    -- 以前最高项永远顶到边缘，属性才 20 左右看起来就快满了。
+    local RADAR_MAX = 50
     for _, name in ipairs(ATTR_ORDER) do
-        local v = math.max(0, totals[name] or 0)
         radarValues[name] = totals[name] or 0
-        if v > scaleMax then scaleMax = v end
     end
 
     local d = {}
     for _, name in ipairs(ATTR_ORDER) do
-        d[name] = math.max(1, RR * math.max(0, radarValues[name]) / scaleMax)
+        local v = math.min(math.max(0, radarValues[name]), RADAR_MAX)
+        d[name] = math.max(1, RR * v / RADAR_MAX)
     end
     local right, left, top, bottom = d["魅力"], d["狡诈"], d["幸运"], d["勇猛"]
 
@@ -6059,6 +6197,9 @@ local function RefreshChoiceBoxes()
     -- 第二命中注定框：第 40 年抉择完成后才出现
     if AP_RefreshSecondTraitBox then AP_RefreshSecondTraitBox() end
 
+    -- 人物志：只显示当前 D&D 阵营的长文案
+    RefreshChronicle(alignRow.alignKey)
+
     -- 四维变化会改变九宫格阵营，书页主题跟着一起换。
     AP_SyncAlignmentTheme(totals)
 end
@@ -6093,6 +6234,7 @@ local function SetHistoryMode(on)
     historyMode = on and true or false
     if historyMode then
         radar:Hide()
+        chronicleFrame:Hide()
         for i = 1, 6 do
             if fateRows[i] then fateRows[i]:Hide() end
         end
@@ -6191,13 +6333,11 @@ local function GetPendingLevel()
     if IsBroken() then return nil end
     local playerLevel = UnitLevel("player") or 1
     local best = nil
-    local tierLevel = GetFactionTierLevel()
     for level in pairs(C.levels) do
         -- 第十年只要武器已经获得，就不再要求重做
         local done = AP_DB.fate.choices[level] or (level == 10 and AP_DB.fate.weapon)
-        -- 18、19 级还要求流派称谓达到 4 级
-        local tierOk = (level ~= 18 and level ~= 19) or tierLevel > 3
-        if level <= playerLevel and tierOk and not done then
+        -- 出现条件只看等级：到达对应等级、且还没选过，就进入待选
+        if level <= playerLevel and not done then
             if not best or level < best then best = level end
         end
     end
@@ -6668,6 +6808,14 @@ local function CommitChoice(level)
         AP_DB.fate.factionChosen = true
         AP_DB.fate.alienFaction = opt.alien and chosen or nil
         if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
+        -- 第一次拥有流派：卡片风格如果还没手动改过，会自动切到「流派」色
+        if AP_EmoteUI and AP_EmoteUI.ApplyTheme then
+            AP_EmoteUI.ApplyTheme(AP_DB.emote and AP_DB.emote.theme)
+        end
+        -- 人物卡上的流派图标从置灰变为可点
+        if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then
+            AP_EmoteUI.RefreshMiniLocks()
+        end
     end
 
     AP_DB.fate.choices[level] = record
@@ -7374,9 +7522,11 @@ local function CompleteWeaponAwaken(opt)
     if fateHeader and fateHeader.RefreshChoiceBoxes then
         fateHeader.RefreshChoiceBoxes()
     end
+    local awakenMsg = "武器觉醒：" .. ((w and w.name) or opt.title)
     if UIErrorsFrame then
-        UIErrorsFrame:AddMessage("武器觉醒：" .. ((w and w.name) or opt.title), 0.35, 0.75, 1)
+        UIErrorsFrame:AddMessage(awakenMsg, 0.35, 0.75, 1)
     end
+    if AP_Alerts and AP_Alerts.Addon then AP_Alerts.Addon(awakenMsg, 0.35, 0.75, 1) end
 end
 
 local weaponAwakenBtn = CreateFrame("Button", nil, weaponAwakenCard, "UIPanelButtonTemplate")
@@ -7409,6 +7559,9 @@ function AP_ShowWeaponAwakenCard()
         if UIErrorsFrame then
             UIErrorsFrame:AddMessage("你还没有一件属于自己的武器。", 1, 0.2, 0.2)
         end
+        if AP_Alerts and AP_Alerts.Addon then
+            AP_Alerts.Addon("你还没有一件属于自己的武器。", 1, 0.2, 0.2)
+        end
         return
     end
     weaponAwakenIcon:SetTexture(w.icon or "Interface\\Icons\\INV_Sword_04")
@@ -7438,8 +7591,15 @@ local function AddWeaponQuestKill()
         if UIErrorsFrame then
             UIErrorsFrame:AddMessage("武器觉醒：你听见了武器的回应，可以交付了。", 1, 0.82, 0.2)
         end
-    elseif wa.kills % 10 == 0 and UIErrorsFrame then
-        UIErrorsFrame:AddMessage(string.format("武器觉醒：击杀 %d / %d", wa.kills, needed), 0.8, 0.9, 1)
+        if AP_Alerts and AP_Alerts.Addon then
+            AP_Alerts.Addon("武器觉醒：你听见了武器的回应，可以交付了。", 1, 0.82, 0.2)
+        end
+    elseif wa.kills % 10 == 0 then
+        local msg = string.format("武器觉醒：击杀 %d / %d", wa.kills, needed)
+        if UIErrorsFrame then
+            UIErrorsFrame:AddMessage(msg, 0.8, 0.9, 1)
+        end
+        if AP_Alerts and AP_Alerts.Addon then AP_Alerts.Addon(msg, 0.8, 0.9, 1) end
     end
     if AP_RefreshWeaponQuestPanel then AP_RefreshWeaponQuestPanel() end
     if weaponQuestCard and weaponQuestCard:IsShown() and AP_ShowWeaponQuestCard then
@@ -8693,6 +8853,16 @@ AP_Fate = {
             fate.choices[level] = nil
         end
 
+        -- 20/25/35 的升级记录被清掉了，品质和光效会回到初始状态；
+        -- 武器本身要保留（第 10 年物品不随转投消失），所以描述也要跟着退回初始品质，
+        -- 否则会出现“品质已经变回灰/白，描述却还是绿/蓝字”的不一致。
+        if fate.weapon then
+            local weaponInfo = C.weapons and C.weapons[fate.weapon.faction]
+            if weaponInfo and weaponInfo.desc then
+                fate.weapon.desc = weaponInfo.desc
+            end
+        end
+
         -- 5 级已经选过：直接换成新流派，不让玩家再选一次
         if fate.choices[5] then
             local data = C.levels[5]
@@ -8715,6 +8885,10 @@ AP_Fate = {
                 }
                 fate.factionChosen = true
                 fate.alienFaction = opt.alien and newFactionID or nil
+                -- 转投后同步刷新卡片风格里的「流派」颜色
+                if AP_EmoteUI and AP_EmoteUI.ApplyTheme then
+                    AP_EmoteUI.ApplyTheme(AP_DB.emote and AP_DB.emote.theme)
+                end
             end
         end
 

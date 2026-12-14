@@ -180,7 +180,7 @@ AP_FateText.enUS = {
             [5] = {
                 ["塞纳里奥"] = { "Cenarius", "You swore to the Circle, and the Emerald Dream's breeze touched your brow." },
                 ["符文图腾"] = { "Runetotem", "You passed the totem trial, and the Earth Mother accepted your loyalty." },
-                ["洛阿德鲁伊"] = { "Loa Druid", "You signed a true-name pact with the loa; your fangs now fight for them." },
+                ["洛阿祭司"] = { "Loa Priest", "You signed a true-name pact with the loa; your fangs now fight for them." },
                 ["夜爪德鲁伊"] = { "Nightclaw Druid", "You walked deep into Shadowwind, and shadow and claw accepted your soul." },
             },
             [6] = {

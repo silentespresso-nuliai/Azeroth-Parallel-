@@ -304,6 +304,10 @@ function FlavorManager.ConvertFaction(newFactionID)
     FlavorManager.AddHistory(string.format(AP_L["FLAVOR_HISTORY_CONVERT"], newData.name))
     if AP_FlavorUI and AP_FlavorUI.Refresh then AP_FlavorUI.Refresh() end
     if AP_RefreshCoreEffectChoice then AP_RefreshCoreEffectChoice() end
+    -- 卡片如果用的是「流派」风格，转投后立刻换成本流派的颜色
+    if AP_EmoteUI and AP_EmoteUI.ApplyTheme then
+        AP_EmoteUI.ApplyTheme(AP_DB.emote and AP_DB.emote.theme)
+    end
 end
 
 function FlavorManager.AddReputation(amount)
@@ -352,10 +356,9 @@ function FlavorManager.AddReputation(amount)
     DEFAULT_CHAT_FRAME:AddMessage("|cffffd700[AP]|r |cff0070dd" ..
         string.format(AP_L["FLAVOR_MSG_REP_GAIN"], gain, selectedData.name) .. "|r")
     local repMsg = string.format(AP_L["FLAVOR_MSG_REP_GAIN_NOTIFY"], gain, selectedData.name)
-    if AP_EmoteUI and AP_EmoteUI.Notify then
-        AP_EmoteUI.Notify(repMsg, 0, 0.5, 1)
-    else
-        UIErrorsFrame:AddMessage(repMsg, 0, 0.5, 1, 1)
+    -- 声望提示不再显示在人物卡上方，改走左侧关键信息悬浮窗
+    if AP_Alerts and AP_Alerts.Addon then
+        AP_Alerts.Addon(repMsg, 0, 0.5, 1)
     end
 
     if oldTier and newTier and oldTier.level < newTier.level then
@@ -607,20 +610,20 @@ leftContent:SetPoint("TOP", LeftPage, "TOP", 0, 0)
 
 -- ★ 流派 Tab 按钮池：按钮只创建一次，之后每次 Refresh 复用
 -- 固定预留两行高度：一行放得下时第二行空着，所有职业的排版高度保持一致。
+-- 容器比内容区再窄 40：左页书页左右有装订边和书缝，贴边放会被压掉半截。
 local TAB_MAX_WIDTH, TAB_HEIGHT, TAB_GAP, TAB_PADDING = 110, 26, 4, 14
 local TAB_FONT_SIZE, TAB_MIN_FONT_SIZE = 9, 7
 local TAB_ROW_GAP = 4
 local TAB_ROWS = 2
 
 local factionTabContainer = CreateFrame("Frame", nil, leftContent)
-factionTabContainer:SetSize(CONTENT_WIDTH, TAB_HEIGHT * TAB_ROWS + TAB_ROW_GAP)
-factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -85)
+factionTabContainer:SetSize(CONTENT_WIDTH - 40, TAB_HEIGHT * TAB_ROWS + TAB_ROW_GAP)
+factionTabContainer:SetPoint("TOP", leftContent, "TOP", 0, -48)
 
 local tabPool = {}
 
--- 选中 / 未选中的样式：选中 = 暗红底 + 米色字；未选 = 半透明羊皮纸底 + 墨水字
--- 德鲁伊新布局会把流派主题色（accentR/G/B）传进来，选中态改成流派色；
--- 其他职业不传，继续沿用原来的暗红。
+-- 选中 / 未选中的样式：选中 = 流派主题色底 + 米色字；未选 = 半透明羊皮纸底 + 墨水字
+-- 流派主题色（accentR/G/B）来自 Data.lua 的 themeColor；没配时回退原来的暗红。
 local function StyleTab(tab, selected, accentR, accentG, accentB)
     if selected then
         if accentR then
@@ -633,7 +636,7 @@ local function StyleTab(tab, selected, accentR, accentG, accentB)
         tab.label:SetTextColor(THEME.cream[1], THEME.cream[2], THEME.cream[3])
     else
         tab:SetBackdropColor(0.80, 0.68, 0.46, 0.35)
-        tab:SetBackdropBorderColor(THEME.line[1], THEME.line[2], THEME.line[3], 0.7)
+        tab:SetBackdropBorderColor(THEME.line[1], THEME.line[2], THEME.line[3], 1)
         tab.label:SetTextColor(THEME.ink[1], THEME.ink[2], THEME.ink[3])
     end
 end
@@ -859,7 +862,6 @@ local SB_ROW_H = 32
 local SB_ROW_GAP = 2
 local SB_CAT_H = 18
 local SB_CAT_GAP = 8
-local SB_ICON = 20
 local SB_BAR_W = 76
 local SB_BAR_H = 8
 local SB_BAR_SEGMENTS = math.floor((SB_BAR_W - 4) / 5)  -- 14 段
@@ -955,20 +957,15 @@ detailCard:SetBackdropColor(SB_COL.cardBg[1], SB_COL.cardBg[2], SB_COL.cardBg[3]
 detailCard:SetBackdropBorderColor(SB_COL.gold[1], SB_COL.gold[2], SB_COL.gold[3], 1)
 detailCard:Hide()
 
-local detailIcon = detailCard:CreateTexture(nil, "ARTWORK")
-detailIcon:SetSize(32, 32)
-detailIcon:SetPoint("LEFT", 8, 0)
-detailIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-
 local detailName = detailCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-detailName:SetPoint("TOPLEFT", 50, -5)
+detailName:SetPoint("TOPLEFT", 10, -5)
 detailName:SetFont(detailName:GetFont(), 12, "")
 detailName:SetTextColor(SB_COL.ink[1], SB_COL.ink[2], SB_COL.ink[3])
 
 local detailDesc = detailCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 -- 描述紧跟在技能名下面，和“官方”行保持同样的间距
 detailDesc:SetPoint("TOPLEFT", detailName, "BOTTOMLEFT", 0, -6)
-detailDesc:SetWidth(SB_CONTENT_W - 58)
+detailDesc:SetWidth(SB_CONTENT_W - 20)
 detailDesc:SetJustifyH("LEFT")
 detailDesc:SetFont(detailDesc:GetFont(), 10, "")
 detailDesc:SetTextColor(SB_COL.soft[1], SB_COL.soft[2], SB_COL.soft[3])
@@ -976,7 +973,7 @@ detailDesc:SetTextColor(SB_COL.soft[1], SB_COL.soft[2], SB_COL.soft[3])
 local detailFoot = detailCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 -- “官方：…”紧跟在描述下面，间距和描述到技能名一致
 detailFoot:SetPoint("TOPLEFT", detailDesc, "BOTTOMLEFT", 0, -6)
-detailFoot:SetWidth(SB_CONTENT_W - 56)
+detailFoot:SetWidth(SB_CONTENT_W - 20)
 detailFoot:SetJustifyH("LEFT")
 detailFoot:SetFont(detailFoot:GetFont(), 10, "")
 detailFoot:SetTextColor(SB_COL.muted[1], SB_COL.muted[2], SB_COL.muted[3])
@@ -1040,29 +1037,23 @@ local function SB_CreateRow()
     mark:SetVertexColor(SB_COL.gold[1], SB_COL.gold[2], SB_COL.gold[3], 1)
     row.mark = mark
 
-    local icon = row:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(SB_ICON, SB_ICON)
-    icon:SetPoint("LEFT", 8, 0)
-    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    row.icon = icon
-
     local name = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    name:SetPoint("LEFT", 34, 0)
-    name:SetWidth(78)
+    name:SetPoint("LEFT", 8, 0)
+    name:SetWidth(80)
     name:SetJustifyH("LEFT")
-    name:SetFont(name:GetFont(), 9, "")
+    name:SetFont(name:GetFont(), 10, "")
     row.name = name
 
     local official = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    official:SetPoint("LEFT", 116, 0)
-    official:SetWidth(72)
+    official:SetPoint("LEFT", 92, 0)
+    official:SetWidth(60)
     official:SetJustifyH("LEFT")
-    official:SetFont(official:GetFont(), 8, "")
+    official:SetFont(official:GetFont(), 9, "")
     row.official = official
 
     local bar = CreateFrame("Frame", nil, row, "BackdropTemplate")
     bar:SetSize(SB_BAR_W, SB_BAR_H)
-    bar:SetPoint("LEFT", 192, 0)
+    bar:SetPoint("LEFT", 156, 0)
     bar:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Buttons\\WHITE8x8",
@@ -1081,17 +1072,17 @@ local function SB_CreateRow()
     row.bar = bar
 
     local num = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    num:SetPoint("LEFT", 272, 0)
-    num:SetWidth(24)
+    num:SetPoint("LEFT", 236, 0)
+    num:SetWidth(28)
     num:SetJustifyH("LEFT")
-    num:SetFont(num:GetFont(), 8, "")
+    num:SetFont(num:GetFont(), 9, "")
     row.num = num
 
     local tier = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     tier:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-    tier:SetWidth(28)
+    tier:SetWidth(56)
     tier:SetJustifyH("RIGHT")
-    tier:SetFont(tier:GetFont(), 8, "")
+    tier:SetFont(tier:GetFont(), 10, "")
     row.tier = tier
 
     row:SetScript("OnEnter", function(self)
@@ -1112,29 +1103,30 @@ local function SB_CreateCatBar()
     bg:SetTexture("Interface\\Buttons\\WHITE8x8")
     bg:SetAllPoints()
     bg:SetVertexColor(SB_COL.green[1], SB_COL.green[2], SB_COL.green[3], 1)
+    bar.bg = bg
 
     local name = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     name:SetPoint("LEFT", 6, 0)
-    name:SetFont(name:GetFont(), 8, "")
+    name:SetFont(name:GetFont(), 9, "")
     name:SetTextColor(SB_COL.cream[1], SB_COL.cream[2], SB_COL.cream[3])
     bar.name = name
 
     local function MakeCol(text, xOffset)
         local fs = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         fs:SetPoint("LEFT", xOffset, 0)
-        fs:SetFont(fs:GetFont(), 8, "")
+        fs:SetFont(fs:GetFont(), 9, "")
         fs:SetTextColor(SB_COL.cream[1], SB_COL.cream[2], SB_COL.cream[3], 0.9)
         fs:SetText(text)
         return fs
     end
-    bar.colName = MakeCol(AP_L["FLAVOR_COL_ALIAS"], 34)
-    bar.colOfficial = MakeCol(AP_L["FLAVOR_COL_OFFICIAL"], 116)
-    bar.colBar = MakeCol(AP_L["FLAVOR_COL_PROF"], 192)
+    bar.colName = MakeCol(AP_L["FLAVOR_COL_ALIAS"], 8)
+    bar.colOfficial = MakeCol(AP_L["FLAVOR_COL_OFFICIAL"], 92)
+    bar.colBar = MakeCol(AP_L["FLAVOR_COL_PROF"], 156)
 
     local colTier = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     colTier:SetPoint("RIGHT", bar, "RIGHT", -2, 0)
     colTier:SetJustifyH("RIGHT")
-    colTier:SetFont(colTier:GetFont(), 8, "")
+    colTier:SetFont(colTier:GetFont(), 9, "")
     colTier:SetTextColor(SB_COL.cream[1], SB_COL.cream[2], SB_COL.cream[3], 0.9)
     colTier:SetText(AP_L["FLAVOR_COL_TIER"])
     bar.colTier = colTier
@@ -1154,7 +1146,6 @@ function SB_ShowDetail(item)
         return
     end
     detailCard:Show()
-    detailIcon:SetTexture(item.icon or FALLBACK_ICON)
     detailName:SetText(item.name or "?")
     detailDesc:SetText((item.note and item.note ~= "") and item.note or AP_L["FLAVOR_NO_NOTE"])
     local foot = AP_L["FLAVOR_OFFICIAL_PREFIX"] .. (item.official or "?") ..
@@ -1525,8 +1516,8 @@ newUI.boostHit:SetScript("OnLeave", function()
     GameTooltip:Hide()
 end)
 
--- 新布局统一取色：有流派主题色就用主题色（目前只有德鲁伊配了），
--- 没有就用职业色，并压暗一点，保证在米色书页上看得清。
+-- 新布局统一取色：优先用流派主题色（Data.lua 里每个流派都配了），
+-- 没配的流派回退职业色，并压暗一点，保证在米色书页上看得清。
 newUI.GetAccent = function(previewData, previewClassData)
     local color = previewData and previewData.themeColor
     if color then
@@ -1939,14 +1930,11 @@ profFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
     current = current + 1
     db[term.official] = current
 
-    -- 和流派声望提示同色（蓝），并显示在卡片上方
+    -- 熟练度提示不再显示在人物卡上方，改走左侧关键信息悬浮窗
     local profMsg = string.format(AP_L["FLAVOR_MSG_PROF_UP"],
         term.alias or term.official, current, maxProf)
-    if AP_EmoteUI and AP_EmoteUI.Notify then
-        -- 熟练度提示比声望提示更醒目：颜色更深、字号大一点、停留 4.5 秒
-        AP_EmoteUI.Notify(profMsg, 0, 0.38, 0.78, 17, 4.5)
-    else
-        UIErrorsFrame:AddMessage(profMsg, 0, 0.5, 1, 1)
+    if AP_Alerts and AP_Alerts.Addon then
+        AP_Alerts.Addon(profMsg, 0, 0.38, 0.78)
     end
     QueueSpellBookRefresh()
 end)
@@ -1959,31 +1947,6 @@ levelFrame:SetScript("OnEvent", function(self, event)
     RefreshPlayerLevel()
     if event == "PLAYER_LEVEL_UP" then QueueSpellBookRefresh() end
 end)
-
-local sbIconCache = {}
-local function SB_GetTexture(official)
-    if not official then return FALLBACK_ICON end
-    if sbIconCache[official] ~= nil then return sbIconCache[official] end
-    local tex
-    if type(GetSpellTexture) == "function" then
-        local ok, value = pcall(GetSpellTexture, official)
-        if ok and value then tex = value end
-    end
-    if not tex and C_Spell and C_Spell.GetSpellTexture then
-        local spellID
-        if type(GetSpellInfo) == "function" then
-            local okID, _, _, _, _, _, _, id = pcall(GetSpellInfo, official)
-            if okID and type(id) == "number" then spellID = id end
-        end
-        if spellID then
-            local ok, value = pcall(C_Spell.GetSpellTexture, spellID)
-            if ok and value then tex = value end
-        end
-    end
-    tex = tex or FALLBACK_ICON
-    sbIconCache[official] = tex
-    return tex
-end
 
 -- 阶位：<20% 见习，<50% 熟手，<80% 精通，<100% 大师，=100% 宗师
 local function SB_RankInfo(prof, maxProf)
@@ -2045,6 +2008,15 @@ function UI.RefreshSpellBook(previewData)
     local groups, groupMap = {}, {}
     local learned, total = 0, #terms
 
+    -- 分类条、熟练度读条和阶位文字统一用当前预览流派的代表色；
+    -- 分类条与文字要压暗一点，否则亮色（比如圣光金）在书页上不够清楚。
+    local previewClassData = AP_FlavorData[AP_DB.flavor.previewClass]
+    local accentR, accentG, accentB = newUI.GetAccent(previewData, previewClassData)
+    local accentColor = { accentR, accentG, accentB }
+    local accentDarkR = accentR * 0.78
+    local accentDarkG = accentG * 0.78
+    local accentDarkB = accentB * 0.78
+
     for order, term in ipairs(terms) do
         local official = term.official or "?"
         local prof = showProf and GetSkillProf(official) or 0
@@ -2068,7 +2040,6 @@ function UI.RefreshSpellBook(previewData)
             rankIndex = rankIndex,
             nextRankName = nextRankName,
             remainToNext = remainToNext,
-            icon = SB_GetTexture(official),
         }
         local category = term.category or "其他"
         local group = groupMap[category]
@@ -2121,6 +2092,7 @@ function UI.RefreshSpellBook(previewData)
                 sbCatBars[catCount] = catBar
             end
             catBar.category = group.category
+            catBar.bg:SetVertexColor(accentDarkR, accentDarkG, accentDarkB, 1)
             catBar.name:SetText(group.category .. (collapsed
                 and ("  " .. catLearned .. "/" .. #group.items) or ""))
             catBar.colName:SetShown(not collapsed)
@@ -2156,10 +2128,6 @@ function UI.RefreshSpellBook(previewData)
                         end
                         row.mark:SetShown(item.prof > 0)
 
-                        row.icon:SetTexture(item.icon)
-                        row.icon:SetDesaturated(not (item.prof > 0))
-                        row.icon:SetAlpha(item.prof > 0 and 1 or 0.6)
-
                         row.name:SetText(item.name or "?")
                         row.name:SetTextColor(
                             item.prof > 0 and SB_COL.ink[1] or SB_COL.soft[1],
@@ -2173,7 +2141,7 @@ function UI.RefreshSpellBook(previewData)
                         local filled = math.floor(ratio * SB_BAR_SEGMENTS + 0.5)
                         if item.prof > 0 and filled < 1 then filled = 1 end
                         if filled > SB_BAR_SEGMENTS then filled = SB_BAR_SEGMENTS end
-                        local fillColor = (item.prof > 0) and SB_COL.green or SB_COL.muted
+                        local fillColor = (item.prof > 0) and accentColor or SB_COL.muted
                         for i = 1, SB_BAR_SEGMENTS do
                             local seg = row.bar.segs[i]
                             if i <= filled then
@@ -2192,7 +2160,7 @@ function UI.RefreshSpellBook(previewData)
 
                         if item.rankIndex then
                             row.tier:SetText(SB_RANKS[item.rankIndex])
-                            row.tier:SetTextColor(SB_COL.gold[1], SB_COL.gold[2], SB_COL.gold[3])
+                            row.tier:SetTextColor(accentDarkR, accentDarkG, accentDarkB)
                         else
                             row.tier:SetText("—")
                             row.tier:SetTextColor(SB_COL.muted[1], SB_COL.muted[2], SB_COL.muted[3])
@@ -2273,7 +2241,8 @@ local function RefreshFactionTabs(previewData, previewClassData)
 
         local count = #sorted
         local selectedID = previewData and previewData.id or AP_DB.flavor.previewFaction
-        local containerWidth = factionTabContainer:GetWidth()
+        -- 再留 4px 余量：下面缩放按钮宽度时没有把间距一起缩，避免最后两边各溢出一点
+        local containerWidth = (factionTabContainer:GetWidth() or (CONTENT_WIDTH - 40)) - 4
 
         -- 第一遍：一律用流派全名量宽度，不再用 shortName 截短。
         local widths, textWidths = {}, {}
@@ -2288,7 +2257,9 @@ local function RefreshFactionTabs(previewData, previewClassData)
             end
             tab:SetText(faction.name)
             textWidths[i] = fs and fs:GetStringWidth() or 60
-            widths[i] = textWidths[i] + TAB_PADDING
+            -- 宽度取整：1px 的边框落在小数坐标上时，客户端会把那条边舍入掉，
+            -- 表现就是个别按钮缺左/右边。所有宽度和坐标统一用整数。
+            widths[i] = math.floor(textWidths[i] + TAB_PADDING + 0.5)
         end
 
         -- 第 from~to 个按钮排成一行的总宽度（含按钮间距）
@@ -2315,7 +2286,9 @@ local function RefreshFactionTabs(previewData, previewClassData)
             end
             if bestMax > containerWidth then
                 local scale = containerWidth / bestMax
-                for i = 1, count do widths[i] = widths[i] * scale end
+                for i = 1, count do
+                    widths[i] = math.floor(widths[i] * scale + 0.5)
+                end
             end
         end
 
@@ -2332,7 +2305,7 @@ local function RefreshFactionTabs(previewData, previewClassData)
             local rowWidth = 0
             for i = from, to do rowWidth = rowWidth + widths[i] end
             rowWidth = rowWidth + TAB_GAP * math.max(0, to - from)
-            local x = (containerWidth - rowWidth) / 2 -- 每行单独在容器内居中
+            local x = math.floor((containerWidth - rowWidth) / 2 + 0.5) -- 每行单独在容器内居中
 
             for i = from, to do
                 local faction = sorted[i].faction
@@ -2494,9 +2467,9 @@ function UI.Refresh()
             newUI.factionEmblem:Show()
         end
 
-        -- 流派 Tab 抬到和右页标题同一水平
+        -- 流派 Tab 抬到和右页标题同一水平；左右留出书页装订边
         factionTabContainer:ClearAllPoints()
-        factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -40)
+        factionTabContainer:SetPoint("TOP", leftContent, "TOP", 0, -48)
 
         -- 右页顶部：图标 + 标题 + 状态后缀
         iconFrame:Show()
@@ -2580,7 +2553,7 @@ function UI.Refresh()
     else
         -- 非德鲁伊：隐藏新控件，恢复旧布局的尺寸和位置
         factionTabContainer:ClearAllPoints()
-        factionTabContainer:SetPoint("TOPLEFT", leftContent, "TOPLEFT", 0, -85)
+        factionTabContainer:SetPoint("TOP", leftContent, "TOP", 0, -48)
         newUI.rightDivider:Hide()
         newUI.boostRep:Hide()
         newUI.boostCore:Hide()

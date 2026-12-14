@@ -44,6 +44,7 @@ AP_Locales.zhCN = {
     TOGGLE_EMOTE_CARD = "开启人物微型卡片",
     TOGGLE_MODEL = "开启正面形象（施法时显示）",
     TOGGLE_DANMAKU = "开启聊天弹幕",
+    TOGGLE_HIDE_CHAT = "开启关键信息提醒（隐藏聊天框）",
     VERSION = "版本：%s",
     AUTHOR = "作者：%s",
 
@@ -102,7 +103,7 @@ AP_Locales.zhCN = {
     -- 设定页右缘子书签
     -- --------------------------------------
     SETTINGS_TAB_FATE = "命运抉择",
-    SETTINGS_TAB_DANMAKU = "聊天弹幕",
+    SETTINGS_TAB_DANMAKU = "聊天设定",
     SETTINGS_TAB_EMOTE = "表情动作",
     SETTINGS_TAB_PEERS = "奇遇社交",
 
@@ -119,14 +120,38 @@ AP_Locales.zhCN = {
     DANMAKU_CHANNEL_WHISPER = "密语",
     DANMAKU_CHANNEL_GUILD = "公会 (/g)",
     DANMAKU_PARAMS_TITLE = "参数",
-    DANMAKU_SPEED_FAST = "快(5s)",
-    DANMAKU_SPEED_SLOW = "慢(30s)",
+    DANMAKU_SPEED_FAST = "快(10s)",
+    DANMAKU_SPEED_SLOW = "慢(35s)",
     DANMAKU_SPEED_LABEL = "飞行时间 (秒)",
     DANMAKU_SIZE_SMALL = "小",
     DANMAKU_SIZE_LARGE = "大",
     DANMAKU_SIZE_LABEL = "字体大小",
     DANMAKU_TIP = "提示：调节滑块立即生效。",
     DANMAKU_UNKNOWN_AUTHOR = "未知",
+
+    -- --------------------------------------
+    -- 关键信息悬浮窗
+    -- --------------------------------------
+    ALERT_TITLE = "关键信息提醒",
+    ALERT_SUBTITLE = "仅隐藏聊天框时生效",
+    ALERT_LOOT = "物品拾取",
+    ALERT_MONEY_GAIN = "获得金币：%s",
+    ALERT_MONEY_SPEND = "花费金币：%s",
+    ALERT_XP = "经验",
+    ALERT_HONOR = "荣誉",
+    ALERT_SKILL = "技能提升",
+    ALERT_PROFESSION = "商业技能",
+    ALERT_ACHIEVEMENT = "成就",
+    ALERT_REPUTATION = "声望",
+    ALERT_APPEARANCE = "外观收藏",
+    ALERT_ROLL_STARTED = "%s 开始掷骰（%d 秒）",
+    ALERT_LEVEL_UP = "等级提升到 %d 级",
+    ALERT_FADE_LABEL = "消失速度 (秒)",
+    ALERT_FADE_FAST = "快(5.5s)",
+    ALERT_FADE_SLOW = "慢(9s)",
+    ALERT_PREVIEW = "预览",
+    ALERT_PREVIEW_SAMPLE = "测试消息",
+    ALERT_PREVIEW_LONG = "这是一条较长的测试消息，用来检查大字号时的截断效果。",
 
     -- --------------------------------------
     -- 奇遇社交（同好名录）分页
@@ -145,11 +170,13 @@ AP_Locales.zhCN = {
     -- --------------------------------------
     EMOTE_THEME_LABEL = "卡片风格",
     EMOTE_THEME_CLASSIC = "经典",
+    EMOTE_THEME_FACTION = "流派",
     EMOTE_THEME_FLAME = "烈焰",
     EMOTE_THEME_MOONLIGHT = "月光",
     EMOTE_THEME_FOREST = "森林",
     EMOTE_THEME_SHADOW = "幽暗",
     EMOTE_THEME_QUEST = "任务",
+    EMOTE_THEME_TRANSPARENT = "透明",
     EMOTE_CUSTOM_EMOTE = "自定义表情 %d",
     EMOTE_CUSTOM_SAY = "自定义说话 %d",
     EMOTE_SAVE = "保存",
@@ -176,6 +203,12 @@ AP_Locales.zhCN = {
     EMOTE_BTN_OOM_DESC = "表示魔法值耗尽；右键呼叫治疗。",
     EMOTE_BTN_HEALME = "需要治疗",
     EMOTE_TOOLTIP_CLICK = "左键：%s　右键：%s",
+    EMOTE_CHAT_TOGGLE = "聊天框开关",
+    EMOTE_CHAT_TOGGLE_DESC = "点击切换聊天框的显示与隐藏，和设定页的开关效果相同。",
+    EMOTE_CHAT_HIDDEN = "当前：聊天框已隐藏",
+    EMOTE_CHAT_SHOWN = "当前：聊天框显示中",
+    EMOTE_CHAT_MSG_HIDDEN = "聊天框已隐藏，输入框仍然可用。",
+    EMOTE_CHAT_MSG_SHOWN = "聊天框已恢复显示。",
     EMOTE_ADVENTURER = "冒险者",
     EMOTE_DRAG_HINT = "Shift + 拖动这里",
     EMOTE_STAT_STR = "力量",
@@ -192,6 +225,8 @@ AP_Locales.zhCN = {
     EMOTE_MINI_CORE_LOCKED = "核心奥义：打开核心页（第十五年后）",
     EMOTE_MINI_WEAPON = "灵魂武器：打开武器页",
     EMOTE_MINI_WEAPON_LOCKED = "灵魂武器：打开武器页（第十年后）",
+    EMOTE_MINI_FACTION = "流派：打开职业流派页",
+    EMOTE_MINI_FACTION_LOCKED = "流派：选择流派后开放",
     EMOTE_MINI_STATS = "属性：显示 / 隐藏属性条",
     EMOTE_MINI_EMOTES = "表情动作：打开 / 关闭下面的表情动作卡",
     EMOTE_MINI_MAIN = "主界面：打开 / 关闭 /AP 面板（默认设定页）",

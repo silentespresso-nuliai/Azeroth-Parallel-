@@ -1,7 +1,7 @@
 # 艾泽拉斯平行宇宙 (Azeroth Parallel)
 
 > 给 RP 角色的一本冒险日记。
-> 版本 1.0.0-beta.16 · 作者：怒里哀
+> 版本 1.0.0-beta.17 · 作者：怒里哀
 
 ---
 
@@ -21,51 +21,41 @@
 
 ---
 
-## 最近更新（1.0.0-beta.16）
+## 最近更新（1.0.0-beta.17）
 
-### 新增：全英文界面支持 🌍
+### 新增：透明主题专属聊天框开关 👁️
 
-英文版终于来啦！插件会自动跟随游戏客户端语言：英文客户端显示英文界面，其他客户端（包括台湾客户端）默认简体中文。
+透明主题下，表情卡左侧多了一枚悬浮图标，位置就在「要说的话」左边、间距与图标之间一致。
 
-**英文化范围**：主窗口、书签、设定页及四个子页的框架文字、职业流派页、核心培养页、命运抉择界面与英文悬停、履历、雷达图、灵魂武器页、未解锁页、危机/奇遇第二窗口，以及 `/AP diag` 与 `/AP spotlog`。
+- 睁眼 = 聊天框显示中，暗眼 = 聊天框已隐藏；点击即可切换。
+- 效果与「设定 → 隐藏聊天框」开关完全相同，切换后会在屏幕上方给一句提示。
+- 只有透明主题会显示，切换回其他配色时自动收起。
 
-**内容补齐**：46 个流派介绍全部补齐英文；命运抉择 9 职业的 1/2/5 级选项、3~45 级通用年份、28 个出生资质、危机/奇遇事件，以及 24 条表情动作预设话术均支持中英双语。
+### 优化：自定义说话槽的默认文案
 
-> 注：英文界面下，部分底层技能名、流派名和称谓仍可能显示中文，这是内容映射仍在完善中的限制，不是界面漏翻。
+新装插件时，「自定义说话 1 / 2」会预填两条插件介绍与下载指引，方便向同好推荐；内容可以随时删除或改成自己的话，删掉后不会再自动填回来。
 
-### 优化与调整
+### 修复
 
-- **语言跟随客户端**：暂不提供游戏内一键切换，跟随客户端语言即可。
-- **排版修复**：修复英文说明与技能列表重叠、属性标签截断等问题。
-- **表情动作**：「最近常用」只收录 5 个自定义槽实际发出的内容；打招呼、呼救、魔法耗尽支持右键快捷动作。
-- **界面精简**：「隐藏头衔框边」只在自己主流派时显示。
-
-### 说明
-
-- 称谓典籍、施法条、鼠标提示、Fate 剧情正文与奖励数值仍保持中文。
+- 核心技能的高光与音效在同一场战斗中重复出现：开怪瞬间的判定与战斗中的短暂脱战，不会再让同一场战斗出现第二次。
 
 ---
 
-### New: Full English UI Support 🌍
+### New: Chat frame toggle for the Clear theme 👁️
 
-The addon now follows your game client language automatically. English clients get the English UI; all other clients (including zhTW) default to Simplified Chinese.
+With the Clear theme, a floating icon now sits to the left of "Phrases" on the emote card, using the same spacing as the other icons.
 
-**Coverage**: main window, tabs, Settings and its four sub-pages, class paths, core training, fate UI and English hover, history, radar, soul weapon page, locked pages, crisis/encounter windows, `/AP diag` and `/AP spotlog`.
+- Open eye = chat frame visible, dark eye = chat frame hidden; click to toggle.
+- Works exactly like the "Hide chat frame" toggle in Settings and shows a short on-screen message after switching.
+- Only appears in the Clear theme and hides automatically when you switch to another style.
 
-**Content**: all 46 faction descriptions are translated; fate choices for all 9 classes (levels 1/2/5), common years 3–45, 28 birth traits, crisis/encounter events, and the 24 emote presets are bilingual.
+### Improved: Default text in the custom say slots
 
-> Note: Some base spell names, faction names and terminology may still appear in Chinese while content mapping is being refined. This is not a missing UI translation.
+On a fresh install, "Custom say 1 / 2" now come pre-filled with a short addon intro and download hint, handy for recommending the addon to others. You can delete or replace the text at any time; deleted text will not be restored automatically.
 
-### Improvements & Adjustments
+### Fixed
 
-- **Language auto-detection**: the UI follows the game client; no in-game language toggle yet.
-- **Layout fixes**: fixed overlapping English intro text and truncated stat labels in the Core page.
-- **Emote enhancements**: "Recently Used" only records content actually sent from the 5 custom slots; Hello, Help and Out of Mana support right-click actions.
-- **UI decluttering**: "Hide rank frame" only appears for your primary path.
-
-### Notes
-
-- Terminology codex, cast bar, tooltips, fate narrative and reward values remain Chinese.
+- The core spell highlight and sound no longer play twice in the same fight. The combat-start check and brief mid-fight combat drops no longer grant a second chance.
 
 ---
 
@@ -146,7 +136,7 @@ The addon now follows your game client language automatically. English clients g
   - 2 个自定义按钮：名称和内容都能自己填。内容以 `/` 开头时当作表情 / 命令执行，否则当作说话。
   - 24 条预设话术，点“要说的话”可以滚动挑选。
   - 所有说出口的内容会自动带上 `【RP】` 前缀，方便和普通聊天区分。
-  - 6 套卡片配色：经典、烈焰、月光、森林、幽暗、任务。
+  - 8 套卡片配色：经典、流派、烈焰、月光、森林、幽暗、任务、透明。选「透明」后人物卡 / 属性卡 / 表情卡都没有底色和边框，标题文字、声望外框和人物卡下方的四个小图标也会隐藏。表情卡右上角不再提供 ×，关闭面板用 `/ape`。
 - **正面形象**：开启后，战斗中第一次施法时，会在姓名卡片上方显示一个透明背景的 3D 角色正面模型，并播放施法动作。顶部有一条拖动条，窗口主体不挡鼠标。
 
 ### 三、奇遇社交（设定页）

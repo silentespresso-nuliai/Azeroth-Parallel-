@@ -1119,8 +1119,14 @@ end
 local lastCastAt = {}
 local lastShowAt = 0
 
--- 本场战斗是否已经出过高光：进入战斗后只允许一次，进/脱战都清零。
+-- 本场战斗是否已经出过高光：进入战斗后只允许一次。
+-- 不能只在「脱战」时立刻清零：战斗里偶尔会出现一瞬间的假脱战（机制、假死、复活判定等），
+-- 之前一脱战就清零，重新进战后第二次施放又会弹一遍，看起来就是“同一场战斗出现两次”。
 local shownThisCombat = false
+local lastHighlightAt = 0   -- 最近一次真的弹出高光的时间
+local lastRegenAt = 0       -- 最近一次脱战的时间
+-- 秒：脱战或开怪前后这段时间内，视为「同一场战斗的延续」，不重新给机会
+local SAME_COMBAT_GRACE = 15
 
 -- 本地触发间隔由玩家在右页「释放间隔」调整（1~10 分钟）
 local lastTriggerAt = 0
@@ -1141,14 +1147,28 @@ local function SafeRegister(frame, event)
 end
 SafeRegister(eventFrame, "UNIT_SPELLCAST_SUCCEEDED")
 SafeRegister(eventFrame, "CHAT_MSG_ADDON")
--- 进战/脱战都重置“本场已触发”标记，保证下一场战斗重新有一次机会
+-- 进战/脱战事件：脱战只记录时间，进战时再判断要不要重置「本场已触发」
 SafeRegister(eventFrame, "PLAYER_REGEN_DISABLED")
 SafeRegister(eventFrame, "PLAYER_REGEN_ENABLED")
 
 eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
-    if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
-        -- 进入新一场战斗或脱战，本场的“已经出过高光”作废
-        shownThisCombat = false
+    if event == "PLAYER_REGEN_ENABLED" then
+        -- 脱战只记时间，不马上清零；真正清零放到下一次进战时判断，
+        -- 这样战斗中的假脱战不会骗到一次新的高光。
+        lastRegenAt = Now()
+        return
+    end
+
+    if event == "PLAYER_REGEN_DISABLED" then
+        local now = Now()
+        -- 两种情况仍算同一场战斗，保留「本场已触发」标记：
+        --   1. 刚脱战不到 15 秒又进战（假脱战、被重新拉进战斗）；
+        --   2. 刚弹出高光不到 15 秒就开怪（开怪前预铺核心技能）。
+        local sameCombat = (lastRegenAt > 0 and now - lastRegenAt < SAME_COMBAT_GRACE)
+            or (lastHighlightAt > 0 and now - lastHighlightAt < SAME_COMBAT_GRACE)
+        if not sameCombat then
+            shownThisCombat = false
+        end
         return
     end
 
@@ -1293,6 +1313,12 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
 
     local inCombat = InCombatLockdown()
 
+    -- 脱战时间够久之后的普通施放：把上一场战斗的标记放掉，允许重新触发。
+    -- 15 秒内刚出过高光的，仍算同一场（比如开怪前预铺技能）。
+    if not inCombat and shownThisCombat and now - lastHighlightAt >= SAME_COMBAT_GRACE then
+        shownThisCombat = false
+    end
+
     -- 每场战斗只触发一次：本场已经出过高光，剩下时间再放核心技能也不弹
     if inCombat and shownThisCombat then
         if debugEnabled then DebugPrint(AP_L["DEBUG_SPOT_ALREADY"]) end
@@ -1359,8 +1385,10 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
     local imagePath = info.id and PORTRAIT_IMAGES[info.id]
     ShowHighlight(GetDisplayName(), displayLabel, classToken, "player", info.sound, imagePath)
     BroadcastHighlight(classToken, displayLabel)
-    -- 只有真的显示出来才消耗本场唯一的一次
-    if inCombat then shownThisCombat = true end
+    -- 不管是在战斗中还是脱战试放，都记成「本场已经出过」：
+    -- 否则开怪前预铺技能、开战后第一次施放会再弹一次，就是玩家看到的“一场两次”。
+    shownThisCombat = true
+    lastHighlightAt = now
 end)
 
 -- ==========================================
@@ -1465,18 +1493,16 @@ if panel and panel.LeftPage and panel.RightPage then
             end
         end
 
-        -- 2) 旧版天赋树：补上法术书里没有的天赋技能和技能图标
+        -- 2) 旧版天赋树：补上法术书里没有的天赋技能
         if type(GetNumTalentTabs) == "function" and type(GetTalentInfo) == "function" then
             local okTabs, tabCount = pcall(GetNumTalentTabs)
             if okTabs and type(tabCount) == "number" then
                 for tab = 1, tabCount do
                     for index = 1, 30 do
-                        local ok, name, icon = pcall(GetTalentInfo, tab, index)
+                        local ok, name = pcall(GetTalentInfo, tab, index)
                         if not ok or type(name) ~= "string" or name == "" then break end
                         if not map[name] then
-                            map[name] = { icon = icon, talent = true }
-                        elseif not map[name].icon and icon then
-                            map[name].icon = icon
+                            map[name] = { talent = true }
                         end
                     end
                 end
@@ -1486,21 +1512,8 @@ if panel and panel.LeftPage and panel.RightPage then
         return map
     end
 
-    local function TrySpellTexture(spellID)
-        if type(spellID) ~= "number" then return nil end
-        if C_Spell and C_Spell.GetSpellTexture then
-            local ok, tex = pcall(C_Spell.GetSpellTexture, spellID)
-            if ok and tex then return tex end
-        end
-        if type(GetSpellTexture) == "function" then
-            local ok, tex = pcall(GetSpellTexture, spellID)
-            if ok and tex then return tex end
-        end
-        return nil
-    end
-
     -- 按技能名反查 spellID：旧客户端 GetSpellInfo 的第 7 个返回值就是 ID。
-    -- 重选技能时按钮上可能没有 ID，用它补上，避免图标退化成职业图标。
+    -- 重选技能时按钮上可能没有 ID，用它补上，避免高光触发时缺少识别信息。
     local function TrySpellIDByName(name)
         if type(name) ~= "string" or name == "" then return nil end
         if type(GetSpellInfo) == "function" then
@@ -1508,43 +1521,6 @@ if panel and panel.LeftPage and panel.RightPage then
             if ok and type(spellID) == "number" then return spellID end
         end
         return nil
-    end
-
-    -- 按技能名直接取图标：旧客户端 GetSpellTexture 允许传名字
-    local function TrySpellTextureByName(name)
-        if type(name) ~= "string" or name == "" then return nil end
-        if C_Spell and C_Spell.GetSpellTexture then
-            local ok, tex = pcall(C_Spell.GetSpellTexture, name)
-            if ok and tex then return tex end
-        end
-        if type(GetSpellTexture) == "function" then
-            local ok, tex = pcall(GetSpellTexture, name)
-            if ok and tex then return tex end
-        end
-        return nil
-    end
-
-    local function GetCoreSpellIcon(official)
-        EnsureDB()
-        -- 1) 施放时记录过 spellID 的，直接取原图标，最准
-        local tex = TrySpellTexture(AP_DB.spotlight.coreSpellID)
-        if tex then return tex end
-
-        -- 2) 刚重选、还没施放过的技能没有 ID，按名字取一次图标
-        tex = TrySpellTextureByName(official)
-        if tex then return tex end
-        tex = TrySpellTexture(TrySpellIDByName(official))
-        if tex then return tex end
-
-        -- 3) 法术书 / 旧版天赋树扫描到的技能
-        local info = BuildSpellBookInfoMap()[official]
-        if info then
-            tex = TrySpellTexture(info.spellID)
-            if tex then return tex end
-            if info.icon then return info.icon end
-        end
-
-        return "Interface\\Icons\\ClassIcon_" .. tostring(CurrentClass())
     end
 
     local chooseButtons = {}
@@ -1570,20 +1546,14 @@ if panel and panel.LeftPage and panel.RightPage then
         chooseButtons[i] = btn
     end
 
-    -- ---------- 已选：核心技能名 + 左侧职业图标 ----------
-    -- 整行略往右挪，给左边图标留位置；图标和技能名字同高。
+    -- ---------- 已选：核心技能名 ----------
     local coreName = coreFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    coreName:SetPoint("TOP", coreFrame, "TOP", 18, -50)
+    coreName:SetPoint("TOP", coreFrame, "TOP", 0, -50)
     coreName:SetWidth(260)   -- 右侧留给 × 按钮
     coreName:SetJustifyH("CENTER")
     coreName:SetFont(coreName:GetFont(), 28, "OUTLINE")
     coreName:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
     coreName:SetText(AP_L["SPOT_CORE_NAME"])
-
-    local classIcon = coreFrame:CreateTexture(nil, "OVERLAY")
-    classIcon:SetSize(26, 26)
-    classIcon:SetPoint("RIGHT", coreName, "CENTER", -80, 0)
-    classIcon:SetTexture("Interface\\Icons\\ClassIcon_" .. tostring(CurrentClass()))
 
     -- ---------- 球池：满溢程度 = 核心等级 ----------
     -- 旧客户端没有圆形遮罩，所以把球拆成 64 条横条：
@@ -2138,7 +2108,7 @@ if panel and panel.LeftPage and panel.RightPage then
             if term then
                 local info = spellInfo[term.official]
                 btn.term = term
-                -- 扫描不到 ID 时按技能名再查一次，保证选完就能显示技能原图标
+                -- 扫描不到 ID 时按技能名再查一次，保证高光触发时能认出这个技能
                 btn.spellID = (info and info.spellID) or TrySpellIDByName(term.official)
                 if not AP_UseEnglish then
                     btn:SetText((term.alias or term.official) .. "（" .. term.official .. "）")
@@ -2230,13 +2200,6 @@ if panel and panel.LeftPage and panel.RightPage then
                 descLabel:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
             end
         end
-
-        -- 职业图标跟着当前职业走，尺寸跟随技能名文字高度，贴着文字左边缘
-        classIcon:SetTexture("Interface\\Icons\\ClassIcon_" .. tostring(CurrentClass()))
-        local nameWidth = coreName:GetStringWidth() or 120
-        local nameHeight = coreName:GetStringHeight() or 28
-        classIcon:SetSize(nameHeight, nameHeight)
-        classIcon:SetPoint("RIGHT", coreName, "CENTER", -nameWidth / 2 - 8, 0)
 
         local function LevelState(n)
             if level >= n then return AP_L["SPOT_CORE_LEVEL_UNLOCKED"] end

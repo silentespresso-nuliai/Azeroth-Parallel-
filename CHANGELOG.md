@@ -1,3 +1,41 @@
+## 1.0.0-beta.17
+
+### 新增：透明主题专属聊天框开关 👁️
+
+透明主题下，表情卡左侧多了一枚悬浮图标，位置就在「要说的话」左边、间距与其他图标一致。
+
+- 睁眼 = 聊天框显示中，暗眼 = 聊天框已隐藏；点击即可切换。
+- 效果与「设定 → 隐藏聊天框」开关完全相同，切换后会在屏幕上方给一句提示。
+- 只有透明主题会显示，切换回其他配色时自动收起。
+
+### 优化：自定义说话槽的默认文案
+
+新装插件时，「自定义说话 1 / 2」会预填两条插件介绍与下载指引，方便向同好推荐；内容可以随时删除或改成自己的话，删掉后不会再自动填回来。
+
+### 修复
+
+- 核心技能的高光与音效在同一场战斗中重复出现：开怪瞬间的判定与战斗中的短暂脱战，不会再让同一场战斗出现第二次。
+
+---
+
+### New: Chat frame toggle for the Clear theme 👁️
+
+With the Clear theme, a floating icon now sits to the left of "Phrases" on the emote card, using the same spacing as the other icons.
+
+- Open eye = chat frame visible, dark eye = chat frame hidden; click to toggle.
+- Works exactly like the "Hide chat frame" toggle in Settings and shows a short on-screen message after switching.
+- Only appears in the Clear theme and hides automatically when you switch to another style.
+
+### Improved: Default text in the custom say slots
+
+On a fresh install, "Custom say 1 / 2" now come pre-filled with a short addon intro and download hint, handy for recommending the addon to others. You can delete or replace the text at any time; deleted text will not be restored automatically.
+
+### Fixed
+
+- The core spell highlight and sound no longer play twice in the same fight. The combat-start check and brief mid-fight combat drops no longer grant a second chance.
+
+---
+
 ## 1.0.0-beta.16
 
 ### 新增：全英文界面支持 🌍

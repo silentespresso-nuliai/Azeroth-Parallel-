@@ -43,6 +43,7 @@ AP_Locales.enUS = {
     TOGGLE_EMOTE_CARD = "Show the character mini-card",
     TOGGLE_MODEL = "Show the 3D portrait when casting",
     TOGGLE_DANMAKU = "Enable chat danmaku",
+    TOGGLE_HIDE_CHAT = "Enable critical alerts (hide chat frame)",
     VERSION = "Version: %s",
     AUTHOR = "Author: %s",
 
@@ -101,7 +102,7 @@ AP_Locales.enUS = {
     -- Settings page, right-edge sub-tabs
     -- --------------------------------------
     SETTINGS_TAB_FATE = "Fate",
-    SETTINGS_TAB_DANMAKU = "Danmaku",
+    SETTINGS_TAB_DANMAKU = "Chat Settings",
     SETTINGS_TAB_EMOTE = "Emotes",
     SETTINGS_TAB_PEERS = "Social",
 
@@ -118,14 +119,38 @@ AP_Locales.enUS = {
     DANMAKU_CHANNEL_WHISPER = "Whisper",
     DANMAKU_CHANNEL_GUILD = "Guild",
     DANMAKU_PARAMS_TITLE = "Parameters",
-    DANMAKU_SPEED_FAST = "Fast (5s)",
-    DANMAKU_SPEED_SLOW = "Slow (30s)",
+    DANMAKU_SPEED_FAST = "Fast (10s)",
+    DANMAKU_SPEED_SLOW = "Slow (35s)",
     DANMAKU_SPEED_LABEL = "Flight time (sec)",
     DANMAKU_SIZE_SMALL = "Small",
     DANMAKU_SIZE_LARGE = "Large",
     DANMAKU_SIZE_LABEL = "Font size",
     DANMAKU_TIP = "Tip: changes take effect immediately.",
     DANMAKU_UNKNOWN_AUTHOR = "Unknown",
+
+    -- --------------------------------------
+    -- Critical alerts
+    -- --------------------------------------
+    ALERT_TITLE = "Critical Alerts",
+    ALERT_SUBTITLE = "Chat hidden only",
+    ALERT_LOOT = "Loot",
+    ALERT_MONEY_GAIN = "Gold gained: %s",
+    ALERT_MONEY_SPEND = "Gold spent: %s",
+    ALERT_XP = "Experience",
+    ALERT_HONOR = "Honor",
+    ALERT_SKILL = "Skill up",
+    ALERT_PROFESSION = "Professions",
+    ALERT_ACHIEVEMENT = "Achievement",
+    ALERT_REPUTATION = "Reputation",
+    ALERT_APPEARANCE = "Appearance",
+    ALERT_ROLL_STARTED = "%s: roll started (%d sec)",
+    ALERT_LEVEL_UP = "Reached level %d",
+    ALERT_FADE_LABEL = "Fade speed (sec)",
+    ALERT_FADE_FAST = "Fast (5.5s)",
+    ALERT_FADE_SLOW = "Slow (9s)",
+    ALERT_PREVIEW = "Preview",
+    ALERT_PREVIEW_SAMPLE = "Test message",
+    ALERT_PREVIEW_LONG = "A longer test line to check truncation at larger font sizes.",
 
     -- --------------------------------------
     -- Fellow adventurers (social) page
@@ -144,11 +169,13 @@ AP_Locales.enUS = {
     -- --------------------------------------
     EMOTE_THEME_LABEL = "Card style",
     EMOTE_THEME_CLASSIC = "Basic",
+    EMOTE_THEME_FACTION = "Path",
     EMOTE_THEME_FLAME = "Flame",
     EMOTE_THEME_MOONLIGHT = "Moon",
     EMOTE_THEME_FOREST = "Forest",
     EMOTE_THEME_SHADOW = "Shade",
     EMOTE_THEME_QUEST = "Quest",
+    EMOTE_THEME_TRANSPARENT = "Clear",
     EMOTE_CUSTOM_EMOTE = "Custom emote %d",
     EMOTE_CUSTOM_SAY = "Custom say %d",
     EMOTE_SAVE = "Save",
@@ -175,6 +202,12 @@ AP_Locales.enUS = {
     EMOTE_BTN_OOM_DESC = "Signal that you are out of mana; right-click to call for a healer.",
     EMOTE_BTN_HEALME = "Need heal",
     EMOTE_TOOLTIP_CLICK = "Left-click: %s  Right-click: %s",
+    EMOTE_CHAT_TOGGLE = "Chat frame",
+    EMOTE_CHAT_TOGGLE_DESC = "Click to show or hide the chat frame; same as the toggle on the Settings page.",
+    EMOTE_CHAT_HIDDEN = "Now: chat frame hidden",
+    EMOTE_CHAT_SHOWN = "Now: chat frame visible",
+    EMOTE_CHAT_MSG_HIDDEN = "Chat frame hidden; the input box still works.",
+    EMOTE_CHAT_MSG_SHOWN = "Chat frame restored.",
     EMOTE_ADVENTURER = "Adventurer",
     EMOTE_DRAG_HINT = "Shift + drag here",
     EMOTE_STAT_STR = "Str",
@@ -191,6 +224,8 @@ AP_Locales.enUS = {
     EMOTE_MINI_CORE_LOCKED = "Core: open the core page (Year 15)",
     EMOTE_MINI_WEAPON = "Soul weapon: open the weapon page",
     EMOTE_MINI_WEAPON_LOCKED = "Soul weapon: open the weapon page (Year 10)",
+    EMOTE_MINI_FACTION = "Path: open the class paths page",
+    EMOTE_MINI_FACTION_LOCKED = "Path: unlock after choosing a path",
     EMOTE_MINI_STATS = "Stats: show/hide the stat bar",
     EMOTE_MINI_EMOTES = "Emotes: show/hide the emote card below",
     EMOTE_MINI_MAIN = "Main window: open/close the /AP panel (Settings)",

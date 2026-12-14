@@ -40,6 +40,13 @@ local PANEL_TITLE = AP_L["SETTINGS_TAB_EMOTE"]
 local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- 末尾 5 个自定义槽：前 2 个用 /e 发自定义表情，后 3 个在说话频道发自定义内容
 local CUSTOM_COUNT = 5
+-- 说话槽的「开箱默认文案」：第一次见到这个槽时自动填进去，玩家可以随手删掉或改成自己的话。
+-- 只有槽位从没被创建过才会填；玩家保存过（哪怕是保存成空白）之后就不会再自动恢复。
+-- 键是槽位编号：3 = 自定义说话 1，4 = 自定义说话 2。
+local CUSTOM_DEFAULT_TEXT = {
+    [3] = "【艾泽拉斯平行宇宙】插件已上架CurseForge和各大平台，欢迎搜索实装！",
+    [4] = "插件分享【艾泽拉斯平行宇宙】聊天内容弹幕化 角色扮演性格加点 命运抉择 核心技能特效 职业流派 只有你想不到 欢迎搜索体验",
+}
 local RP_PREFIX = AP_UseEnglish and "[RP] " or "【RP】" -- 所有「说出来」的话前面都会带上这个标记
 
 -- ---------- 预设话术（「要说的话」里可选的内容，想加就往里添） ----------
@@ -359,6 +366,10 @@ local THEMES = {
         panelBg = { 0.14, 0.11, 0.04 }, accent = { 1.00, 0.85, 0.30 },
         buttonBorder = { 0.40, 0.40, 0.45 },
     },
+    faction = {
+        -- 颜色不写死：每次套用时按当前流派的主题色现算，见 BuildFactionTheme
+        name = AP_L["EMOTE_THEME_FACTION"],
+    },
     flame = {
         name = AP_L["EMOTE_THEME_FLAME"],
         border = { 0.92, 0.40, 0.14 }, frameBorder = { 0.55, 0.25, 0.16 },
@@ -397,16 +408,113 @@ local THEMES = {
         pickerText = { 0.28, 0.19, 0.09 },
         light = true,
     },
+    transparent = {
+        -- 透明：卡片本体没有底色和边框，只保留文字、图标和悬停反馈
+        name = AP_L["EMOTE_THEME_TRANSPARENT"],
+        border = { 1.00, 0.85, 0.30 }, frameBorder = { 0, 0, 0 },
+        panelBg = { 0, 0, 0 }, accent = { 1.00, 0.85, 0.30 },
+        buttonBorder = { 1.00, 0.85, 0.30 },
+        bodyBg = { 0, 0, 0, 0 },
+        buttonBg = { 0, 0, 0, 0 },
+        muted = { 0.85, 0.85, 0.85 },
+        clear = true,
+    },
 }
-local THEME_ORDER = { "classic", "flame", "moonlight", "forest", "shadow", "quest" }
+local THEME_ORDER = { "classic", "faction", "flame", "moonlight", "forest", "shadow", "quest", "transparent" }
 local currentTheme = THEMES.classic
+
+-- 当前角色是否已经有流派身份。
+-- 只有做过第五年流派抉择才算“有流派”，和职业流派页的判断保持一致。
+local function HasFactionIdentity()
+    local fate = AP_DB and AP_DB.fate
+    return (fate and (fate.factionChosen or (fate.choices and fate.choices[5]))) and true or false
+end
+
+-- 当前角色是否已经有流派身份，以及它的主题色。
+local function GetFactionThemeColor()
+    local flavor = AP_DB and AP_DB.flavor
+    if not flavor then return nil end
+    if not HasFactionIdentity() then return nil end
+    local classData = flavor.currentClass and AP_FlavorData and AP_FlavorData[flavor.currentClass]
+    if not classData or not classData.factions then return nil end
+    for _, f in ipairs(classData.factions) do
+        if f.id == flavor.currentFaction and f.themeColor then
+            local c = f.themeColor
+            return c.r or c[1], c.g or c[2], c.b or c[3]
+        end
+    end
+    return nil
+end
+
+-- 「流派」风格：整张卡片都染上当前流派的代表色。
+-- 固定风格的强调色都比较亮，流派色如果太接近它们，就压暗一档，避免看起来像没切换。
+local FIXED_STYLE_COLORS = {
+    { 0.90, 0.72, 0.28 }, -- 经典
+    { 0.92, 0.40, 0.14 }, -- 烈焰
+    { 0.66, 0.80, 0.98 }, -- 月光
+    { 0.42, 0.78, 0.38 }, -- 森林
+    { 0.62, 0.42, 0.88 }, -- 幽暗
+}
+
+local function BuildFactionTheme()
+    local r, g, b = GetFactionThemeColor()
+    if not r then return nil end
+
+    local function Clamp(v) return math.max(0, math.min(1, v)) end
+    local function Bright(v) return Clamp(v * 1.15 + 0.10) end
+
+    local ar, ag, ab = Bright(r), Bright(g), Bright(b)
+    for _, c in ipairs(FIXED_STYLE_COLORS) do
+        local dr, dg, db = ar - c[1], ag - c[2], ab - c[3]
+        if dr * dr + dg * dg + db * db < 0.055 then
+            -- 压深而不是提亮：固定风格的强调色都偏亮，流派色压深后一眼就能区分
+            ar, ag, ab = ar * 0.68 + 0.02, ag * 0.68 + 0.02, ab * 0.68 + 0.02
+            break
+        end
+    end
+
+    return {
+        name = AP_L["EMOTE_THEME_FACTION"],
+        border = { ar, ag, ab },
+        frameBorder = { r * 0.78, g * 0.78, b * 0.78 },
+        panelBg = { r * 0.20 + 0.02, g * 0.20 + 0.02, b * 0.20 + 0.02 },
+        accent = { ar, ag, ab },
+        buttonBorder = { r * 0.62, g * 0.62, b * 0.62 },
+        -- 面板主体带一层很淡的流派色，和固定深色风格区分开
+        bodyBg = { r * 0.10 + 0.015, g * 0.10 + 0.015, b * 0.10 + 0.015, 0.97 },
+        muted = { 0.65, 0.65, 0.70 },
+    }
+end
+
+-- 决定这次实际用哪个风格：
+-- 玩家从没选过风格时，有流派就用「流派」，没有就用经典；
+-- 玩家自己点过别的风格就尊重存档，即使后来有了流派也不覆盖。
+local function ResolveThemeID(requested)
+    local db = EnsureEmoteDB()
+    local id = requested or db.theme
+    local hasFaction = GetFactionThemeColor() ~= nil
+    if not id or id == "" then
+        return hasFaction and "faction" or "classic"
+    end
+    if not THEMES[id] then return "classic" end
+    if id == "faction" and not hasFaction then return "classic" end
+    return id
+end
 
 -- 读取（必要时先建立）第 i 个自定义槽的存档。
 -- 存档长这样：AP_DB.emote.custom[1] = { name = "打个招呼", text = "你好呀。" }
 function GetCustomConfig(i)
     local db = EnsureEmoteDB()
     db.custom = db.custom or {}
-    db.custom[i] = db.custom[i] or {}
+    -- 槽位第一次出现时，如果是说话槽，就顺手放进默认推广文案。
+    -- 注意判断的是「表不存在」，不是「内容为空」：玩家删空后保存，表还在，不会又被填回来。
+    if not db.custom[i] then
+        db.custom[i] = {}
+        local defaultText = CUSTOM_DEFAULT_TEXT[i]
+        if defaultText then
+            db.custom[i].text = defaultText
+        end
+    end
     return db.custom[i]
 end
 
@@ -582,9 +690,17 @@ card:SetMovable(true)
 card:Hide()
 UI.card = card
 
--- 真正的表情图标面板：铺满卡片，× 按钮关掉的就是它
+-- 人物卡（nameplate）在下面才创建，这里先声明：
+-- 表情卡/属性卡没被单独拖过时，默认位置要跟着人物卡走。
+local nameplate
+
+-- 真正的表情图标面板：× 按钮关掉的就是它。
+-- 不铺满外层容器：表情卡、人物卡、属性卡各自独立拖动，需要各自的单锚点位置。
 local frame = CreateFrame("Frame", "AP_EmoteFrame", card, "BackdropTemplate")
-frame:SetAllPoints(card)
+frame:SetSize(FRAME_W, FRAME_H)
+frame:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+frame:SetMovable(true)
+frame:SetClampedToScreen(true)
 -- 跟随卡片，保持在暴雪窗口下方
 frame:SetFrameStrata("MEDIUM")
 frame:EnableMouse(true)
@@ -599,7 +715,8 @@ frame:SetBackdropColor(0.07, 0.07, 0.08, 0.96)
 frame:SetBackdropBorderColor(0.5, 0.5, 0.55, 1)
 UI.frame = frame
 
--- 位置：读取上次保存的，没有就放在屏幕中间偏右（记录的是外层卡片的位置）
+-- 外层容器按旧存档定位，作为三张卡没单独拖动过时的默认基准。
+-- 三张卡的位置各自存在 framePos / platePos / statsPos 里，互不影响。
 local function RestorePosition()
     card:ClearAllPoints()
     local pos = EnsureEmoteDB().pos
@@ -609,8 +726,58 @@ local function RestorePosition()
         card:SetPoint("CENTER", UIParent, "CENTER", 320, 0)
     end
 end
+
+local function SaveCardPosition(target, posKey)
+    target:StopMovingOrSizing()
+    local point, relativeTo, relPoint, x, y = target:GetPoint()
+    if not point then return end
+    -- relativeTo 为 nil 时表示相对父级卡片
+    local anchor = (relativeTo == card) and "card" or "UIParent"
+    EnsureEmoteDB()[posKey] = { point, anchor, relPoint, x, y }
+end
+
+local function RestoreCardPosition(target, posKey, defaultPoint, defaultRelPoint, defaultX, defaultY)
+    local pos = EnsureEmoteDB()[posKey]
+    target:ClearAllPoints()
+    if pos and pos[1] then
+        local anchor = (pos[2] == "card") and card or UIParent
+        target:SetPoint(pos[1], anchor, pos[3], pos[4], pos[5])
+    else
+        target:SetPoint(defaultPoint, card, defaultRelPoint, defaultX, defaultY)
+    end
+end
+
+-- 把一个区域变成拖动把手：按住 Shift 拖它，只移动指定的那张卡
+local function MakeDragHandle(handle, target, posKey)
+    handle:EnableMouse(true)
+    handle:RegisterForDrag("LeftButton")
+    target:SetMovable(true)
+    handle:SetScript("OnDragStart", function()
+        if IsShiftKeyDown() then target:StartMoving() end
+    end)
+    handle:SetScript("OnDragStop", function()
+        SaveCardPosition(target, posKey)
+    end)
+end
+
+-- 表情卡：没有独立存档时贴在人物卡下方；人物卡被拖走后也跟着走
+local function RestoreFramePosition()
+    local pos = EnsureEmoteDB().framePos
+    frame:ClearAllPoints()
+    if pos and pos[1] then
+        local anchor = (pos[2] == "card") and card or UIParent
+        frame:SetPoint(pos[1], anchor, pos[3], pos[4], pos[5])
+    elseif nameplate then
+        frame:SetPoint("TOPLEFT", nameplate, "BOTTOMLEFT", 0, -108)
+    else
+        frame:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+    end
+end
+
 RestorePosition()
+RestoreFramePosition()
 UI.RestorePosition = RestorePosition
+UI.RestoreFramePosition = RestoreFramePosition
 
 -- 存档可能在文件执行完之后才注入，启动时读到的位置可能是空的；
 -- 登录完成后再恢复一次，避免每次都回到默认位置。
@@ -619,32 +786,18 @@ positionLogin:RegisterEvent("PLAYER_LOGIN")
 positionLogin:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_LOGIN")
     RestorePosition()
+    RestoreFramePosition()
+    if UI.RestorePlatePosition then UI.RestorePlatePosition() end
+    if UI.RestoreStatsPosition then UI.RestoreStatsPosition() end
 end)
 
--- 移动方式：必须按住 Shift 再拖动，避免平时点来点去把面板拖跑。
--- 名牌、属性条、标题牌也会被加进同一套拖动逻辑（见下面 MakeDragHandle）。
-local function StopAndSavePosition()
-    card:StopMovingOrSizing()
-    local point, _, relPoint, x, y = card:GetPoint()
-    EnsureEmoteDB().pos = { point, relPoint, x, y }
-end
-
-local function StartShiftMove()
-    if IsShiftKeyDown() then
-        card:StartMoving()
-    end
-end
-
--- 把一个区域变成拖动把手：按住 Shift 在它上面拖，就能移动整个面板
-local function MakeDragHandle(handle)
-    handle:EnableMouse(true)
-    handle:RegisterForDrag("LeftButton")
-    handle:SetScript("OnDragStart", StartShiftMove)
-    handle:SetScript("OnDragStop", StopAndSavePosition)
-end
-
-frame:SetScript("OnDragStart", StartShiftMove)
-frame:SetScript("OnDragStop", StopAndSavePosition)
+-- 表情卡自身和标题牌都能拖动
+frame:SetScript("OnDragStart", function()
+    if IsShiftKeyDown() then frame:StartMoving() end
+end)
+frame:SetScript("OnDragStop", function()
+    SaveCardPosition(frame, "framePos")
+end)
 
 -- 顶部标题牌（压在上边框上，和截图里一样）
 local title = CreateFrame("Frame", nil, frame, "BackdropTemplate")
@@ -666,7 +819,7 @@ titleText:SetFont(titleText:GetFont(), 19, "")
 titleText:SetShadowColor(0, 0, 0, 0.9)
 titleText:SetShadowOffset(1, -1)
 titleText:SetTextColor(1, 0.85, 0.3)
-MakeDragHandle(title)
+MakeDragHandle(title, frame, "framePos")
 
 -- ==========================================
 -- 顶部名牌：RP 名 + 当前职业流派
@@ -674,7 +827,7 @@ MakeDragHandle(title)
 -- 第二行是当前流派名（如：<夜爪德鲁伊>），并染上该流派的主题色。
 -- ==========================================
 -- 名牌挂在 card 上（而不是 frame 上）：点 × 关掉表情面板时，它会继续显示
-local nameplate = CreateFrame("Frame", nil, card, "BackdropTemplate")
+nameplate = CreateFrame("Frame", nil, card, "BackdropTemplate")
 nameplate:SetSize(FRAME_W, 88) -- 比原来高一点，给姓名下方的小图标留一行
 -- 向上抬高：先给下面的属性条留出位置（属性条高 50 + 间隔 6）
 -- 向上多留 30px：给声望外框下方的挂坠/尖坠留空间，避免压到属性条
@@ -688,7 +841,15 @@ nameplate:SetBackdrop({
 })
 nameplate:SetBackdropColor(0.1, 0.08, 0.03, 0.95)
 nameplate:SetBackdropBorderColor(0.9, 0.72, 0.28, 1)
-MakeDragHandle(nameplate)
+-- 人物卡独立位置：没拖过时仍在表情卡上方
+local function RestorePlatePosition()
+    RestoreCardPosition(nameplate, "platePos", "BOTTOM", "TOP", 0, 108)
+end
+RestorePlatePosition()
+UI.RestorePlatePosition = RestorePlatePosition
+MakeDragHandle(nameplate, nameplate, "platePos")
+-- 人物卡建好后重算一次表情卡默认位置（之前按外层容器算的只是兜底）
+RestoreFramePosition()
 
 local plateName = nameplate:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 plateName:SetPoint("TOP", nameplate, "TOP", 0, -9)
@@ -743,6 +904,16 @@ repGlowPulseFrame:SetScript("OnUpdate", function(self)
 end)
 
 local function UpdateReputationFrame()
+    -- 透明主题：人物卡不要外框和光晕
+    if currentTheme and currentTheme.clear then
+        repArt:Hide()
+        repGlow:Hide()
+        repGlowPulse = false
+        repGlowPulseFrame:Hide()
+        repFrameLevel = nil
+        return
+    end
+
     local level = 1
     if AP_FlavorManager and AP_FlavorManager.GetCurrentFactionData
         and AP_FlavorManager.GetTierInfo then
@@ -784,8 +955,8 @@ local function UpdateReputationFrame()
     end
 end
 
--- 第一个小图标（核心奥义）在下面才创建；这里先声明，供名牌刷新时同步流派图标
-local coreIcon
+-- 第一个小图标（流派）在下面才创建；这里先声明，供名牌刷新时同步流派图标
+local factionMiniIcon
 
 -- 从职业流派模块（Data.lua / Flavor.lua）读取当前角色的数据。
 -- 注意：Emotes.lua 比 Data.lua 先加载，所以这里只能等到「打开面板时」再读，
@@ -836,8 +1007,8 @@ local function UpdateNameplate()
     end
 
     -- 第一个小图标用当前流派图标，和职业流派页保持一致
-    if coreIcon and coreIcon.texture then
-        coreIcon.texture:SetTexture(factionIcon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    if factionMiniIcon and factionMiniIcon.texture then
+        factionMiniIcon.texture:SetTexture(factionIcon or "Interface\\Icons\\INV_Misc_QuestionMark")
     end
 
     plateName:SetText(rpName)
@@ -922,30 +1093,37 @@ modelFrame:SetFrameLevel(5000)
 -- 不要背景：只显示人物，空白区域透明，不会再有黑框/空白问题
 modelFrame:Hide()
 
--- 模型窗口位置存档：Shift 拖动后保存，重载/重新登录后恢复
+-- 模型窗口位置存档：Shift 拖动后保存，重载/重新登录后恢复。
+-- 统一保存“相对屏幕左下角的 x/y”，不再保存相对卡片或各种锚点组合；
+-- 这样无论卡片自己怎么移动，模型都回到同一个绝对位置。
 local function SaveModelPosition()
-    local point, relativeTo, relPoint, x, y = modelFrame:GetPoint()
-    if not point then return end
-    -- relativeTo 为 nil 时表示相对父级（卡片）
-    local relName = "UIParent"
-    if relativeTo == card or relativeTo == nil then relName = "card" end
-    EnsureEmoteDB().modelPos = { point, relName, relPoint, x, y }
+    local left, bottom = modelFrame:GetLeft(), modelFrame:GetBottom()
+    if not left or not bottom then return end
+    local uiLeft = UIParent:GetLeft() or 0
+    local uiBottom = UIParent:GetBottom() or 0
+    local x = left - uiLeft
+    local y = bottom - uiBottom
+    -- 靠近屏幕底部时自动贴底，方便把模型底边和游戏底边对齐
+    if math.abs(y) <= 20 then y = 0 end
+    EnsureEmoteDB().modelPos = { x = x, y = y }
+    -- 立即按修正后的位置重新锚定，不用等重载才看到贴底效果
+    modelFrame:ClearAllPoints()
+    modelFrame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
 end
 
 local function RestoreModelPosition()
     local db = EnsureEmoteDB()
 
-    -- 一次性作废旧版自由位置，改用新的“屏幕左下角 + 约 3cm”默认位置
-    if db.modelPosVersion ~= 1 then
+    -- 版本 2：作废旧版容易漂移的位置，统一改成屏幕左下角坐标
+    if db.modelPosVersion ~= 2 then
         db.modelPos = nil
-        db.modelPosVersion = 1
+        db.modelPosVersion = 2
     end
 
     local pos = db.modelPos
     modelFrame:ClearAllPoints()
-    if pos and pos[1] then
-        local anchor = (pos[2] == "card") and card or UIParent
-        modelFrame:SetPoint(pos[1], anchor, pos[3], pos[4], pos[5])
+    if pos and type(pos.x) == "number" and type(pos.y) == "number" then
+        modelFrame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
     else
         -- 贴图底边紧贴屏幕底部，左侧向右留约 3 厘米。
         -- 按屏幕宽度的 1/16 估算 3cm（常见 16:9 显示器宽度约 48cm），
@@ -1391,6 +1569,7 @@ end)
 -- 属性条同样挂在 card 上，× 关掉表情面板后仍然显示并继续刷新
 local statsBar = CreateFrame("Frame", nil, card, "BackdropTemplate")
 statsBar:SetSize(FRAME_W, 50)
+statsBar:SetClampedToScreen(true)
 -- 标题牌顶端在面板上方 12 像素，这里再留 10 像素间隙
 statsBar:SetPoint("BOTTOM", card, "TOP", 0, 22)
 statsBar:SetBackdrop({
@@ -1401,7 +1580,20 @@ statsBar:SetBackdrop({
 })
 statsBar:SetBackdropColor(0.07, 0.07, 0.08, 0.96)
 statsBar:SetBackdropBorderColor(0.5, 0.5, 0.55, 1)
-MakeDragHandle(statsBar)
+-- 属性卡独立位置：没拖过时贴在人物卡下方、表情卡上方
+local function RestoreStatsPosition()
+    local pos = EnsureEmoteDB().statsPos
+    statsBar:ClearAllPoints()
+    if pos and pos[1] then
+        local anchor = (pos[2] == "card") and card or UIParent
+        statsBar:SetPoint(pos[1], anchor, pos[3], pos[4], pos[5])
+    else
+        statsBar:SetPoint("BOTTOMLEFT", nameplate, "BOTTOMLEFT", 0, -86)
+    end
+end
+RestoreStatsPosition()
+UI.RestoreStatsPosition = RestoreStatsPosition
+MakeDragHandle(statsBar, statsBar, "statsPos")
 
 -- 12.0 起，战斗中的 UnitStat / UnitArmor 等会返回 secret 值：
 -- 不能比较、不能做数学运算，但可以直接交给 FontString:SetText 显示。
@@ -1497,8 +1689,8 @@ for i, def in ipairs(STAT_DEFS) do
         sep:SetPoint("RIGHT", cell, "RIGHT", 0, 0)
     end
 
-    -- 属性格本身也是拖动把手：按住 Shift 在数值上拖也能移动整个卡片
-    MakeDragHandle(cell)
+    -- 属性格本身也是拖动把手：按住 Shift 在数值上拖也能移动属性卡
+    MakeDragHandle(cell, statsBar, "statsPos")
 end
 
 -- 上一次在非战斗时读到的值，战斗中被 secret 挡住时拿来顶上
@@ -1613,14 +1805,15 @@ statsBar:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 -- ==========================================
--- 姓名下方的小图标：核心 / 技能熟练度 / 属性 / 主界面
+-- 姓名下方的小图标：流派 / 属性 / 表情 / 主界面
 -- ==========================================
 local MINI_SIZE = 22
 local MINI_GAP = 6
 local miniRow = CreateFrame("Frame", nil, nameplate)
-miniRow:SetSize(MINI_SIZE * 5 + MINI_GAP * 4, MINI_SIZE)
+miniRow:SetSize(MINI_SIZE * 4 + MINI_GAP * 3, MINI_SIZE)
 miniRow:SetPoint("TOP", plateFaction, "BOTTOM", 0, -4)
 
+local miniButtons = {}
 local function MakeMiniButton(index, icon, tooltipText, onClick)
     local btn = CreateFrame("Button", nil, miniRow, "BackdropTemplate")
     btn:SetSize(MINI_SIZE, MINI_SIZE)
@@ -1637,6 +1830,7 @@ local function MakeMiniButton(index, icon, tooltipText, onClick)
 
     btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     btn.tooltipText = tooltipText
+    miniButtons[#miniButtons + 1] = btn
 
     btn:SetScript("OnEnter", function(self)
         self:SetBackdropColor(currentTheme.border[1], currentTheme.border[2], currentTheme.border[3], 0.35)
@@ -1645,7 +1839,7 @@ local function MakeMiniButton(index, icon, tooltipText, onClick)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(0, 0, 0, 0.55)
+        self:SetBackdropColor(0, 0, 0, currentTheme.clear and 0 or 0.55)
         GameTooltip:Hide()
     end)
     btn:SetScript("OnClick", onClick)
@@ -1653,37 +1847,30 @@ local function MakeMiniButton(index, icon, tooltipText, onClick)
     return btn
 end
 
--- 1) 核心奥义：图标与当前流派图标一致，点击打开核心页（不播放高光）
-coreIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_QuestionMark",
-    AP_L["EMOTE_MINI_CORE_LOCKED"], function()
-        UI.OpenCoreSettings()
-    end)
-
--- 2) 灵魂武器：第十年拿到旧武器后才可用；没解锁时图标变灰、点击只提示
-local fateIcon
-fateIcon = MakeMiniButton(2, "Interface\\Icons\\INV_Staff_13",
-    AP_L["EMOTE_MINI_WEAPON_LOCKED"], function()
-        if not (AP_DB and AP_DB.fate and AP_DB.fate.weapon) then
-            print("|cffffd700[AP]|r " .. AP_L["EMOTE_PRINT_WEAPON_LOCKED"])
-            return
-        end
+-- 1) 流派：图标与当前流派图标一致，点击打开职业流派页
+factionMiniIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_QuestionMark",
+    AP_L["EMOTE_MINI_FACTION"], function()
+        if not HasFactionIdentity() then return end
         if AP_MainFrame then AP_MainFrame:Show() end
-        if AP_SelectTab then AP_SelectTab(3) end
+        if AP_Tabs and AP_Tabs[2] and AP_Tabs[2].Click then
+            AP_Tabs[2]:Click()
+        end
     end)
 
--- 3) 属性：显示 / 隐藏下面的属性条
-MakeMiniButton(3, "Interface\\Icons\\Spell_Nature_Strength",
+-- 2) 属性：显示 / 隐藏下面的属性条。
+--    重新打开时保持上次拖走的位置，不重置。
+MakeMiniButton(2, "Interface\\Icons\\Spell_Nature_Strength",
     AP_L["EMOTE_MINI_STATS"], function(self)
         local show = not statsBar:IsShown()
         statsBar:SetShown(show)
         self:SetAlpha(show and 1 or 0.5)
     end)
 
--- 4) 表情动作卡：只切换下面的表情图标面板，
---    上面的人物卡/名牌保持显示（和右上角 × 的行为一致）。
---    面板关掉时图标淡出，和第三个属性图标一样。
+-- 3) 表情动作卡：只切换下面的表情图标面板，
+--    上面的人物卡/名牌保持显示。
+--    重新打开时保持上次拖走的位置，不重置。
 local emoteToggleIcon
-emoteToggleIcon = MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Note_01",
+emoteToggleIcon = MakeMiniButton(3, "Interface\\Icons\\INV_Misc_Note_01",
     AP_L["EMOTE_MINI_EMOTES"], function(self)
         if frame:IsShown() then
             frame:Hide()
@@ -1702,7 +1889,7 @@ frame:HookScript("OnHide", function()
 end)
 
 -- 5) 主界面：打开 / 关闭 /AP 面板；打开时固定切到「设定」页
-UI.MainMiniIcon = MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
+UI.MainMiniIcon = MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Book_09",
     AP_L["EMOTE_MINI_MAIN"], function()
         if AP_MainFrame then
             if AP_MainFrame:IsShown() then
@@ -1733,24 +1920,19 @@ UI.MainMiniIcon.glowPulse:SetScript("OnUpdate", function()
     UI.MainMiniIcon.glow:SetAlpha(0.4 + 0.6 * (0.5 + 0.5 * math.sin(t * (2 * math.pi / 1.4))))
 end)
 
--- 小图标的解锁状态：核心等第十五年，灵魂武器等第十年拿到旧武器
+-- 小图标的解锁状态：未选流派时流派图标淡化禁用；表情图标跟随面板显示状态
 local function RefreshMiniLocks()
-    local level = (UnitLevel and UnitLevel("player")) or 1
-    local coreOk = level >= 15
-        and AP_DB and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
-    if coreIcon then
-        coreIcon:SetAlpha(coreOk and 1 or 0.35)
-        coreIcon.tooltipText = coreOk and AP_L["EMOTE_MINI_CORE"]
-            or AP_L["EMOTE_MINI_CORE_LOCKED"]
+    if factionMiniIcon then
+        if HasFactionIdentity() then
+            factionMiniIcon:Enable()
+            factionMiniIcon:SetAlpha(1)
+            factionMiniIcon.tooltipText = AP_L["EMOTE_MINI_FACTION"]
+        else
+            factionMiniIcon:Disable()
+            factionMiniIcon:SetAlpha(0.45)
+            factionMiniIcon.tooltipText = AP_L["EMOTE_MINI_FACTION_LOCKED"]
+        end
     end
-
-    local fateOk = AP_DB and AP_DB.fate and AP_DB.fate.weapon
-    if fateIcon then
-        fateIcon:SetAlpha(fateOk and 1 or 0.35)
-        fateIcon.tooltipText = fateOk and AP_L["EMOTE_MINI_WEAPON"]
-            or AP_L["EMOTE_MINI_WEAPON_LOCKED"]
-    end
-
     -- 表情动作图标跟着下面面板的显示状态淡入/淡出
     if emoteToggleIcon then
         emoteToggleIcon:SetAlpha(frame:IsShown() and 1 or 0.5)
@@ -1772,13 +1954,9 @@ end
 UI.RefreshMiniLocks = RefreshMiniLocks
 RefreshMiniLocks()
 
--- 关闭按钮（右上角小叉）
-local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 2, 2)
-close:SetScale(0.75)
-
+-- 表情卡不再提供右上角关闭按钮；需要关闭时用 /ape
+-- 或名牌下方的「表情面板」小图标。
 -- 不注册到 UISpecialFrames：按 ESC 不要关闭这张卡片。
--- 需要关闭时用右上角 ×（只关表情面板）或 /ape（整张卡片一起开关）。
 
 -- 「要说的话」的选择列表在下方才创建，这里先声明一下，
 -- 这样上面的按钮点击时就能引用到它（Lua 的局部变量要先声明后使用）。
@@ -1869,7 +2047,7 @@ for i = 1, #initialEntries do
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function(self)
-        self:SetBackdropBorderColor(currentTheme.buttonBorder[1], currentTheme.buttonBorder[2], currentTheme.buttonBorder[3], 1)
+        self:SetBackdropBorderColor(currentTheme.buttonBorder[1], currentTheme.buttonBorder[2], currentTheme.buttonBorder[3], currentTheme.clear and 0 or 1)
         GameTooltip:Hide()
     end)
 
@@ -1913,6 +2091,90 @@ for i = 1, #initialEntries do
 
     buttons[i] = btn
 end
+
+-- ==========================================
+-- 透明主题专用的聊天框开关（悬浮在面板左侧外）
+-- ==========================================
+-- 位置：「要说的话」左边一格，间距和图标之间的间距完全一样。
+-- 因为第一格已经贴着面板左边缘，所以这个按钮整个挂在面板外面，
+-- 透明主题本身没有底色和边框，看起来就像一枚悬浮小图标。
+-- 显隐由 ApplyTheme 控制，只在透明主题下出现；点击效果和设定页「隐藏聊天框」开关一致。
+local chatToggleBtn = CreateFrame("Button", "AP_EmoteChatToggle", frame, "BackdropTemplate")
+chatToggleBtn:SetSize(BTN_SIZE, BTN_SIZE)
+chatToggleBtn:SetPoint("TOPLEFT", frame, "TOPLEFT",
+    PAD - BTN_SIZE - BTN_GAP, -(PAD + TITLE_AREA - 8))
+chatToggleBtn:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    edgeSize = 10,
+    insets = { left = 2, right = 2, top = 2, bottom = 2 },
+})
+chatToggleBtn:SetBackdropColor(0, 0, 0, 0)
+chatToggleBtn:SetBackdropBorderColor(0, 0, 0, 0)
+chatToggleBtn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+
+local chatToggleIcon = chatToggleBtn:CreateTexture(nil, "ARTWORK")
+chatToggleIcon:SetPoint("TOPLEFT", 4, -4)
+chatToggleIcon:SetPoint("BOTTOMRIGHT", -4, 4)
+-- 两套图标随状态切换：睁眼 = 聊天框显示中，暗眼 = 聊天框已隐藏。
+-- 这种「眼睛开关」一眼就能看出点下去是显示还是隐藏。
+chatToggleIcon:SetTexture("Interface\\Icons\\INV_Misc_Eye_01")
+chatToggleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+chatToggleBtn.icon = chatToggleIcon
+chatToggleBtn:Hide()
+
+-- 读聊天框当前是不是藏起来了。存档由 Danmaku.lua 的隐藏聊天框开关维护。
+local function IsChatFrameHidden()
+    local db = AP_DB and AP_DB.danmaku
+    return db and db.hideChatFrame == true
+end
+
+-- 按状态刷新图标：图标本身就是状态指示，睁眼表示聊天框可见，暗眼表示已隐藏。
+local function RefreshChatToggle()
+    local hidden = IsChatFrameHidden()
+    chatToggleIcon:SetTexture(hidden
+        and "Interface\\Icons\\Spell_Shadow_EvilEye"
+        or "Interface\\Icons\\INV_Misc_Eye_01")
+    chatToggleIcon:SetDesaturated(false)
+    -- 隐藏状态稍微压暗一点，和「显示中」区分开
+    chatToggleIcon:SetAlpha(hidden and 0.75 or 1)
+end
+
+chatToggleBtn:SetScript("OnClick", function()
+    -- 直接调用 Danmaku.lua 提供的统一入口：它会写存档、同步设定页勾选、真正隐藏/显示聊天框。
+    if AP_SetHideChatFrame then
+        AP_SetHideChatFrame(not IsChatFrameHidden())
+        RefreshChatToggle()
+        -- 切换后给一句屏幕提示。用 UIErrorsFrame（屏幕中上方的信息提示条），
+        -- 因为聊天框被藏起来时，写在聊天框里的字玩家根本看不到。
+        if UIErrorsFrame then
+            local msg = IsChatFrameHidden() and AP_L["EMOTE_CHAT_MSG_HIDDEN"] or AP_L["EMOTE_CHAT_MSG_SHOWN"]
+            UIErrorsFrame:AddMessage(msg, 1, 0.82, 0, 1)
+        end
+    end
+end)
+
+chatToggleBtn:SetScript("OnEnter", function(self)
+    RefreshChatToggle()
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:AddLine(AP_L["EMOTE_CHAT_TOGGLE"], 1, 0.85, 0.3)
+    GameTooltip:AddLine(IsChatFrameHidden() and AP_L["EMOTE_CHAT_HIDDEN"] or AP_L["EMOTE_CHAT_SHOWN"],
+        IsChatFrameHidden() and 0.7 or 0.45, IsChatFrameHidden() and 0.7 or 0.95, 0.45, true)
+    GameTooltip:AddLine(AP_L["EMOTE_CHAT_TOGGLE_DESC"], 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+chatToggleBtn:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
+-- 设定页的开关也可能改动聊天框状态，这里每 0.5 秒对一次图标，保证两边始终一致。
+local chatToggleElapsed = 0
+chatToggleBtn:SetScript("OnUpdate", function(_, elapsed)
+    chatToggleElapsed = chatToggleElapsed + elapsed
+    if chatToggleElapsed < 0.5 then return end
+    chatToggleElapsed = 0
+    RefreshChatToggle()
+end)
 
 -- ==========================================
 -- 选择列表（「要说的话」和「最近常用」共用，点第 1 / 第 2 个按钮时弹出）
@@ -2139,8 +2401,10 @@ card:HookScript("OnHide", function() picker:Hide() end)
 -- 把选中的配色套到卡片各部件上
 -- ==========================================
 local function ApplyTheme(themeID)
-    local t = THEMES[themeID] or THEMES.classic
+    themeID = ResolveThemeID(themeID)
+    local t = (themeID == "faction" and BuildFactionTheme()) or THEMES[themeID] or THEMES.classic
     currentTheme = t
+    local clear = t.clear and true or false
 
     -- 没有单独配的字段就用深色套装的默认值
     local bodyBg = t.bodyBg or { 0.07, 0.07, 0.08, 0.96 }
@@ -2151,22 +2415,44 @@ local function ApplyTheme(themeID)
     local pickerText = t.pickerText or { 1, 1, 1 }
 
     -- 表情面板
-    frame:SetBackdropColor(bodyBg[1], bodyBg[2], bodyBg[3], bodyBg[4])
-    frame:SetBackdropBorderColor(t.frameBorder[1], t.frameBorder[2], t.frameBorder[3], 1)
+    if clear then
+        frame:SetBackdropColor(0, 0, 0, 0)
+        frame:SetBackdropBorderColor(0, 0, 0, 0)
+    else
+        frame:SetBackdropColor(bodyBg[1], bodyBg[2], bodyBg[3], bodyBg[4])
+        frame:SetBackdropBorderColor(t.frameBorder[1], t.frameBorder[2], t.frameBorder[3], 1)
+    end
 
-    -- 标题牌
-    title:SetBackdropColor(t.panelBg[1], t.panelBg[2], t.panelBg[3], 1)
-    title:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1)
-    titleText:SetTextColor(t.accent[1], t.accent[2], t.accent[3])
+    -- 标题牌：透明主题连「表情动作」四个字一起隐藏
+    if clear then
+        title:SetBackdropColor(0, 0, 0, 0)
+        title:SetBackdropBorderColor(0, 0, 0, 0)
+        titleText:Hide()
+    else
+        title:SetBackdropColor(t.panelBg[1], t.panelBg[2], t.panelBg[3], 1)
+        title:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1)
+        titleText:Show()
+        titleText:SetTextColor(t.accent[1], t.accent[2], t.accent[3])
+    end
 
     -- 名牌
-    nameplate:SetBackdropColor(t.panelBg[1], t.panelBg[2], t.panelBg[3], 0.95)
-    nameplate:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1)
+    if clear then
+        nameplate:SetBackdropColor(0, 0, 0, 0)
+        nameplate:SetBackdropBorderColor(0, 0, 0, 0)
+    else
+        nameplate:SetBackdropColor(t.panelBg[1], t.panelBg[2], t.panelBg[3], 0.95)
+        nameplate:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1)
+    end
     plateName:SetTextColor(t.accent[1], t.accent[2], t.accent[3])
 
     -- 属性条
-    statsBar:SetBackdropColor(bodyBg[1], bodyBg[2], bodyBg[3], bodyBg[4])
-    statsBar:SetBackdropBorderColor(t.frameBorder[1], t.frameBorder[2], t.frameBorder[3], 1)
+    if clear then
+        statsBar:SetBackdropColor(0, 0, 0, 0)
+        statsBar:SetBackdropBorderColor(0, 0, 0, 0)
+    else
+        statsBar:SetBackdropColor(bodyBg[1], bodyBg[2], bodyBg[3], bodyBg[4])
+        statsBar:SetBackdropBorderColor(t.frameBorder[1], t.frameBorder[2], t.frameBorder[3], 1)
+    end
     for _, label in pairs(statLabels) do
         label:SetTextColor(muted[1], muted[2], muted[3])
     end
@@ -2177,7 +2463,19 @@ local function ApplyTheme(themeID)
     -- 图标按钮
     for _, btn in ipairs(buttons) do
         btn:SetBackdropColor(buttonBg[1], buttonBg[2], buttonBg[3], buttonBg[4])
-        btn:SetBackdropBorderColor(t.buttonBorder[1], t.buttonBorder[2], t.buttonBorder[3], 1)
+        btn:SetBackdropBorderColor(t.buttonBorder[1], t.buttonBorder[2], t.buttonBorder[3], clear and 0 or 1)
+    end
+    for _, btn in ipairs(miniButtons) do
+        btn:SetBackdropColor(0, 0, 0, clear and 0 or 0.55)
+    end
+    -- 透明主题：人物卡下面的四个小图标也一起隐藏
+    if miniRow then
+        if clear then miniRow:Hide() else miniRow:Show() end
+    end
+    -- 透明主题专用的聊天框开关：只有透明主题才露出来，其他主题保持隐藏
+    if chatToggleBtn then
+        chatToggleBtn:SetShown(clear)
+        if clear then RefreshChatToggle() end
     end
 
     -- 话术列表
@@ -2189,6 +2487,18 @@ local function ApplyTheme(themeID)
         if row.text then
             row.text:SetTextColor(pickerText[1], pickerText[2], pickerText[3])
         end
+    end
+
+    -- 透明主题：人物卡的声望外框和光晕也一起收起
+    if clear then
+        repArt:Hide()
+        repGlow:Hide()
+        repGlowPulse = false
+        repGlowPulseFrame:Hide()
+        repFrameLevel = nil
+    else
+        repFrameLevel = nil
+        UpdateReputationFrame()
     end
 
     -- 浅色主题下流派颜色要重新压暗，立即刷一下名牌
@@ -2306,19 +2616,26 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
 
     local themeButtons = {}
     local function RefreshThemeButtons()
-        local selected = EnsureEmoteDB().theme
-        if not THEMES[selected] then selected = "classic" end
+        -- 显示的是实际生效的风格：没选过并且已有流派时，「流派」是选中的
+        local selected = ResolveThemeID()
+        local hasFaction = GetFactionThemeColor() ~= nil
         for id, btn in pairs(themeButtons) do
+            if id == "faction" then
+                -- 还没有流派时按钮置灰，避免点了却没有效果
+                if hasFaction then btn:Enable() else btn:Disable() end
+            end
             btn:SetButtonState(id == selected and "PUSHED" or "NORMAL", id == selected)
         end
     end
 
     for i, id in ipairs(THEME_ORDER) do
         local btn = CreateFrame("Button", nil, themeRow, "UIPanelButtonTemplate")
-        btn:SetSize(44, 22)
-        -- 第二行：从标题下方左对齐，往右依次排开
-        btn:SetPoint("TOPLEFT", themeRow, "TOPLEFT", (i - 1) * 48, -28)
+        -- 8 个主题一行放得下：宽 40、间距 2
+        btn:SetSize(40, 22)
+        btn:SetPoint("TOPLEFT", themeRow, "TOPLEFT", (i - 1) * 42, -28)
         btn:SetText(THEMES[id].name)
+        local btnFont = btn:GetFontString()
+        if btnFont then btnFont:SetFont(btnFont:GetFont(), 11, "") end
         btn:SetScript("OnClick", function()
             EnsureEmoteDB().theme = id
             ApplyTheme(id)
@@ -2456,8 +2773,12 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     loadedFrame:SetScript("OnEvent", function(self, event, addonName)
         if addonName ~= "AzerothParallel" then return end
         self:UnregisterEvent("ADDON_LOADED")
+        ApplyTheme(EnsureEmoteDB().theme)
         RefreshSettingsPage()
         if UI.RestorePosition then UI.RestorePosition() end
+        if UI.RestoreFramePosition then UI.RestoreFramePosition() end
+        if UI.RestorePlatePosition then UI.RestorePlatePosition() end
+        if UI.RestoreStatsPosition then UI.RestoreStatsPosition() end
         if UI.RestoreModelPosition then UI.RestoreModelPosition() end
     end)
 

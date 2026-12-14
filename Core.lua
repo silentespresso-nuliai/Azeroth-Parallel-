@@ -493,8 +493,9 @@ aboutIntro:SetText(AP_L["ABOUT_INTRO"])
 AP_Theme.Paint(aboutIntro, "ink")
 
 -- 表情动作卡总开关：从右页「表情动作」分页移到这里，居左
+-- 和上面的介绍文字之间空一行，避免两段话紧贴着开关
 local emoteCardToggle = CreateFrame("CheckButton", "AP_AboutEmoteCardToggle", aboutPage, "ChatConfigCheckButtonTemplate")
-emoteCardToggle:SetPoint("TOPLEFT", aboutIntro, "BOTTOMLEFT", 0, -8)
+emoteCardToggle:SetPoint("TOPLEFT", aboutIntro, "BOTTOMLEFT", 0, -26)
 local emoteCardToggleText = _G[emoteCardToggle:GetName() .. "Text"]
 emoteCardToggleText:SetText(AP_L["TOGGLE_EMOTE_CARD"])
 emoteCardToggleText:SetFont(emoteCardToggleText:GetFont(), 13, "")
@@ -535,10 +536,25 @@ aboutDanmakuToggle:SetScript("OnClick", function(self)
     if AP_SetDanmakuEnabled then AP_SetDanmakuEnabled(self:GetChecked()) end
 end)
 
+-- 隐藏聊天框：勾上后把暴雪主聊天窗口连同输入框、页签一起藏起来，把屏幕让给弹幕。
+-- 括号里的「关键信息提醒」以后再做，目前这个开关只负责隐藏，不做提示。
+local aboutHideChatToggle = CreateFrame("CheckButton", "AP_AboutHideChatToggle", aboutPage, "ChatConfigCheckButtonTemplate")
+aboutHideChatToggle:SetPoint("TOPLEFT", aboutDanmakuToggle, "BOTTOMLEFT", 0, -2)
+local aboutHideChatToggleText = _G[aboutHideChatToggle:GetName() .. "Text"]
+aboutHideChatToggleText:SetText(AP_L["TOGGLE_HIDE_CHAT"])
+aboutHideChatToggleText:SetFont(aboutHideChatToggleText:GetFont(), 13, "")
+aboutHideChatToggleText:SetTextColor(0.08, 0.42, 0.08)
+aboutHideChatToggle:SetChecked(false)
+aboutHideChatToggle:SetScript("OnClick", function(self)
+    if AP_SetHideChatFrame then AP_SetHideChatFrame(self:GetChecked()) end
+end)
+
 -- 书页主题切换：中立 / 善良 / 邪恶
+-- 这是作者调试用的隐藏按钮；不再单独占一行，挪到「开启聊天弹幕」右侧，
+-- 这样分割线可以直接贴在最后一个开关下面，整块信息往上提。
 local themeBtn = CreateFrame("Button", "AP_ThemeButton", aboutPage, "UIPanelButtonTemplate")
-themeBtn:SetSize(170, 24)
-themeBtn:SetPoint("TOPLEFT", aboutDanmakuToggle, "BOTTOMLEFT", 0, -10)
+themeBtn:SetSize(150, 24)
+themeBtn:SetPoint("LEFT", aboutDanmakuToggle, "LEFT", 190, 0)
 -- 抬高一层：左页后来创建的开关和文字不会盖住这个按钮
 themeBtn:SetFrameLevel(aboutPage:GetFrameLevel() + 10)
 function AP_RefreshThemeButton()
@@ -561,15 +577,15 @@ themeBtn:SetScript("OnClick", function()
 end)
 AP_RefreshThemeButton()
 
--- 分割线：排在三个开关和主题按钮下面，后面的版本/作者信息自动跟着下移
+-- 分割线：紧贴最后一个开关下面，后面的版本/作者信息自动跟着上移
 local aboutLine = aboutPage:CreateTexture(nil, "ARTWORK")
 aboutLine:SetSize(330, 1)
-aboutLine:SetPoint("TOPLEFT", themeBtn, "BOTTOMLEFT", 0, -8)
+aboutLine:SetPoint("TOPLEFT", aboutHideChatToggle, "BOTTOMLEFT", 0, -8)
 aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 
 -- 版本号优先从 toc 读取，读不到就用当前版本兜底
-local addonVersion = "1.0.0-beta.15.1"
+local addonVersion = "1.0.0-beta.17"
 if C_AddOns and C_AddOns.GetAddOnMetadata then
     local ok, v = pcall(C_AddOns.GetAddOnMetadata, "AzerothParallel", "Version")
     if ok and v then addonVersion = v end
