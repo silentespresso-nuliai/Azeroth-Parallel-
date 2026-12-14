@@ -1119,8 +1119,14 @@ end
 local lastCastAt = {}
 local lastShowAt = 0
 
--- 本场战斗是否已经出过高光：进入战斗后只允许一次，进/脱战都清零。
+-- 本场战斗是否已经出过高光：进入战斗后只允许一次。
+-- 不能只在「脱战」时立刻清零：战斗里偶尔会出现一瞬间的假脱战（机制、假死、复活判定等），
+-- 之前一脱战就清零，重新进战后第二次施放又会弹一遍，看起来就是“同一场战斗出现两次”。
 local shownThisCombat = false
+local lastHighlightAt = 0   -- 最近一次真的弹出高光的时间
+local lastRegenAt = 0       -- 最近一次脱战的时间
+-- 秒：脱战或开怪前后这段时间内，视为「同一场战斗的延续」，不重新给机会
+local SAME_COMBAT_GRACE = 15
 
 -- 本地触发间隔由玩家在右页「释放间隔」调整（1~10 分钟）
 local lastTriggerAt = 0
@@ -1141,14 +1147,28 @@ local function SafeRegister(frame, event)
 end
 SafeRegister(eventFrame, "UNIT_SPELLCAST_SUCCEEDED")
 SafeRegister(eventFrame, "CHAT_MSG_ADDON")
--- 进战/脱战都重置“本场已触发”标记，保证下一场战斗重新有一次机会
+-- 进战/脱战事件：脱战只记录时间，进战时再判断要不要重置「本场已触发」
 SafeRegister(eventFrame, "PLAYER_REGEN_DISABLED")
 SafeRegister(eventFrame, "PLAYER_REGEN_ENABLED")
 
 eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
-    if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
-        -- 进入新一场战斗或脱战，本场的“已经出过高光”作废
-        shownThisCombat = false
+    if event == "PLAYER_REGEN_ENABLED" then
+        -- 脱战只记时间，不马上清零；真正清零放到下一次进战时判断，
+        -- 这样战斗中的假脱战不会骗到一次新的高光。
+        lastRegenAt = Now()
+        return
+    end
+
+    if event == "PLAYER_REGEN_DISABLED" then
+        local now = Now()
+        -- 两种情况仍算同一场战斗，保留「本场已触发」标记：
+        --   1. 刚脱战不到 15 秒又进战（假脱战、被重新拉进战斗）；
+        --   2. 刚弹出高光不到 15 秒就开怪（开怪前预铺核心技能）。
+        local sameCombat = (lastRegenAt > 0 and now - lastRegenAt < SAME_COMBAT_GRACE)
+            or (lastHighlightAt > 0 and now - lastHighlightAt < SAME_COMBAT_GRACE)
+        if not sameCombat then
+            shownThisCombat = false
+        end
         return
     end
 
@@ -1293,6 +1313,12 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
 
     local inCombat = InCombatLockdown()
 
+    -- 脱战时间够久之后的普通施放：把上一场战斗的标记放掉，允许重新触发。
+    -- 15 秒内刚出过高光的，仍算同一场（比如开怪前预铺技能）。
+    if not inCombat and shownThisCombat and now - lastHighlightAt >= SAME_COMBAT_GRACE then
+        shownThisCombat = false
+    end
+
     -- 每场战斗只触发一次：本场已经出过高光，剩下时间再放核心技能也不弹
     if inCombat and shownThisCombat then
         if debugEnabled then DebugPrint(AP_L["DEBUG_SPOT_ALREADY"]) end
@@ -1359,8 +1385,10 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
     local imagePath = info.id and PORTRAIT_IMAGES[info.id]
     ShowHighlight(GetDisplayName(), displayLabel, classToken, "player", info.sound, imagePath)
     BroadcastHighlight(classToken, displayLabel)
-    -- 只有真的显示出来才消耗本场唯一的一次
-    if inCombat then shownThisCombat = true end
+    -- 不管是在战斗中还是脱战试放，都记成「本场已经出过」：
+    -- 否则开怪前预铺技能、开战后第一次施放会再弹一次，就是玩家看到的“一场两次”。
+    shownThisCombat = true
+    lastHighlightAt = now
 end)
 
 -- ==========================================
