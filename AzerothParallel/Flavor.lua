@@ -1177,6 +1177,7 @@ coreJumpBtn:SetScript("OnClick", function()
 end)
 
 -- 流派介绍 → 特效预览：收起书本，显示当前预览流派的特效 1.5 秒后恢复
+-- admin 调试身份下额外播放 60 级高光特写（约 3.4 秒），所以书本延后一点恢复
 local auraPreviewBtn = CreateFrame("Button", nil, leftContent, "UIPanelButtonTemplate")
 auraPreviewBtn:SetSize(180, 30)
 auraPreviewBtn:SetPoint("TOP", spellBookBtn, "BOTTOM", 0, -10)
@@ -1184,12 +1185,18 @@ auraPreviewBtn:SetText(AP_L["FLAVOR_AURA_PREVIEW"])
 auraPreviewBtn:SetScript("OnClick", function()
     local classToken = AP_DB.flavor.previewClass
     local factionID = AP_DB.flavor.previewFaction
+    local isAdmin = AP_DB and AP_DB.fate and AP_DB.fate.admin
     if AP_MainFrame then AP_MainFrame:Hide() end
     if AP_Aura and AP_Aura.Preview then
         AP_Aura.Preview(classToken, factionID, 1.5)
     end
+    -- 非 admin 只预览施放特效；admin 才顺带放 60 级特写
+    if isAdmin and AP_Spotlight and AP_Spotlight.PreviewArt then
+        AP_Spotlight.PreviewArt(classToken)
+    end
+    local restoreDelay = isAdmin and 3.6 or 1.6
     if C_Timer and C_Timer.After then
-        C_Timer.After(1.6, function()
+        C_Timer.After(restoreDelay, function()
             if AP_MainFrame then AP_MainFrame:Show() end
         end)
     else

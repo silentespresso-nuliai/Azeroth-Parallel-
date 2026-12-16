@@ -49,6 +49,8 @@ local function EnsureDB()
     db.chatMode = nil
     -- 是否只在组队/团队中触发（默认关闭，单人做任务也能看高光）
     if db.groupOnly == nil then db.groupOnly = false end
+    -- 60 级高光特写开关（默认开启）
+    if db.artEnabled == nil then db.artEnabled = true end
 end
 EnsureDB()
 
@@ -213,13 +215,24 @@ local function GetCoreSpellName()
     return value
 end
 
--- 培养等级：每 6 点熟练度升 1 级，1 级起步，最高 50 级。
+-- 培养等级：每 6 点熟练度升 1 级，1 级起步。
+-- 50 级前保持原来的节奏；满熟练度 300 点时额外解锁 60 级「核心高光特写」。
+local MAX_CORE_LEVEL = 60
+
+-- 调试身份（/AP admin）开关：存在 AP_DB.fate.admin 里，按角色隔离
+local function IsAdminMode()
+    return AP_DB and AP_DB.fate and AP_DB.fate.admin and true or false
+end
+
 -- 熟练度数据与「称谓典籍」共用 AP_DB.flavor.skillProf，不另存一份。
 local function GetCoreLevel()
     local official = GetCoreSpellName()
     if not official then return 0 end
+    -- admin 调试身份下所有流派一律视为满级，直接解锁全部高光、特效与特写
+    if IsAdminMode() then return MAX_CORE_LEVEL end
     local prof = AP_DB.flavor and AP_DB.flavor.skillProf
     local points = (prof and prof[official]) or 0
+    if points >= 300 then return MAX_CORE_LEVEL end
     return math.min(50, math.floor(points / 6) + 1)
 end
 
@@ -457,9 +470,9 @@ local function PlaySpotSound(kind, force)
     EnsureDB()
     if not AP_DB.spotlight.sound then return end
     if (AP_DB.spotlight.soundIndex or 0) == -1 then return end
-    -- 30 级才解锁本地音效；试放同样遵守，低等级不白给声音
+    -- 30 级才解锁本地音效；试放（force=true）不受等级限制，低等级也能听到
     local coreSpell = GetCoreSpellName()
-    if coreSpell and GetCoreLevel() < 30 then return end
+    if not force and coreSpell and GetCoreLevel() < 30 then return end
 
     -- 优先随机播放自定义音效；老客户端没有 PlaySoundFile 时才退回内置音
     if type(PlaySoundFile) == "function" and #CUSTOM_SOUNDS > 0 then
@@ -532,6 +545,213 @@ local function ApplyPosition()
     end
 end
 ApplyPosition()
+
+-- ==========================================
+-- 4.1 60 级 · 核心高光特写（职业序列帧图集）
+-- ==========================================
+-- 固定显示在屏幕最顶端居中，只在核心等级达到 60 级（或 /AP admin 调试身份）时出现。
+-- 图片按职业 token 配置，文件放在 Media\spotlight\Spotlight-<职业名>.tga。
+-- 图集是 5 列 × 9 行共 45 帧的 Sprite Sheet（原视频为 16:9 横屏），
+-- 所以不整张显示，而是用 SetTexCoord 逐帧裁剪，按 25 FPS 播放。
+-- 目前只有术士的图；其他职业拿到图后往 SPOTLIGHT_ART 里加一行即可。
+-- （远程队友看不到这张图，只有自己触发/试放时显示。）
+-- 所有常量、状态和函数统一收进 SpotArt 一张表里。
+-- ★ 原因：Spotlight.lua 顶层已经接近 Lua 5.1 的“单个函数最多 200 个 local”上限，
+--   再铺开十几个顶层 local 会让整个插件加载失败（main function has more than 200 local variables）。
+local SpotArt = {}
+do
+    local A = SpotArt
+    A.width = 480          -- 特写框宽度
+    A.height = 230         -- 特写框高度（按裁掉底部水印后的实际帧比例算，避免人物被拉伸）
+    A.top = -12            -- 离屏幕顶边的距离（负数越大越往下）
+    A.cols = 5             -- 图集列数
+    A.rows = 9             -- 图集行数
+    A.frames = A.cols * A.rows   -- 共 45 帧
+    A.fps = 25             -- 播放帧率
+    -- 每帧底部约 30 像素是 Dreamina 水印行，裁剪时整行排除掉
+    A.cropBottom = 30 / 2048
+    -- 每帧裁剪时向内缩半个像素，避免线性采样把相邻帧的边渗进来
+    A.texInset = 0.5 / 2048
+    -- 职业 -> 图集路径；目前只有术士，其他职业拿到图后往这里加一行即可
+    A.images = {
+        WARLOCK = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Warlock.tga",
+    }
+    -- 逐帧播放状态：每次触发重置为第 1 帧，播到第 45 帧定格
+    A.index = 0
+    A.elapsed = 0
+    A.playing = false
+    -- 播放令牌：每次 Show 自增，用来防止旧预览的定时淡出误关新一轮特写
+    A.token = 0
+
+    local f = CreateFrame("Frame", "AP_SpotlightArtFrame", UIParent)
+    A.frame = f
+    f:SetSize(A.width, A.height)
+    f:SetPoint("TOP", UIParent, "TOP", 0, A.top)
+    f:SetFrameStrata("HIGH")
+    f:EnableMouse(false)
+    f:SetMovable(true)
+    f:Hide()
+    A.tex = f:CreateTexture(nil, "ARTWORK")
+    A.tex:SetAllPoints()
+
+    -- 试放时显示在动图正下方的「Shift + 拖动」提示条，同时也是拖动把手
+    A.hint = CreateFrame("Frame", nil, f)
+    A.hint:SetSize(190, 18)
+    A.hint:SetPoint("TOP", f, "BOTTOM", 0, -4)
+    A.hint:SetFrameLevel(f:GetFrameLevel() + 5)
+    A.hint:EnableMouse(true)
+    A.hint:RegisterForDrag("LeftButton")
+    local hintBg = A.hint:CreateTexture(nil, "BACKGROUND")
+    hintBg:SetAllPoints()
+    hintBg:SetTexture("Interface\\Buttons\\WHITE8x8")
+    hintBg:SetVertexColor(0, 0, 0, 0.55)
+    local hintText = A.hint:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    hintText:SetPoint("CENTER")
+    hintText:SetFont(hintText:GetFont(), 11, "")
+    hintText:SetTextColor(0.8, 0.8, 0.8)
+    hintText:SetShadowColor(0, 0, 0, 0.9)
+    hintText:SetShadowOffset(1, -1)
+    hintText:SetText(AP_L["SPOT_ART_DRAG_HINT"])
+    A.hint:Hide()
+
+    -- 拖动开始：必须按住 Shift，避免误拖
+    local function StartDrag()
+        if IsShiftKeyDown() then f:StartMoving() end
+    end
+    -- 拖动结束：停止移动并把位置按“相对屏幕左下角”存进存档
+    A.SavePosition = function()
+        f:StopMovingOrSizing()
+        local left, bottom = f:GetLeft(), f:GetBottom()
+        if not left or not bottom then return end
+        local uiLeft = UIParent:GetLeft() or 0
+        local uiBottom = UIParent:GetBottom() or 0
+        local x = left - uiLeft
+        local y = bottom - uiBottom
+        -- 限制在屏幕范围内，避免拖到看不见的地方找不回来
+        local uiW = UIParent:GetWidth() or 0
+        local uiH = UIParent:GetHeight() or 0
+        if uiW > 0 then x = math.max(0, math.min(uiW - A.width, x)) end
+        if uiH > 0 then y = math.max(0, math.min(uiH - A.height, y)) end
+        EnsureDB()
+        AP_DB.spotlight.artPos = { x = x, y = y }
+        f:ClearAllPoints()
+        f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+    end
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", StartDrag)
+    f:SetScript("OnDragStop", function() A.SavePosition() end)
+    A.hint:SetScript("OnDragStart", StartDrag)
+    A.hint:SetScript("OnDragStop", function() A.SavePosition() end)
+
+    -- 裁剪函数：把帧序号（0 起）换算成 SetTexCoord 的左上右下坐标
+    -- 图集按“从左到右、从上到下”排列：0~4 是第一行，5~9 是第二行，以此类推。
+    A.ApplyFrame = function(index)
+        index = math.max(0, math.min(A.frames - 1, index))
+        local col = index % A.cols
+        local row = math.floor(index / A.cols)
+        local cellW = 1 / A.cols
+        local cellH = 1 / A.rows
+        local left = col * cellW + A.texInset
+        local right = (col + 1) * cellW - A.texInset
+        local top = row * cellH + A.texInset
+        -- 底部多减去 cropBottom，把每一帧的水印行裁出显示区域
+        local bottom = (row + 1) * cellH - A.cropBottom - A.texInset
+        -- 再从底部往上裁掉 8%，确保 Dreamina AI 水印完全落在显示框之外
+        bottom = top + (bottom - top) * 0.92
+        A.tex:SetTexCoord(left, right, top, bottom)
+    end
+
+    f:SetScript("OnUpdate", function(self, elapsed)
+        if not A.playing then return end
+        A.elapsed = A.elapsed + elapsed
+        local index = math.floor(A.elapsed * A.fps)
+        if index >= A.frames - 1 then
+            index = A.frames - 1
+            A.playing = false      -- 最后一帧停留，不再往后走
+        end
+        if index ~= A.index then
+            A.index = index
+            A.ApplyFrame(index)
+        end
+    end)
+
+    -- 淡入动画：和高光面板同步出现
+    A.appearGroup = f:CreateAnimationGroup()
+    local fade = A.appearGroup:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0)
+    fade:SetToAlpha(1)
+    fade:SetDuration(0.18)
+    A.appearGroup:SetScript("OnFinished", function()
+        if f:IsShown() then f:SetAlpha(1) end
+    end)
+
+    -- 淡出动画：3 秒后和高光面板一起收起
+    A.fadeGroup = f:CreateAnimationGroup()
+    fade = A.fadeGroup:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0)
+    fade:SetDuration(0.35)
+    A.fadeGroup:SetScript("OnFinished", function()
+        f:Hide()
+    end)
+
+    -- 显示特写图；没有配图的职业直接隐藏，不影响原来的高光面板
+    -- 只按职业精确匹配：术士的图不会串到其他职业上
+    A.Show = function(classToken, showHint)
+        local path = classToken and A.images[classToken]
+        if not path then
+            A.playing = false
+            A.appearGroup:Stop()
+            A.fadeGroup:Stop()
+            A.hint:Hide()
+            f:EnableMouse(false)
+            f:Hide()
+            return nil
+        end
+        -- 上一轮的淡出可能还在跑，先停掉再重置透明度，否则新图会被拉成透明
+        A.fadeGroup:Stop()
+        A.appearGroup:Stop()
+        A.tex:SetTexture(path)
+        -- 恢复玩家上次拖好的位置；没存过就用默认的顶端居中
+        EnsureDB()
+        local pos = AP_DB.spotlight.artPos
+        f:ClearAllPoints()
+        if type(pos) == "table" and type(pos.x) == "number" and type(pos.y) == "number" then
+            f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
+        else
+            f:SetPoint("TOP", UIParent, "TOP", 0, A.top)
+        end
+        -- 只有试放时才显示拖动提示并允许鼠标拖动；平时不挡鼠标
+        if showHint then
+            A.hint:Show()
+            f:EnableMouse(true)
+        else
+            A.hint:Hide()
+            f:EnableMouse(false)
+        end
+        -- 每次触发都从第 1 帧重新开始播放
+        A.elapsed = 0
+        A.index = 0
+        A.playing = true
+        A.token = A.token + 1
+        A.ApplyFrame(0)
+        f:SetAlpha(0)
+        f:Show()
+        A.appearGroup:Play()
+        return A.token
+    end
+
+    A.FadeOut = function()
+        if not f:IsShown() then return end
+        A.playing = false          -- 淡出期间不再推进帧
+        A.hint:Hide()
+        f:EnableMouse(false)
+        A.appearGroup:Stop()
+        f:SetAlpha(1)
+        A.fadeGroup:Stop()
+        A.fadeGroup:Play()
+    end
+end
 
 -- 左侧职业色竖条：让整块特写有“切进来”的视觉重量
 local accent = spot:CreateTexture(nil, "ARTWORK")
@@ -842,6 +1062,15 @@ local function ShowHighlight(name, label, classToken, unitToken, soundKind, imag
     end
     mainText:SetText(string.format(AP_L["SPOT_OVERLAY_MAIN"], name, hex .. label .. "|r"))
 
+    -- 60 级解锁「核心高光特写」：实战达到满级才显示；试放（force=true）不受等级限制，
+    -- 方便低等级玩家提前看到效果。只显示本职业自己的图，没有配图就不显示。
+    if (force or GetCoreLevel() >= MAX_CORE_LEVEL) and AP_DB.spotlight.artEnabled ~= false then
+        -- force = 试放：同时显示 Shift 拖动提示，让玩家自己调整特写位置
+        SpotArt.Show(classToken, force)
+    else
+        SpotArt.Show(nil)
+    end
+
     -- 先显示再淡入，避免上一轮的淡出把新内容吃成透明
     -- 这里必须把上一轮的淡出动画也停掉，否则它会继续把 alpha 拉向 0
     disappearGroup:Stop()
@@ -875,6 +1104,7 @@ local function ShowHighlight(name, label, classToken, unitToken, soundKind, imag
         spot:SetAlpha(1)
         disappearGroup:Stop()
         disappearGroup:Play()
+        SpotArt.FadeOut()
     end)
     disappearGroup:SetScript("OnFinished", function()
         if activeToken == myToken then spot:Hide() end
@@ -1751,7 +1981,7 @@ if panel and panel.LeftPage and panel.RightPage then
     unlockText:SetText("")
 
     -- ---------- 球池动态 ----------
-    -- 液体高度用 orbFill（0~1）表示：0 级留一点底液，50 级接近满溢。
+    -- 液体高度用 orbFill（0~1）表示：0 级留一点底液，60 级接近满溢。
     -- 液面、气泡和图标都在 OnUpdate 里缓缓动，平时几乎不耗性能。
     local orbFill = 0.05
     local orbTargetFill = 0.05
@@ -1775,10 +2005,10 @@ if panel and panel.LeftPage and panel.RightPage then
         return AP_Theme.accent[1], AP_Theme.accent[2], AP_Theme.accent[3]
     end
 
-    -- 设置等级（0~50）和液体颜色；液面会自己慢慢涨过去
+    -- 设置等级（0~60）和液体颜色；液面会自己慢慢涨过去
     local function SetOrbLevel(level, r, g, b)
-        level = math.max(0, math.min(50, tonumber(level) or 0))
-        orbTargetFill = 0.05 + (level / 50) * 0.92
+        level = math.max(0, math.min(MAX_CORE_LEVEL, tonumber(level) or 0))
+        orbTargetFill = 0.05 + (level / MAX_CORE_LEVEL) * 0.92
         if r then
             for i = 1, ORB_BARS do
                 -- 液体越往下越暗，模拟球体底部的阴影，立体感更强
@@ -2027,6 +2257,16 @@ if panel and panel.LeftPage and panel.RightPage then
             if AP_HeadAura and AP_HeadAura.Toggle then AP_HeadAura.Toggle() end
         end)
 
+    -- ---------- 60 级：高光特写开关 ----------
+    local function ArtText()
+        return AP_DB.spotlight.artEnabled ~= false and AP_L["SPOT_CORE_ENABLED"] or AP_L["SPOT_CORE_DISABLED"]
+    end
+
+    local artValue, artRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_ART_ROW"], -346,
+        ArtText, function()
+            AP_DB.spotlight.artEnabled = (AP_DB.spotlight.artEnabled == false)
+        end)
+
     -- ---------- 核心特效来源（主流派 / 已兼修流派） ----------
     -- 兼修只是多开一个流派的声望，称谓和身份不变；这里决定 40/50 特效用谁的风格
     local function EffectFactionText()
@@ -2058,7 +2298,7 @@ if panel and panel.LeftPage and panel.RightPage then
         AP_DB.spotlight.coreEffectFaction = nextID
     end
 
-    local effectFactionValue, effectFactionRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_EFFECT_ROW"], -346,
+    local effectFactionValue, effectFactionRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_EFFECT_ROW"], -388,
         EffectFactionText, CycleEffectFaction)
 
     -- ---------- 触发范围 / 释放间隔 ----------
@@ -2206,7 +2446,7 @@ if panel and panel.LeftPage and panel.RightPage then
             return string.format(AP_L["SPOT_CORE_LEVEL_REMAIN"], n - level)
         end
         unlockText:SetText(string.format(AP_L["SPOT_CORE_UNLOCK_LINES"],
-            LevelState(15), LevelState(20), LevelState(30), LevelState(40), LevelState(50)))
+            LevelState(15), LevelState(20), LevelState(30), LevelState(40), LevelState(50), LevelState(60)))
 
         local showAlias = level >= 15
         if showAlias then
@@ -2246,6 +2486,10 @@ if panel and panel.LeftPage and panel.RightPage then
         local showHead = level >= 50
         SetRowShown(headAuraValue, headAuraRowBtn, showHead)
         if showHead then headAuraValue:SetText(HeadAuraText()) end
+
+        local showArt = level >= MAX_CORE_LEVEL
+        SetRowShown(artValue, artRowBtn, showArt)
+        if showArt then artValue:SetText(ArtText()) end
 
         -- 只有兼修过别的流派，才有“来源流派”可切换；否则这一行不出现
         local showEffectFaction = level >= 40 and #GetEffectFactionOptions() > 1
@@ -2300,12 +2544,7 @@ if panel and panel.LeftPage and panel.RightPage then
     previewBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 30, 40)
     previewBtn:SetText(AP_L["SPOT_CORE_PREVIEW"])
     previewBtn:SetScript("OnClick", function()
-        local level = GetCoreLevel()
-        if level < 20 then
-            print("|cffffd700[AP]|r " .. AP_L["SPOT_CORE_PREVIEW_LOCKED"])
-            return
-        end
-
+        -- 试放不再检查核心等级：不管解锁没解锁，都演示全部高光效果，激励玩家提升熟练度
         local classToken = CurrentClass()
         local custom = GetCustomSpell()
         local label, official, previewID
@@ -2327,15 +2566,15 @@ if panel and panel.LeftPage and panel.RightPage then
         -- 书本界面会挡住特效，先收起；整个序列结束后再恢复
         if AP_MainFrame then AP_MainFrame:Hide() end
 
-        -- 40 级才试放施放特效；respectLock 保证 50 级以下不提前出现头顶特效
-        if level >= 40 and AP_Aura and AP_Aura.Trigger then
+        -- 试放总是演示 40 级施放特效与 50 级头顶特效：respectLock 传 false，不按等级拦
+        if AP_Aura and AP_Aura.Trigger then
             local effectFaction = GetSelectedEffectFaction()
             if effectFaction then
-                AP_Aura.Trigger(classToken, effectFaction, true, 6, true)
+                AP_Aura.Trigger(classToken, effectFaction, true, 6, false)
             end
         end
 
-        -- 20 级：自己 + 四名队友槽位 + 彩蛋（音效由 PlaySpotSound 按 30 级过滤）
+        -- 自己 + 四名队友槽位 + 彩蛋，音效同样不受 30 级限制（force=true）
         ShowHighlight(GetDisplayName(), displayLabel, classToken, "player", "EPIC",
             previewID and PORTRAIT_IMAGES[previewID], true)
 
@@ -2493,6 +2732,19 @@ AP_Spotlight = {
             if previewData then AP_FlavorUI.RefreshSpellBook(previewData) end
         end
         print("|cffffd700[AP]|r " .. string.format(AP_L["SPOT_CORE_PROF_VALUE"], official, value))
+    end,
+    -- 流派页「特效预览」在 admin 调试身份下调用：顺带播放该职业自己的 60 级高光特写。
+    -- 只认精确职业图，没配图的职业不显示；非 admin 不显示。
+    PreviewArt = function(classToken)
+        EnsureDB()
+        if not IsAdminMode() or AP_DB.spotlight.artEnabled == false then return end
+        local token = SpotArt.Show(classToken)
+        if not token then return end
+        After(3, function()
+            if SpotArt.token == token then
+                SpotArt.FadeOut()
+            end
+        end)
     end,
     -- /AP spotlog 会调用这个开关；只影响聊天框里的调试输出，不影响正常触发
     ToggleDebug = function()
