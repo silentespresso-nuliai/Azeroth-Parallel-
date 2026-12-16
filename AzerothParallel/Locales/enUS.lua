@@ -442,7 +442,6 @@ AP_Locales.enUS = {
     SPOT_CORE_AURA_ROW = "Lv.40 · Cast effect",
     SPOT_CORE_HEADAURA_ROW = "Lv.50 · Overhead effect",
     SPOT_CORE_ART_ROW = "Lv.60 · Core animation",
-    SPOT_ART_DRAG_HINT = "Shift + drag here to move animation",
     SPOT_CORE_EFFECT_ROW = "Core effect",
     SPOT_CORE_SCOPE_ROW = "Trigger scope",
     SPOT_CORE_COOLDOWN_ROW = "Cooldown",

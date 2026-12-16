@@ -443,7 +443,6 @@ AP_Locales.zhCN = {
     SPOT_CORE_AURA_ROW = "40 级 · 施放特效",
     SPOT_CORE_HEADAURA_ROW = "50 级 · 头顶特效",
     SPOT_CORE_ART_ROW = "60 级 · 奥义动画",
-    SPOT_ART_DRAG_HINT = "Shift + 拖动这里移动奥义动画",
     SPOT_CORE_EFFECT_ROW = "核心特效",
     SPOT_CORE_SCOPE_ROW = "触发范围",
     SPOT_CORE_COOLDOWN_ROW = "释放间隔",

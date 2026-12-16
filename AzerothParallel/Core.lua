@@ -1053,6 +1053,16 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         end
         return
     end
+    -- /AP arttest [CLASS]：调试用，强制播放指定职业的“奥义动画 → 高光面板”完整流程。
+    -- 例：/AP arttest WARLOCK（当前职业没配图时也能验证位置与衔接）。
+    if cmd == "arttest" then
+        if AP_Spotlight and AP_Spotlight.DebugArt then
+            AP_Spotlight.DebugArt(arg ~= "" and arg or nil)
+        else
+            print("|cffffd700[AP]|r " .. AP_L["ERR_SPOTLIGHT_MODULE"])
+        end
+        return
+    end
     -- /AP spotprof N：给当前核心技能加 N 点熟练度（调试用）。
     -- 例：/AP spotprof 200 直接验证 20 级高光解锁。
     if cmd == "spotprof" then
