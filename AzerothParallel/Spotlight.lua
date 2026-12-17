@@ -835,8 +835,9 @@ subText:SetText("|cff888888" .. AP_L["SPOT_OVERLAY_HEADER"] .. "|r")
 local streakLines, streakGroups = {}, {}
 for i = 1, 9 do
     local line = spot:CreateTexture(nil, "BORDER")
-    line:SetHeight((i % 3 == 0) and 3 or 2)
-    local width = 60 + (i * 31) % 140
+    -- 稍微加粗、加长一点，划过时更明显
+    line:SetHeight((i % 3 == 0) and 4 or 3)
+    local width = 80 + (i * 35) % 160
     line:SetWidth(width)
     line:SetPoint("TOPLEFT", spot, "TOPLEFT", 20 + (i * 40) % 160, -12 - (i - 1) * 14)
     line:SetBlendMode("ADD")
@@ -845,15 +846,16 @@ for i = 1, 9 do
 
     local group = line:CreateAnimationGroup()
     local move = group:CreateAnimation("Translation")
-    move:SetDuration(0.55)
-    move:SetOffset(-(width + 80), 0)
+    -- 划过时间拉长到 0.9 秒，让速度线多滞留一会儿
+    move:SetDuration(0.9)
+    move:SetOffset(-(width + 100), 0)
     local fade = group:CreateAnimation("Alpha")
-    fade:SetDuration(0.55)
-    fade:SetFromAlpha(0.9)
+    fade:SetDuration(0.9)
+    fade:SetFromAlpha(1)
     fade:SetToAlpha(0)
     -- 不同版本对“延迟”的支持不一样：AnimationGroup 上不一定有 SetStartDelay，
     -- 所以退一步挂到两条动画自身上；连动画都不支持就同时播放，最多损失一点错落感。
-    local delay = (i - 1) * 0.035
+    local delay = (i - 1) * 0.05
     if move.SetStartDelay then pcall(move.SetStartDelay, move, delay) end
     if fade.SetStartDelay then pcall(fade.SetStartDelay, fade, delay) end
 
