@@ -559,8 +559,8 @@ ApplyPosition()
 -- 例外：术士保留 2048×1024 画布（约 2.7MB），因为横屏画面缩到 1024² 后看起来偏糊。
 -- 图集是 Sprite Sheet（不同职业的列数、行数、有效帧数、显示尺寸都可能不同），
 -- 所以不整张显示，而是用 SetTexCoord 逐帧裁剪，按 25 FPS 播放。
--- 目前有术士、德鲁伊、法师、盗贼、萨满、战士六张图集（均为 5×4 网格）；
--- 剩余职业也按「1024² 画布 + BLP2 DXT5」规格制作后往 A.sheets 里加一项即可。
+-- 九个职业的 5×4 图集已齐全（统一 1024² 画布 + BLP2 DXT5，术士保留 2048×1024 高清）；
+-- 以后新增职业仍按这套规格制作后往 A.sheets 里加一项即可。
 -- （远程队友看不到这张图，只有自己触发/试放时显示。）
 -- 所有常量、状态和函数统一收进 SpotArt 一张表里。
 -- ★ 原因：Spotlight.lua 顶层已经接近 Lua 5.1 的“单个函数最多 200 个 local”上限，
@@ -648,6 +648,31 @@ do
             width = 320, height = 166,
             cropTop = 34 / 2048,      -- 左上角 AI 小标
             cropBottom = 52 / 2048,
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        HUNTER = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Hunter.blp",
+            cols = 5, rows = 4, frames = 20,
+            width = 320, height = 166,
+            cropTop = 34 / 2048,      -- 左上角 AI 小标
+            cropBottom = 52 / 2048,   -- 底部 Dreamina 水印
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        PALADIN = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Paladin.blp",
+            cols = 5, rows = 4, frames = 20,
+            width = 320, height = 180,
+            cropBottom = 52 / 2048,   -- 这张左上角没有 AI 小标，只裁底部水印
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        PRIEST = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Priest.blp",
+            cols = 5, rows = 4, frames = 20,
+            width = 320, height = 180,
+            cropBottom = 52 / 2048,   -- 这张左上角没有 AI 小标，只裁底部水印
             trimBottom = 1,
             duration = 1.8,
         },
