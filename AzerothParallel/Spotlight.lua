@@ -557,7 +557,7 @@ ApplyPosition()
 -- 图片按职业 token 配置，文件放在 Media\spotlight\Spotlight-<职业名>.tga。
 -- 图集是 Sprite Sheet（不同职业的列数、行数、有效帧数、显示尺寸都可能不同），
 -- 所以不整张显示，而是用 SetTexCoord 逐帧裁剪，按 25 FPS 播放。
--- 目前有术士（5×4，19 帧）、德鲁伊（5×4，19 帧）和法师（5×4，20 帧）；
+-- 目前有术士、德鲁伊、法师、盗贼、萨满、战士六张图集（均为 5×4 网格）；
 -- 其他职业拿到图后往 A.sheets 里加一项即可。
 -- （远程队友看不到这张图，只有自己触发/试放时显示。）
 -- 所有常量、状态和函数统一收进 SpotArt 一张表里。
@@ -574,24 +574,32 @@ do
     A.duration = A.frames / A.fps
     A.cropTop = 0
     A.cropBottom = 0
+    A.cropLeft = 0
+    A.cropRight = 0
     A.trimBottom = 1
     -- 职业 -> 图集配置；每个职业的网格/尺寸/水印裁剪都可以单独微调：
     --   cols/rows  图集几列几行
     --   frames     有效帧数（不写默认 = cols×rows）
     --   width/height 显示尺寸，按帧实际比例填就不容易变形
-    --   cropTop    每帧顶部要跳过的透明边（按整张画布高度比例算）
+    --   cropTop    每帧顶部要跳过的透明边/水印（按整张画布高度比例算）
     --   cropBottom 每帧底部要裁掉的部分（水印行或透明边）
+    --   cropLeft/cropRight 每帧左/右要裁掉的边（按整张画布宽度比例算）
     --   trimBottom 再从底部去掉的比例（1 = 不额外裁，0.92 = 裁 8%）
     --   duration   可选：把全部帧铺满多少秒；不写则按 25 FPS
     A.sheets = {
         WARLOCK = {
             path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Warlock.tga",
             -- 已重排为 5×4、19 帧，画布 2048×1024（约 8.4MB）；
-            -- 每格 256 像素高，内容 180 像素居中，上/下各留 38 像素透明边
+            -- 每格 256 像素高，内容 180 像素居中，上/下各留 38 像素透明边；
+            -- 顶部再多裁 16px 去掉左上角 AI 小标，所以 cropTop = (38+16)/1024；
+            -- 左右各裁一部分（共 92px）让显示宽度和其他职业一致（320）：
+            -- 左边裁 74px（比最初少裁 18px，约等于萨满白边 6px 的 3 倍），右边补裁 18px
             cols = 5, rows = 4, frames = 19,
-            width = 440, height = 195,
-            cropTop = 38 / 1024,
+            width = 320, height = 165,
+            cropTop = 54 / 1024,
             cropBottom = 38 / 1024,
+            cropLeft = 74 / 2048,
+            cropRight = 18 / 2048,
             trimBottom = 1,
             duration = 1.8,
         },
@@ -599,19 +607,46 @@ do
             path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Druid.tga",
             cols = 5, rows = 4, frames = 19,   -- 右下角第 20 格是空的透明格
             -- 这张图集本身被纵向拉长了约 2 倍（水印文字纵向明显偏高），
-            -- 按 16:9（320×180）显示正好把比例压回来，人物才不会显得瘦长
-            width = 320, height = 180,
-            cropBottom = 52 / 2048,
+            -- 显示时按 16:9 左右的比例压回来，人物才不会显得瘦长
+            width = 320, height = 167,
+            cropTop = 32 / 2048,      -- 裁掉左上角 AI 小标
+            cropBottom = 52 / 2048,   -- 裁掉底部 Dreamina 水印
             trimBottom = 1,
-            -- 只有 19 帧，按总时长铺满 1.8 秒，和术士播放时间保持一致
             duration = 1.8,
         },
         MAGE = {
             path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Mage.tga",
             cols = 5, rows = 4, frames = 20,
-            -- 和德鲁伊同一套 5×4 图集规格：画面纵向被拉长约 2 倍，
-            -- 按 16:9（320×180）显示压回正常比例，底部裁 52px 去水印
+            -- 和德鲁伊同一套 5×4 图集规格（这张左上角没有 AI 小标）
             width = 320, height = 180,
+            cropBottom = 52 / 2048,
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        ROGUE = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Rogue.tga",
+            cols = 5, rows = 4, frames = 20,
+            width = 320, height = 166,
+            cropTop = 36 / 2048,      -- 左上角 AI 小标
+            cropBottom = 52 / 2048,   -- 底部 Dreamina 水印
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        SHAMAN = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Shaman.tga",
+            cols = 5, rows = 4, frames = 20,
+            width = 320, height = 157,
+            cropTop = 64 / 2048,      -- 左上角有两枚叠着的 AI 小标，一起裁掉
+            cropBottom = 52 / 2048,
+            cropLeft = 6 / 2048,      -- 裁掉每帧最左侧约 5px 的白边
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        WARRIOR = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Warrior.tga",
+            cols = 5, rows = 4, frames = 19,   -- 右下角第 20 格是空的透明格
+            width = 320, height = 166,
+            cropTop = 34 / 2048,      -- 左上角 AI 小标
             cropBottom = 52 / 2048,
             trimBottom = 1,
             duration = 1.8,
@@ -642,8 +677,8 @@ do
         local row = math.floor(index / A.cols)
         local cellW = 1 / A.cols
         local cellH = 1 / A.rows
-        local left = col * cellW + A.texInset
-        local right = (col + 1) * cellW - A.texInset
+        local left = col * cellW + A.cropLeft + A.texInset
+        local right = (col + 1) * cellW - A.cropRight - A.texInset
         local top = row * cellH + A.cropTop + A.texInset
         -- 底部多减去 cropBottom，把每一帧的水印行裁出显示区域
         local bottom = (row + 1) * cellH - A.cropBottom - A.texInset
@@ -706,6 +741,8 @@ do
         A.duration = A.frames / A.fps
         A.cropTop = sheet.cropTop or 0
         A.cropBottom = sheet.cropBottom
+        A.cropLeft = sheet.cropLeft or 0
+        A.cropRight = sheet.cropRight or 0
         A.trimBottom = sheet.trimBottom or 1
         f:SetSize(sheet.width, sheet.height)
         -- 上一轮的淡出可能还在跑，先停掉再重置透明度，否则新图会被拉成透明
@@ -2548,7 +2585,7 @@ if panel and panel.LeftPage and panel.RightPage then
 
     previewBtn = CreateFrame("Button", nil, left, "UIPanelButtonTemplate")
     previewBtn:SetSize(150, 30)
-    previewBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 30, 40)
+    previewBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 30, 22)
     previewBtn:SetText(AP_L["SPOT_CORE_PREVIEW"])
     previewBtn:SetScript("OnClick", function()
         -- 试放不再检查核心等级：不管解锁没解锁，都演示全部高光效果，激励玩家提升熟练度
@@ -2581,7 +2618,7 @@ if panel and panel.LeftPage and panel.RightPage then
             end
         end
 
-        -- 自己 + 四名队友槽位 + 彩蛋，音效同样不受 30 级限制（force=true）
+        -- 本地音效只属于自己：只有自己的高光会播音效，队友槽位和彩蛋只演示画面
         ShowHighlight(GetDisplayName(), displayLabel, classToken, "player", "EPIC",
             previewID and PORTRAIT_IMAGES[previewID], true)
 
@@ -2590,7 +2627,6 @@ if panel and panel.LeftPage and panel.RightPage then
             After(delay, function()
                 local idx = order[n - 1] or 5
                 ShowRemoteHighlight(string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], n), displayLabel, classToken, nil, idx)
-                PlaySpotSound("EPIC", true)
             end)
         end
         ShowTeammate(2, 0.9)
@@ -2598,7 +2634,6 @@ if panel and panel.LeftPage and panel.RightPage then
         ShowTeammate(4, 2.7)
         After(3.6, function()
             ShowRemoteHighlight(AP_L["SPOT_OVERLAY_EGG_NAME"], AP_L["SPOT_OVERLAY_EGG_LABEL"], "DEATHKNIGHT", nil, 5)
-            PlaySpotSound("EPIC", true)
         end)
         After(6.5, function()
             if AP_MainFrame then AP_MainFrame:Show() end
@@ -2610,7 +2645,7 @@ if panel and panel.LeftPage and panel.RightPage then
     -- 位置切换：右上 / 左上
     posBtn = CreateFrame("Button", nil, left, "UIPanelButtonTemplate")
     posBtn:SetSize(140, 28)
-    posBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 192, 41)
+    posBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 192, 23)
     posBtn:SetFrameLevel(left:GetFrameLevel() + 30)
     posBtn:SetText(AP_DB.spotlight.position == "TOPLEFT" and AP_L["SPOT_CORE_POS_LEFT"] or AP_L["SPOT_CORE_POS_RIGHT"])
     posBtn:SetScript("OnClick", function(self)
