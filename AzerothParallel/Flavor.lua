@@ -1185,7 +1185,7 @@ auraPreviewBtn:SetText(AP_L["FLAVOR_AURA_PREVIEW"])
 auraPreviewBtn:SetScript("OnClick", function()
     local classToken = AP_DB.flavor.previewClass
     local factionID = AP_DB.flavor.previewFaction
-    local isAdmin = AP_DB and AP_DB.fate and AP_DB.fate.admin
+    local isAdmin = AP_DB and AP_DB.fate and AP_DB.fate.nuliai
     if AP_MainFrame then AP_MainFrame:Hide() end
     if AP_Aura and AP_Aura.Preview then
         AP_Aura.Preview(classToken, factionID, 1.5)

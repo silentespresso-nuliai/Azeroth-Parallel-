@@ -221,9 +221,9 @@ end
 -- 50 级前保持原来的节奏；满熟练度 300 点时额外解锁 60 级「核心高光特写」。
 local MAX_CORE_LEVEL = 60
 
--- 调试身份（/AP admin）开关：存在 AP_DB.fate.admin 里，按角色隔离
+-- 调试身份（/AP nuliai）开关：存在 AP_DB.fate.nuliai 里，按角色隔离
 local function IsAdminMode()
-    return AP_DB and AP_DB.fate and AP_DB.fate.admin and true or false
+    return AP_DB and AP_DB.fate and AP_DB.fate.nuliai and true or false
 end
 
 -- 熟练度数据与「称谓典籍」共用 AP_DB.flavor.skillProf，不另存一份。
@@ -553,7 +553,7 @@ ApplyPosition()
 -- ==========================================
 -- 显示在自己的高光窗口固定位置（右上/左上，跟随「位置」按钮切换），
 -- 不再放在屏幕正上方。先播完奥义动画，再接着出 20 级高光面板。
--- 只在核心等级达到 60 级（或 /AP admin 调试身份、试放）时出现。
+-- 只在核心等级达到 60 级（或 /AP nuliai 调试身份、试放）时出现。
 -- 图片按职业 token 配置，统一放在 Media\spotlight\Spotlight-<职业名>.blp。
 -- 统一规格：画布 1024²，BLP2（DXT5 + mipmap），约 1.3MB 一张；
 -- 例外：术士保留 2048×1024 画布（约 2.7MB），因为横屏画面缩到 1024² 后看起来偏糊。
@@ -1432,7 +1432,7 @@ local SAME_COMBAT_GRACE = 15
 -- 本地触发间隔由玩家在右页「释放间隔」调整（1~10 分钟）
 local lastTriggerAt = 0
 
--- 调试日志：默认关闭。游戏里输入 /AP spotlog 可开关。
+-- 调试日志：默认关闭。
 -- 用来确认“到底有没有收到施法事件、事件里的技能 ID 和名字是什么”。
 local debugEnabled = false
 local function DebugPrint(text)
@@ -2782,7 +2782,7 @@ AP_Spotlight = {
     ShowRemote = ShowRemoteHighlight,
     RefreshList = RefreshSkillList,
     RefreshCoreUI = RefreshCoreUI,
-    -- 调试：/AP spotprof 200 -> 给当前核心技能加 200 点熟练度，方便验证 15/20/30 级解锁
+    -- 调试面板用的加熟练度接口
     AddCoreProf = function(amount)
         EnsureDB()
         local official = GetCoreSpellName()
@@ -2814,20 +2814,5 @@ AP_Spotlight = {
                 SpotArt.FadeOut()
             end
         end)
-    end,
-    -- 调试：/AP arttest [CLASS] 用指定职业的奥义动画完整走一遍“先动画、后高光面板”，
-    -- 方便当前职业还没配图时（例如德鲁伊）验证固定位置和衔接效果。
-    DebugArt = function(classToken)
-        EnsureDB()
-        classToken = type(classToken) == "string" and classToken:upper() or "WARLOCK"
-        local info = SPELL_DATA[classToken] and SPELL_DATA[classToken][1]
-        ShowHighlight(GetDisplayName(), info and info.label or AP_L["SPOT_CORE_FALLBACK_LABEL"],
-            classToken, nil, "EPIC", nil, true)
-    end,
-    -- /AP spotlog 会调用这个开关；只影响聊天框里的调试输出，不影响正常触发
-    ToggleDebug = function()
-        debugEnabled = not debugEnabled
-        print("|cffffd700[AP]|r " .. string.format(AP_L["SPOT_CORE_DEBUG_TOGGLED"],
-            debugEnabled and AP_L["SPOT_CORE_ENABLED"] or AP_L["SPOT_CORE_DISABLED"]))
     end,
 }

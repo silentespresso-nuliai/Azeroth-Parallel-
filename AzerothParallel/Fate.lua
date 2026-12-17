@@ -4470,11 +4470,11 @@ end
 
 -- 把书页主题同步成当前九宫格阵营。
 -- 普通玩家没有手动切换入口，主题完全由阵营决定；
--- 调试身份（/AP admin）下先不覆盖，方便用设定页按钮预览三套书图。
+-- 调试身份（/AP nuliai）下先不覆盖，方便用设定页按钮预览三套书图。
 -- 还没有完成 30 级阵营奇遇时，统一回到中立。
 function AP_SyncAlignmentTheme(totals)
     if not (AP_DB and AP_DB.fate) then return end
-    if AP_DB.fate.admin then return end
+    if AP_DB.fate.nuliai then return end
     local hasAlign = AP_DB.fate.choices and AP_DB.fate.choices[30] ~= nil
     local themeKey = "neutral"
     if hasAlign then
@@ -6117,9 +6117,9 @@ local function RefreshChoiceBoxes()
     titleRow:SetWidth(ROW_W)
 
     -- 第六行：完成 30 级奇遇后才显示九宫格阵营；清空抉择后会重新隐藏。
-    -- 调试身份（/AP admin 开启）不受等级限制，但仍要求 30 级记录存在。
+    -- 调试身份（/AP nuliai 开启）不受等级限制，但仍要求 30 级记录存在。
     local alignRow = fateRows[6]
-    local noLevelLock = AP_DB and AP_DB.fate and AP_DB.fate.admin
+    local noLevelLock = AP_DB and AP_DB.fate and AP_DB.fate.nuliai
     local hasAlignChoice = AP_DB and AP_DB.fate and AP_DB.fate.choices
         and AP_DB.fate.choices[30] ~= nil
     if hasAlignChoice and ((UnitLevel("player") or 0) >= 30 or noLevelLock) then
@@ -8253,7 +8253,7 @@ end)
 -- 5. Admin 调试面板
 -- ==========================================
 -- 用法：
---   /AP admin  → 开启或关闭调试身份（保存在 AP_DB.fate.admin）
+--   /AP nuliai  → 开启或关闭调试身份（保存在 AP_DB.fate.nuliai）
 --   /AP fate   → 打开调试面板，直接点 1~30 级里的任意抉择
 -- 未实装的等级会灰掉，点击只提示“尚未实装”，不会写进存档。
 -- 普通玩家看不到这个面板；它只是本地调试入口，不影响其他玩家。
@@ -8541,7 +8541,7 @@ closeAdminBtn:SetPoint("BOTTOMRIGHT", adminPanel, "BOTTOMRIGHT", -34, 22)
 closeAdminBtn:SetText("关闭")
 closeAdminBtn:SetScript("OnClick", function() adminPanel:Hide() end)
 
--- 给 Core.lua 的 /AP admin、/AP fate 命令调用
+-- 给 Core.lua 的 /AP nuliai、/AP fate 命令调用
 -- ==========================================
 -- 命中注定翻牌窗口：点击第一行后弹出，模仿危机战斗卡的深色样式
 -- 整块包进立即执行函数，避免 Fate.lua 主函数超过 Lua 5.1 的 200 个 local
@@ -8746,7 +8746,7 @@ end)()
 AP_Fate = {
     ToggleAdmin = function()
         EnsureFateDB()
-        AP_DB.fate.admin = not AP_DB.fate.admin
+        AP_DB.fate.nuliai = not AP_DB.fate.nuliai
         -- 开关调试身份后立刻刷新雷达：低等级也能马上看到阵营行。
         if fateHeader and fateHeader.RefreshChoiceBoxes then
             fateHeader.RefreshChoiceBoxes()
@@ -8755,16 +8755,16 @@ AP_Fate = {
         if AP_RefreshThemeButton then AP_RefreshThemeButton() end
         -- 关闭调试身份后，书页主题立刻回到当前阵营对应的主题。
         AP_SyncAlignmentTheme()
-        if AP_DB.fate.admin then
-            print("|cffffd700[AP]|r 命运调试身份已开启。输入 /AP fate 打开调试面板。")
+        if AP_DB.fate.nuliai then
+            print("|cffffd700[AP]|r 命运调试身份已开启。")
         else
             print("|cffffd700[AP]|r 命运调试身份已关闭。")
         end
     end,
     OpenAdminPanel = function()
         EnsureFateDB()
-        if not AP_DB.fate.admin then
-            print("|cffffd700[AP]|r 需要先输入 /AP admin 开启调试身份。")
+        if not AP_DB.fate.nuliai then
+            print("|cffffd700[AP]|r 需要先输入 /AP nuliai 开启调试身份。")
             return
         end
         if not IsFateSupported() then

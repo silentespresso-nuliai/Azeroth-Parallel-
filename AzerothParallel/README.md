@@ -30,7 +30,6 @@
 - 触发核心技能时，先在自己的高光窗口固定位置播放职业奥义动画（约 1.8 秒），随后在同一位置衔接高光面板。
 - 动画只显示本职业自己的图，不会串到其他职业；未到 60 级或关闭开关时直接显示原来的高光面板。
 - 核心培养页右页新增「60 级 · 奥义动画」开关，可单独关闭。
-- `/AP admin` 调试身份下所有流派视为满级，并可预览对应职业动画。
 
 ### 优化：试放全部效果与音效归属
 
@@ -53,7 +52,6 @@ Reaching full proficiency (300 points) on your core spell unlocks the level 60 C
 - When your core skill triggers, its class animation plays in your fixed spotlight position (~1.8s), then transitions into the spotlight panel at the same spot.
 - Only your own class animation is shown; below level 60 or with the switch off, the original spotlight panel appears directly.
 - A new "Lv.60 · Core animation" toggle on the Core page can turn it off separately.
-- With `/AP admin`, every path counts as level 60 and can preview its class animation.
 
 ### Improved: Full spotlight preview & local sound ownership
 
@@ -189,7 +187,6 @@ Reaching full proficiency (300 points) on your core spell unlocks the level 60 C
 | `/AP net off`    | 关闭同好名录广播                   |
 | `/AP frost` | 开关 40 级流派施放特效 |
 | `/AP frost preview` | 强制预览当前流派特效 6 秒 |
-| `/AP brand`      | 查看作者区块签名（改作者/链接后更新校验值） |
 
 ---
 
