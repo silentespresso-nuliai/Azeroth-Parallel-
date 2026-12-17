@@ -49,6 +49,10 @@ local function EnsureDB()
     db.chatMode = nil
     -- 是否只在组队/团队中触发（默认关闭，单人做任务也能看高光）
     if db.groupOnly == nil then db.groupOnly = false end
+    -- 60 级奥义动画开关（默认开启）
+    if db.artEnabled == nil then db.artEnabled = true end
+    -- 已废弃的 Shift 拖动自定义位置，清掉旧存档残留
+    db.artPos = nil
 end
 EnsureDB()
 
@@ -213,13 +217,24 @@ local function GetCoreSpellName()
     return value
 end
 
--- 培养等级：每 6 点熟练度升 1 级，1 级起步，最高 50 级。
+-- 培养等级：每 6 点熟练度升 1 级，1 级起步。
+-- 50 级前保持原来的节奏；满熟练度 300 点时额外解锁 60 级「核心高光特写」。
+local MAX_CORE_LEVEL = 60
+
+-- 调试身份（/AP admin）开关：存在 AP_DB.fate.admin 里，按角色隔离
+local function IsAdminMode()
+    return AP_DB and AP_DB.fate and AP_DB.fate.admin and true or false
+end
+
 -- 熟练度数据与「称谓典籍」共用 AP_DB.flavor.skillProf，不另存一份。
 local function GetCoreLevel()
     local official = GetCoreSpellName()
     if not official then return 0 end
+    -- admin 调试身份下所有流派一律视为满级，直接解锁全部高光、特效与特写
+    if IsAdminMode() then return MAX_CORE_LEVEL end
     local prof = AP_DB.flavor and AP_DB.flavor.skillProf
     local points = (prof and prof[official]) or 0
+    if points >= 300 then return MAX_CORE_LEVEL end
     return math.min(50, math.floor(points / 6) + 1)
 end
 
@@ -457,9 +472,9 @@ local function PlaySpotSound(kind, force)
     EnsureDB()
     if not AP_DB.spotlight.sound then return end
     if (AP_DB.spotlight.soundIndex or 0) == -1 then return end
-    -- 30 级才解锁本地音效；试放同样遵守，低等级不白给声音
+    -- 30 级才解锁本地音效；试放（force=true）不受等级限制，低等级也能听到
     local coreSpell = GetCoreSpellName()
-    if coreSpell and GetCoreLevel() < 30 then return end
+    if not force and coreSpell and GetCoreLevel() < 30 then return end
 
     -- 优先随机播放自定义音效；老客户端没有 PlaySoundFile 时才退回内置音
     if type(PlaySoundFile) == "function" and #CUSTOM_SOUNDS > 0 then
@@ -533,6 +548,262 @@ local function ApplyPosition()
 end
 ApplyPosition()
 
+-- ==========================================
+-- 4.1 60 级 · 核心高光特写（职业序列帧图集）
+-- ==========================================
+-- 显示在自己的高光窗口固定位置（右上/左上，跟随「位置」按钮切换），
+-- 不再放在屏幕正上方。先播完奥义动画，再接着出 20 级高光面板。
+-- 只在核心等级达到 60 级（或 /AP admin 调试身份、试放）时出现。
+-- 图片按职业 token 配置，统一放在 Media\spotlight\Spotlight-<职业名>.blp。
+-- 统一规格：画布 1024²，BLP2（DXT5 + mipmap），约 1.3MB 一张；
+-- 例外：术士保留 2048×1024 画布（约 2.7MB），因为横屏画面缩到 1024² 后看起来偏糊。
+-- 图集是 Sprite Sheet（不同职业的列数、行数、有效帧数、显示尺寸都可能不同），
+-- 所以不整张显示，而是用 SetTexCoord 逐帧裁剪，按 25 FPS 播放。
+-- 九个职业的 5×4 图集已齐全（统一 1024² 画布 + BLP2 DXT5，术士保留 2048×1024 高清）；
+-- 以后新增职业仍按这套规格制作后往 A.sheets 里加一项即可。
+-- （远程队友看不到这张图，只有自己触发/试放时显示。）
+-- 所有常量、状态和函数统一收进 SpotArt 一张表里。
+-- ★ 原因：Spotlight.lua 顶层已经接近 Lua 5.1 的“单个函数最多 200 个 local”上限，
+--   再铺开十几个顶层 local 会让整个插件加载失败（main function has more than 200 local variables）。
+local SpotArt = {}
+do
+    local A = SpotArt
+    A.fps = 25             -- 播放帧率
+    -- 每帧裁剪时向内缩半个像素，避免线性采样把相邻帧的边渗进来（按 1024 宽画布算）
+    A.texInset = 0.5 / 1024
+    -- 当前正在播放的职业图集参数（Show 时按职业切换）
+    A.cols, A.rows, A.frames = 5, 4, 19
+    A.duration = A.frames / A.fps
+    A.cropTop = 0
+    A.cropBottom = 0
+    A.cropLeft = 0
+    A.cropRight = 0
+    A.trimBottom = 1
+    -- 职业 -> 图集配置；每个职业的网格/尺寸/水印裁剪都可以单独微调：
+    --   cols/rows  图集几列几行
+    --   frames     有效帧数（不写默认 = cols×rows）
+    --   width/height 显示尺寸，按帧实际比例填就不容易变形
+    --   cropTop    每帧顶部要跳过的透明边/水印（按整张画布高度比例算）
+    --   cropBottom 每帧底部要裁掉的部分（水印行或透明边）
+    --   cropLeft/cropRight 每帧左/右要裁掉的边（按整张画布宽度比例算）
+    --   trimBottom 再从底部去掉的比例（1 = 不额外裁，0.92 = 裁 8%）
+    --   duration   可选：把全部帧铺满多少秒；不写则按 25 FPS
+    A.sheets = {
+        WARLOCK = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Warlock.blp",
+            -- 5×4、19 帧，画布 2048×1024（BLP2 DXT5，约 2.7MB，保留高清避免发糊）；裁剪比例沿用原始 TGA 数值：
+            -- 上/下各留透明边，顶部多裁去左上角 AI 小标；左右共裁 92/2048（左 74、右 18）
+            -- 让显示宽度和其他职业一致（320）
+            cols = 5, rows = 4, frames = 19,
+            width = 320, height = 165,
+            cropTop = 54 / 1024,
+            cropBottom = 38 / 1024,
+            cropLeft = 74 / 2048,
+            cropRight = 18 / 2048,
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        DRUID = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Druid.blp",
+            cols = 5, rows = 4, frames = 19,   -- 右下角第 20 格是空的透明格
+            -- 这张图集本身被纵向拉长了约 2 倍（水印文字纵向明显偏高），
+            -- 显示时按 16:9 左右的比例压回来，人物才不会显得瘦长
+            width = 320, height = 167,
+            cropTop = 32 / 2048,      -- 裁掉左上角 AI 小标
+            cropBottom = 52 / 2048,   -- 裁掉底部 Dreamina 水印
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        MAGE = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Mage.blp",
+            cols = 5, rows = 4, frames = 20,
+            -- 和德鲁伊同一套 5×4 图集规格（这张左上角没有 AI 小标）
+            width = 320, height = 180,
+            cropBottom = 52 / 2048,
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        ROGUE = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Rogue.blp",
+            cols = 5, rows = 4, frames = 20,
+            width = 320, height = 166,
+            cropTop = 36 / 2048,      -- 左上角 AI 小标
+            cropBottom = 52 / 2048,   -- 底部 Dreamina 水印
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        SHAMAN = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Shaman.blp",
+            cols = 5, rows = 4, frames = 20,
+            width = 320, height = 157,
+            cropTop = 64 / 2048,      -- 左上角有两枚叠着的 AI 小标，一起裁掉
+            cropBottom = 52 / 2048,
+            cropLeft = 6 / 2048,      -- 裁掉每帧最左侧约 5px 的白边
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        WARRIOR = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Warrior.blp",
+            cols = 5, rows = 4, frames = 19,   -- 右下角第 20 格是空的透明格
+            width = 320, height = 166,
+            cropTop = 34 / 2048,      -- 左上角 AI 小标
+            cropBottom = 52 / 2048,
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        HUNTER = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Hunter.blp",
+            cols = 5, rows = 4, frames = 20,
+            width = 320, height = 166,
+            cropTop = 34 / 2048,      -- 左上角 AI 小标
+            cropBottom = 52 / 2048,   -- 底部 Dreamina 水印
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        PALADIN = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Paladin.blp",
+            cols = 5, rows = 4, frames = 20,
+            width = 320, height = 180,
+            cropBottom = 52 / 2048,   -- 这张左上角没有 AI 小标，只裁底部水印
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        PRIEST = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Priest.blp",
+            cols = 5, rows = 4, frames = 20,
+            width = 320, height = 180,
+            cropBottom = 52 / 2048,   -- 这张左上角没有 AI 小标，只裁底部水印
+            trimBottom = 1,
+            duration = 1.8,
+        },
+    }
+    -- 逐帧播放状态：每次触发重置为第 1 帧，播到最后一帧定格
+    A.index = 0
+    A.elapsed = 0
+    A.playing = false
+    -- 播放令牌：每次 Show 自增，用来防止旧预览的定时淡出误关新一轮特写
+    A.token = 0
+
+    local f = CreateFrame("Frame", "AP_SpotlightArtFrame", UIParent)
+    A.frame = f
+    f:SetSize(440, 195)
+    f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -30, -250)
+    f:SetFrameStrata("HIGH")
+    f:EnableMouse(false)
+    f:Hide()
+    A.tex = f:CreateTexture(nil, "ARTWORK")
+    A.tex:SetAllPoints()
+
+    -- 裁剪函数：把帧序号（0 起）换算成 SetTexCoord 的左上右下坐标
+    -- 图集按“从左到右、从上到下”排列：0~4 是第一行，5~9 是第二行，以此类推。
+    A.ApplyFrame = function(index)
+        index = math.max(0, math.min(A.frames - 1, index))
+        local col = index % A.cols
+        local row = math.floor(index / A.cols)
+        local cellW = 1 / A.cols
+        local cellH = 1 / A.rows
+        local left = col * cellW + A.cropLeft + A.texInset
+        local right = (col + 1) * cellW - A.cropRight - A.texInset
+        local top = row * cellH + A.cropTop + A.texInset
+        -- 底部多减去 cropBottom，把每一帧的水印行裁出显示区域
+        local bottom = (row + 1) * cellH - A.cropBottom - A.texInset
+        -- 再按该职业配置从底部往上裁掉一截（术士 0.92 裁 8%，德鲁伊 1 不额外裁）
+        bottom = top + (bottom - top) * A.trimBottom
+        A.tex:SetTexCoord(left, right, top, bottom)
+    end
+
+    f:SetScript("OnUpdate", function(self, elapsed)
+        if not A.playing then return end
+        A.elapsed = A.elapsed + elapsed
+        local index = math.floor(A.elapsed * A.fps)
+        if index >= A.frames - 1 then
+            index = A.frames - 1
+            A.playing = false      -- 最后一帧停留，不再往后走
+        end
+        if index ~= A.index then
+            A.index = index
+            A.ApplyFrame(index)
+        end
+    end)
+
+    -- 淡入动画：和高光面板同步出现
+    A.appearGroup = f:CreateAnimationGroup()
+    local fade = A.appearGroup:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0)
+    fade:SetToAlpha(1)
+    fade:SetDuration(0.18)
+    A.appearGroup:SetScript("OnFinished", function()
+        if f:IsShown() then f:SetAlpha(1) end
+    end)
+
+    -- 淡出动画：3 秒后和高光面板一起收起
+    A.fadeGroup = f:CreateAnimationGroup()
+    fade = A.fadeGroup:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0)
+    fade:SetDuration(0.35)
+    A.fadeGroup:SetScript("OnFinished", function()
+        f:Hide()
+    end)
+
+    -- 显示奥义动画；没有配图的职业直接隐藏，不影响原来的高光面板
+    -- 只按职业精确匹配：每个职业只显示自己的图集，不会串图
+    A.Show = function(classToken)
+        local sheet = classToken and A.sheets[classToken]
+        if not sheet then
+            A.playing = false
+            A.appearGroup:Stop()
+            A.fadeGroup:Stop()
+            f:Hide()
+            return nil
+        end
+        -- 切换为该职业的图集参数（列数、行数、帧数、尺寸、水印裁剪）
+        A.cols = sheet.cols
+        A.rows = sheet.rows
+        A.frames = sheet.frames or (sheet.cols * sheet.rows)
+        -- 默认 25 FPS；若该职业配置了 duration，就按总时长反推帧率，保证不同帧数的动画播放时长一致
+        A.fps = sheet.fps or (sheet.duration and (A.frames / sheet.duration)) or 25
+        A.duration = A.frames / A.fps
+        A.cropTop = sheet.cropTop or 0
+        A.cropBottom = sheet.cropBottom
+        A.cropLeft = sheet.cropLeft or 0
+        A.cropRight = sheet.cropRight or 0
+        A.trimBottom = sheet.trimBottom or 1
+        f:SetSize(sheet.width, sheet.height)
+        -- 上一轮的淡出可能还在跑，先停掉再重置透明度，否则新图会被拉成透明
+        A.fadeGroup:Stop()
+        A.appearGroup:Stop()
+        A.tex:SetTexture(sheet.path)
+        -- 跟高光面板用同一个固定位置（右上/左上，跟随「位置」按钮切换）
+        EnsureDB()
+        f:ClearAllPoints()
+        if AP_DB.spotlight.position == "TOPLEFT" then
+            f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 30, -250)
+        else
+            f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -30, -250)
+        end
+        -- 每次触发都从第 1 帧重新开始播放
+        A.elapsed = 0
+        A.index = 0
+        A.playing = true
+        A.token = A.token + 1
+        A.ApplyFrame(0)
+        f:SetAlpha(0)
+        f:Show()
+        A.appearGroup:Play()
+        return A.token
+    end
+
+    A.FadeOut = function()
+        if not f:IsShown() then return end
+        A.playing = false          -- 淡出期间不再推进帧
+        A.appearGroup:Stop()
+        f:SetAlpha(1)
+        A.fadeGroup:Stop()
+        A.fadeGroup:Play()
+    end
+end
+
 -- 左侧职业色竖条：让整块特写有“切进来”的视觉重量
 local accent = spot:CreateTexture(nil, "ARTWORK")
 accent:SetWidth(6)
@@ -589,8 +860,9 @@ subText:SetText("|cff888888" .. AP_L["SPOT_OVERLAY_HEADER"] .. "|r")
 local streakLines, streakGroups = {}, {}
 for i = 1, 9 do
     local line = spot:CreateTexture(nil, "BORDER")
-    line:SetHeight((i % 3 == 0) and 3 or 2)
-    local width = 60 + (i * 31) % 140
+    -- 稍微加粗、加长一点，划过时更明显
+    line:SetHeight((i % 3 == 0) and 4 or 3)
+    local width = 80 + (i * 35) % 160
     line:SetWidth(width)
     line:SetPoint("TOPLEFT", spot, "TOPLEFT", 20 + (i * 40) % 160, -12 - (i - 1) * 14)
     line:SetBlendMode("ADD")
@@ -599,15 +871,16 @@ for i = 1, 9 do
 
     local group = line:CreateAnimationGroup()
     local move = group:CreateAnimation("Translation")
-    move:SetDuration(0.55)
-    move:SetOffset(-(width + 80), 0)
+    -- 划过时间拉长到 0.9 秒，让速度线多滞留一会儿
+    move:SetDuration(0.9)
+    move:SetOffset(-(width + 100), 0)
     local fade = group:CreateAnimation("Alpha")
-    fade:SetDuration(0.55)
-    fade:SetFromAlpha(0.9)
+    fade:SetDuration(0.9)
+    fade:SetFromAlpha(1)
     fade:SetToAlpha(0)
     -- 不同版本对“延迟”的支持不一样：AnimationGroup 上不一定有 SetStartDelay，
     -- 所以退一步挂到两条动画自身上；连动画都不支持就同时播放，最多损失一点错落感。
-    local delay = (i - 1) * 0.035
+    local delay = (i - 1) * 0.05
     if move.SetStartDelay then pcall(move.SetStartDelay, move, delay) end
     if fade.SetStartDelay then pcall(fade.SetStartDelay, fade, delay) end
 
@@ -842,43 +1115,71 @@ local function ShowHighlight(name, label, classToken, unitToken, soundKind, imag
     end
     mainText:SetText(string.format(AP_L["SPOT_OVERLAY_MAIN"], name, hex .. label .. "|r"))
 
-    -- 先显示再淡入，避免上一轮的淡出把新内容吃成透明
-    -- 这里必须把上一轮的淡出动画也停掉，否则它会继续把 alpha 拉向 0
-    disappearGroup:Stop()
-    spot:SetAlpha(0)
-    spot:SetScale(0.86) -- 弹跳动画的起点
-    spot:Show()
+    -- 60 级「奥义动画」：实战达到满级才显示；试放（force=true）不受等级限制，
+    -- 方便低等级玩家提前看到效果。只显示本职业自己的图，没有配图就不显示。
+    local artToken
+    if (force or GetCoreLevel() >= MAX_CORE_LEVEL) and AP_DB.spotlight.artEnabled ~= false then
+        artToken = SpotArt.Show(classToken)
+    else
+        SpotArt.Show(nil)
+    end
 
     activeToken = activeToken + 1
     local myToken = activeToken
 
-    appearGroup:Stop()
-    appearGroup:Play()
+    -- 显示高光面板（淡入 + 弹跳 + 速度线 + 停留 3 秒后淡出）。
+    -- 抽成函数是为了有奥义动画时，等动画播完再调用它，实现“先动画、后高光”。
+    local function RevealSpotPanel()
+        -- 先显示再淡入，避免上一轮的淡出把新内容吃成透明
+        -- 这里必须把上一轮的淡出动画也停掉，否则它会继续把 alpha 拉向 0
+        disappearGroup:Stop()
+        spot:SetAlpha(0)
+        spot:SetScale(0.86) -- 弹跳动画的起点
+        spot:Show()
 
-    for _, group in ipairs(streakGroups) do
-        group:Stop()
-        group:Play()
-    end
-    if sparkGroup then
-        sparkGroup:Stop()
-        sparkGroup:Play()
+        appearGroup:Stop()
+        appearGroup:Play()
+
+        for _, group in ipairs(streakGroups) do
+            group:Stop()
+            group:Play()
+        end
+        if sparkGroup then
+            sparkGroup:Stop()
+            sparkGroup:Play()
+        end
+
+        -- 停留 3 秒后淡出；token 对不上说明期间弹了新的高光，就放弃这次收尾
+        After(3, function()
+            if activeToken ~= myToken then return end
+            -- 淡出前先确保完全可见，避免透明度被上一段动画还原成 0 后，
+            -- 淡出动画的 FromAlpha=1 又把它拉起来，造成“第二次闪烁”。
+            spot:SetAlpha(1)
+            disappearGroup:Stop()
+            disappearGroup:Play()
+        end)
+        disappearGroup:SetScript("OnFinished", function()
+            if activeToken == myToken then spot:Hide() end
+        end)
     end
 
     FlashEdges(color)
-    PlaySpotSound(soundKind, force)
 
-    -- 停留 3 秒后淡出；token 对不上说明期间弹了新的高光，就放弃这次收尾
-    After(3, function()
-        if activeToken ~= myToken then return end
-        -- 淡出前先确保完全可见，避免透明度被上一段动画还原成 0 后，
-        -- 淡出动画的 FromAlpha=1 又把它拉起来，造成“第二次闪烁”。
-        spot:SetAlpha(1)
-        disappearGroup:Stop()
-        disappearGroup:Play()
-    end)
-    disappearGroup:SetScript("OnFinished", function()
-        if activeToken == myToken then spot:Hide() end
-    end)
+    if artToken then
+        -- 有奥义动画时：先藏住高光面板，等动画播完再在同一个位置接上；
+        -- 30 级本地音效跟着奥义动画一起响，而不是等到高光面板出现才响
+        spot:Hide()
+        PlaySpotSound(soundKind, force)
+        After(SpotArt.duration, function()
+            if activeToken ~= myToken then return end
+            SpotArt.FadeOut()
+            RevealSpotPanel()
+        end)
+    else
+        -- 没有动画可播时（未解锁 / 未配图 / 开关关闭），音效仍跟着高光面板一起响
+        PlaySpotSound(soundKind, force)
+        RevealSpotPanel()
+    end
 end
 
 -- ==========================================
@@ -1751,7 +2052,7 @@ if panel and panel.LeftPage and panel.RightPage then
     unlockText:SetText("")
 
     -- ---------- 球池动态 ----------
-    -- 液体高度用 orbFill（0~1）表示：0 级留一点底液，50 级接近满溢。
+    -- 液体高度用 orbFill（0~1）表示：0 级留一点底液，60 级接近满溢。
     -- 液面、气泡和图标都在 OnUpdate 里缓缓动，平时几乎不耗性能。
     local orbFill = 0.05
     local orbTargetFill = 0.05
@@ -1775,10 +2076,10 @@ if panel and panel.LeftPage and panel.RightPage then
         return AP_Theme.accent[1], AP_Theme.accent[2], AP_Theme.accent[3]
     end
 
-    -- 设置等级（0~50）和液体颜色；液面会自己慢慢涨过去
+    -- 设置等级（0~60）和液体颜色；液面会自己慢慢涨过去
     local function SetOrbLevel(level, r, g, b)
-        level = math.max(0, math.min(50, tonumber(level) or 0))
-        orbTargetFill = 0.05 + (level / 50) * 0.92
+        level = math.max(0, math.min(MAX_CORE_LEVEL, tonumber(level) or 0))
+        orbTargetFill = 0.05 + (level / MAX_CORE_LEVEL) * 0.92
         if r then
             for i = 1, ORB_BARS do
                 -- 液体越往下越暗，模拟球体底部的阴影，立体感更强
@@ -2027,6 +2328,16 @@ if panel and panel.LeftPage and panel.RightPage then
             if AP_HeadAura and AP_HeadAura.Toggle then AP_HeadAura.Toggle() end
         end)
 
+    -- ---------- 60 级：高光特写开关 ----------
+    local function ArtText()
+        return AP_DB.spotlight.artEnabled ~= false and AP_L["SPOT_CORE_ENABLED"] or AP_L["SPOT_CORE_DISABLED"]
+    end
+
+    local artValue, artRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_ART_ROW"], -346,
+        ArtText, function()
+            AP_DB.spotlight.artEnabled = (AP_DB.spotlight.artEnabled == false)
+        end)
+
     -- ---------- 核心特效来源（主流派 / 已兼修流派） ----------
     -- 兼修只是多开一个流派的声望，称谓和身份不变；这里决定 40/50 特效用谁的风格
     local function EffectFactionText()
@@ -2058,7 +2369,7 @@ if panel and panel.LeftPage and panel.RightPage then
         AP_DB.spotlight.coreEffectFaction = nextID
     end
 
-    local effectFactionValue, effectFactionRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_EFFECT_ROW"], -346,
+    local effectFactionValue, effectFactionRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_EFFECT_ROW"], -388,
         EffectFactionText, CycleEffectFaction)
 
     -- ---------- 触发范围 / 释放间隔 ----------
@@ -2206,7 +2517,7 @@ if panel and panel.LeftPage and panel.RightPage then
             return string.format(AP_L["SPOT_CORE_LEVEL_REMAIN"], n - level)
         end
         unlockText:SetText(string.format(AP_L["SPOT_CORE_UNLOCK_LINES"],
-            LevelState(15), LevelState(20), LevelState(30), LevelState(40), LevelState(50)))
+            LevelState(15), LevelState(20), LevelState(30), LevelState(40), LevelState(50), LevelState(60)))
 
         local showAlias = level >= 15
         if showAlias then
@@ -2246,6 +2557,10 @@ if panel and panel.LeftPage and panel.RightPage then
         local showHead = level >= 50
         SetRowShown(headAuraValue, headAuraRowBtn, showHead)
         if showHead then headAuraValue:SetText(HeadAuraText()) end
+
+        local showArt = level >= MAX_CORE_LEVEL
+        SetRowShown(artValue, artRowBtn, showArt)
+        if showArt then artValue:SetText(ArtText()) end
 
         -- 只有兼修过别的流派，才有“来源流派”可切换；否则这一行不出现
         local showEffectFaction = level >= 40 and #GetEffectFactionOptions() > 1
@@ -2297,15 +2612,10 @@ if panel and panel.LeftPage and panel.RightPage then
 
     previewBtn = CreateFrame("Button", nil, left, "UIPanelButtonTemplate")
     previewBtn:SetSize(150, 30)
-    previewBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 30, 40)
+    previewBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 30, 22)
     previewBtn:SetText(AP_L["SPOT_CORE_PREVIEW"])
     previewBtn:SetScript("OnClick", function()
-        local level = GetCoreLevel()
-        if level < 20 then
-            print("|cffffd700[AP]|r " .. AP_L["SPOT_CORE_PREVIEW_LOCKED"])
-            return
-        end
-
+        -- 试放不再检查核心等级：不管解锁没解锁，都演示全部高光效果，激励玩家提升熟练度
         local classToken = CurrentClass()
         local custom = GetCustomSpell()
         local label, official, previewID
@@ -2327,15 +2637,15 @@ if panel and panel.LeftPage and panel.RightPage then
         -- 书本界面会挡住特效，先收起；整个序列结束后再恢复
         if AP_MainFrame then AP_MainFrame:Hide() end
 
-        -- 40 级才试放施放特效；respectLock 保证 50 级以下不提前出现头顶特效
-        if level >= 40 and AP_Aura and AP_Aura.Trigger then
+        -- 试放总是演示 40 级施放特效与 50 级头顶特效：respectLock 传 false，不按等级拦
+        if AP_Aura and AP_Aura.Trigger then
             local effectFaction = GetSelectedEffectFaction()
             if effectFaction then
-                AP_Aura.Trigger(classToken, effectFaction, true, 6, true)
+                AP_Aura.Trigger(classToken, effectFaction, true, 6, false)
             end
         end
 
-        -- 20 级：自己 + 四名队友槽位 + 彩蛋（音效由 PlaySpotSound 按 30 级过滤）
+        -- 本地音效只属于自己：只有自己的高光会播音效，队友槽位和彩蛋只演示画面
         ShowHighlight(GetDisplayName(), displayLabel, classToken, "player", "EPIC",
             previewID and PORTRAIT_IMAGES[previewID], true)
 
@@ -2344,7 +2654,6 @@ if panel and panel.LeftPage and panel.RightPage then
             After(delay, function()
                 local idx = order[n - 1] or 5
                 ShowRemoteHighlight(string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], n), displayLabel, classToken, nil, idx)
-                PlaySpotSound("EPIC", true)
             end)
         end
         ShowTeammate(2, 0.9)
@@ -2352,7 +2661,6 @@ if panel and panel.LeftPage and panel.RightPage then
         ShowTeammate(4, 2.7)
         After(3.6, function()
             ShowRemoteHighlight(AP_L["SPOT_OVERLAY_EGG_NAME"], AP_L["SPOT_OVERLAY_EGG_LABEL"], "DEATHKNIGHT", nil, 5)
-            PlaySpotSound("EPIC", true)
         end)
         After(6.5, function()
             if AP_MainFrame then AP_MainFrame:Show() end
@@ -2364,7 +2672,7 @@ if panel and panel.LeftPage and panel.RightPage then
     -- 位置切换：右上 / 左上
     posBtn = CreateFrame("Button", nil, left, "UIPanelButtonTemplate")
     posBtn:SetSize(140, 28)
-    posBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 192, 41)
+    posBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 192, 23)
     posBtn:SetFrameLevel(left:GetFrameLevel() + 30)
     posBtn:SetText(AP_DB.spotlight.position == "TOPLEFT" and AP_L["SPOT_CORE_POS_LEFT"] or AP_L["SPOT_CORE_POS_RIGHT"])
     posBtn:SetScript("OnClick", function(self)
@@ -2493,6 +2801,28 @@ AP_Spotlight = {
             if previewData then AP_FlavorUI.RefreshSpellBook(previewData) end
         end
         print("|cffffd700[AP]|r " .. string.format(AP_L["SPOT_CORE_PROF_VALUE"], official, value))
+    end,
+    -- 流派页「特效预览」在 admin 调试身份下调用：顺带播放该职业自己的 60 级高光特写。
+    -- 只认精确职业图，没配图的职业不显示；非 admin 不显示。
+    PreviewArt = function(classToken)
+        EnsureDB()
+        if not IsAdminMode() or AP_DB.spotlight.artEnabled == false then return end
+        local token = SpotArt.Show(classToken)
+        if not token then return end
+        After(3, function()
+            if SpotArt.token == token then
+                SpotArt.FadeOut()
+            end
+        end)
+    end,
+    -- 调试：/AP arttest [CLASS] 用指定职业的奥义动画完整走一遍“先动画、后高光面板”，
+    -- 方便当前职业还没配图时（例如德鲁伊）验证固定位置和衔接效果。
+    DebugArt = function(classToken)
+        EnsureDB()
+        classToken = type(classToken) == "string" and classToken:upper() or "WARLOCK"
+        local info = SPELL_DATA[classToken] and SPELL_DATA[classToken][1]
+        ShowHighlight(GetDisplayName(), info and info.label or AP_L["SPOT_CORE_FALLBACK_LABEL"],
+            classToken, nil, "EPIC", nil, true)
     end,
     -- /AP spotlog 会调用这个开关；只影响聊天框里的调试输出，不影响正常触发
     ToggleDebug = function()

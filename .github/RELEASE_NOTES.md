@@ -1,3 +1,51 @@
+## 1.0.0-beta.18
+
+### 新增：60 级「奥义动画」✨
+
+核心技能满熟练度（300 点）解锁 60 级「奥义动画」，九大职业各有专属序列帧动画：
+
+- 触发核心技能时，先在自己的高光窗口固定位置播放职业奥义动画（约 1.8 秒），随后在同一位置衔接高光面板。
+- 动画只显示本职业自己的图，不会串到其他职业；未到 60 级或关闭开关时直接显示原来的高光面板。
+- 核心培养页右页新增「60 级 · 奥义动画」开关，可单独关闭。
+- `/AP admin` 调试身份下所有流派视为满级，并可预览对应职业动画。
+
+### 优化：试放全部效果与音效归属
+
+- 「试放我的高光」不再检查核心等级，不管是否解锁都会完整演示高光面板、音效、40 级施放特效、50 级头顶特效与 60 级奥义动画，方便提前看到目标效果。
+- 30 级本地音效只属于自己：试放中的队友槽位和彩蛋不再重复播放，队友施放大招也只看到自己的画面。
+- 奥义动画播放时，本地音效随动画一起响；没有动画时才跟高光面板一起响。
+- 高光面板的速度线更粗、更长、停留更久，试放与位置按钮略微下移。
+
+### 体积与素材
+
+- 九职业奥义动画全部使用 BLP2（DXT5 + mipmap）压缩：图集目录从 88MB 降到约 14MB，插件整体体积明显减小（术士保留 2048×1024 高清，其余 1024²）。
+- 所有动画都裁掉了左上角 AI 小标和底部 Dreamina 水印。
+
+---
+
+### New: Level 60 "Core Animation" ✨
+
+Reaching full proficiency (300 points) on your core spell unlocks the level 60 Core Animation, with a unique sprite-sheet animation for all nine classes:
+
+- When your core skill triggers, its class animation plays in your fixed spotlight position (~1.8s), then transitions into the spotlight panel at the same spot.
+- Only your own class animation is shown; below level 60 or with the switch off, the original spotlight panel appears directly.
+- A new "Lv.60 · Core animation" toggle on the Core page can turn it off separately.
+- With `/AP admin`, every path counts as level 60 and can preview its class animation.
+
+### Improved: Full spotlight preview & local sound ownership
+
+- "Preview my spotlight" no longer checks core level: it demonstrates the spotlight panel, sound, level 40 cast effect, level 50 overhead effect and level 60 Core Animation together.
+- The level 30 local sound belongs to you alone: teammate slots and the easter egg in preview no longer replay it, and party members' triggers never play your local sound.
+- The local sound now plays together with the animation when one is shown, and with the spotlight panel only when no animation is available.
+- Spotlight speed lines are thicker, longer and linger a little longer; preview and position buttons sit slightly lower.
+
+### Size & assets
+
+- All nine class animations are compressed as BLP2 (DXT5 + mipmaps): the spotlight folder shrinks from 88MB to about 14MB, greatly reducing the addon size (Warlock keeps 2048×1024 for sharpness; the others use 1024²).
+- Top-left AI badges and bottom Dreamina watermarks are cropped from every animation.
+
+---
+
 ## 1.0.0-beta.17
 
 ### 新增：透明主题专属聊天框开关 👁️

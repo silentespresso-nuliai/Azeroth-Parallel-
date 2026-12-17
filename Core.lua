@@ -585,7 +585,7 @@ aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 
 -- 版本号优先从 toc 读取，读不到就用当前版本兜底
-local addonVersion = "1.0.0-beta.17"
+local addonVersion = "1.0.0-beta.18"
 if C_AddOns and C_AddOns.GetAddOnMetadata then
     local ok, v = pcall(C_AddOns.GetAddOnMetadata, "AzerothParallel", "Version")
     if ok and v then addonVersion = v end
@@ -1048,6 +1048,16 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
     if cmd == "spotlog" then
         if AP_Spotlight and AP_Spotlight.ToggleDebug then
             AP_Spotlight.ToggleDebug()
+        else
+            print("|cffffd700[AP]|r " .. AP_L["ERR_SPOTLIGHT_MODULE"])
+        end
+        return
+    end
+    -- /AP arttest [CLASS]：调试用，强制播放指定职业的“奥义动画 → 高光面板”完整流程。
+    -- 例：/AP arttest WARLOCK（当前职业没配图时也能验证位置与衔接）。
+    if cmd == "arttest" then
+        if AP_Spotlight and AP_Spotlight.DebugArt then
+            AP_Spotlight.DebugArt(arg ~= "" and arg or nil)
         else
             print("|cffffd700[AP]|r " .. AP_L["ERR_SPOTLIGHT_MODULE"])
         end

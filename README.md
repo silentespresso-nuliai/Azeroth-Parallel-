@@ -1,7 +1,7 @@
 # 艾泽拉斯平行宇宙 (Azeroth Parallel)
 
 > 给 RP 角色的一本冒险日记。
-> 版本 1.0.0-beta.17 · 作者：怒里哀
+> 版本 1.0.0-beta.18 · 作者：怒里哀
 
 ---
 
@@ -21,41 +21,51 @@
 
 ---
 
-## 最近更新（1.0.0-beta.17）
+## 最近更新（1.0.0-beta.18）
 
-### 新增：透明主题专属聊天框开关 👁️
+### 新增：60 级「奥义动画」✨
 
-透明主题下，表情卡左侧多了一枚悬浮图标，位置就在「要说的话」左边、间距与图标之间一致。
+核心技能满熟练度（300 点）解锁 60 级「奥义动画」，九大职业各有专属序列帧动画：
 
-- 睁眼 = 聊天框显示中，暗眼 = 聊天框已隐藏；点击即可切换。
-- 效果与「设定 → 隐藏聊天框」开关完全相同，切换后会在屏幕上方给一句提示。
-- 只有透明主题会显示，切换回其他配色时自动收起。
+- 触发核心技能时，先在自己的高光窗口固定位置播放职业奥义动画（约 1.8 秒），随后在同一位置衔接高光面板。
+- 动画只显示本职业自己的图，不会串到其他职业；未到 60 级或关闭开关时直接显示原来的高光面板。
+- 核心培养页右页新增「60 级 · 奥义动画」开关，可单独关闭。
+- `/AP admin` 调试身份下所有流派视为满级，并可预览对应职业动画。
 
-### 优化：自定义说话槽的默认文案
+### 优化：试放全部效果与音效归属
 
-新装插件时，「自定义说话 1 / 2」会预填两条插件介绍与下载指引，方便向同好推荐；内容可以随时删除或改成自己的话，删掉后不会再自动填回来。
+- 「试放我的高光」不再检查核心等级，不管是否解锁都会完整演示高光面板、音效、40 级施放特效、50 级头顶特效与 60 级奥义动画，方便提前看到目标效果。
+- 30 级本地音效只属于自己：试放中的队友槽位和彩蛋不再重复播放，队友施放大招也只看到自己的画面。
+- 奥义动画播放时，本地音效随动画一起响；没有动画时才跟高光面板一起响。
+- 高光面板的速度线更粗、更长、停留更久，试放与位置按钮略微下移。
 
-### 修复
+### 体积与素材
 
-- 核心技能的高光与音效在同一场战斗中重复出现：开怪瞬间的判定与战斗中的短暂脱战，不会再让同一场战斗出现第二次。
+- 九职业奥义动画全部使用 BLP2（DXT5 + mipmap）压缩：图集目录从 88MB 降到约 14MB，插件整体体积明显减小（术士保留 2048×1024 高清，其余 1024²）。
+- 所有动画都裁掉了左上角 AI 小标和底部 Dreamina 水印。
 
 ---
 
-### New: Chat frame toggle for the Clear theme 👁️
+### New: Level 60 "Core Animation" ✨
 
-With the Clear theme, a floating icon now sits to the left of "Phrases" on the emote card, using the same spacing as the other icons.
+Reaching full proficiency (300 points) on your core spell unlocks the level 60 Core Animation, with a unique sprite-sheet animation for all nine classes:
 
-- Open eye = chat frame visible, dark eye = chat frame hidden; click to toggle.
-- Works exactly like the "Hide chat frame" toggle in Settings and shows a short on-screen message after switching.
-- Only appears in the Clear theme and hides automatically when you switch to another style.
+- When your core skill triggers, its class animation plays in your fixed spotlight position (~1.8s), then transitions into the spotlight panel at the same spot.
+- Only your own class animation is shown; below level 60 or with the switch off, the original spotlight panel appears directly.
+- A new "Lv.60 · Core animation" toggle on the Core page can turn it off separately.
+- With `/AP admin`, every path counts as level 60 and can preview its class animation.
 
-### Improved: Default text in the custom say slots
+### Improved: Full spotlight preview & local sound ownership
 
-On a fresh install, "Custom say 1 / 2" now come pre-filled with a short addon intro and download hint, handy for recommending the addon to others. You can delete or replace the text at any time; deleted text will not be restored automatically.
+- "Preview my spotlight" no longer checks core level: it demonstrates the spotlight panel, sound, level 40 cast effect, level 50 overhead effect and level 60 Core Animation together.
+- The level 30 local sound belongs to you alone: teammate slots and the easter egg in preview no longer replay it, and party members' triggers never play your local sound.
+- The local sound now plays together with the animation when one is shown, and with the spotlight panel only when no animation is available.
+- Spotlight speed lines are thicker, longer and linger a little longer; preview and position buttons sit slightly lower.
 
-### Fixed
+### Size & assets
 
-- The core spell highlight and sound no longer play twice in the same fight. The combat-start check and brief mid-fight combat drops no longer grant a second chance.
+- All nine class animations are compressed as BLP2 (DXT5 + mipmaps): the spotlight folder shrinks from 88MB to about 14MB, greatly reducing the addon size (Warlock keeps 2048×1024 for sharpness; the others use 1024²).
+- Top-left AI badges and bottom Dreamina watermarks are cropped from every animation.
 
 ---
 
@@ -149,21 +159,22 @@ On a fresh install, "Custom say 1 / 2" now come pre-filled with a short addon in
 ### 四、核心奥义
 
 - 在「核心」页左页选择一个核心技能，长期培养。
-- 熟练度与「称谓典籍」共用同一份数据；每 6 点熟练度升 1 级，最高 50 级。
+- 熟练度与「称谓典籍」共用同一份数据；每 6 点熟练度升 1 级，最高 60 级（满熟练度 300 点解锁 60 级奥义动画）。
 - 等级解锁：
   - **15 级**：修改核心技能名字，并同步到称谓典籍、鼠标提示和施法条。
   - **20 级**：解锁高光特写。
   - **30 级**：解锁本地音效选择。
   - **40 级**：解锁本流派的施放特效；释放核心技能后出现，持续到脱战。
   - **50 级**：解锁专精头顶特效，与 40 级特效同时存在；德鲁伊按四个专精区分，平衡德为银白月光。
+  - **60 级**：解锁职业专属「奥义动画」，在自己的高光窗口固定位置播放后衔接高光面板；右页可单独开关。
 - 核心技能施放时只显示高光；非核心技能仍显示 3D 正面形象，两边互不抢镜。
 - 右上角「×」重练，会清空该技能的熟练度并解除选择。
 - 释放间隔可在右页调整（1~10 分钟或无限制，默认 1 分钟）；特效和高光共用同一触发与间隔。
 - 可切换触发范围（所有人 / 仅组队·团队）和高光总开关。
-- 「试放我的高光」会先收起书本，依次演示五人高光和当前流派特效（50 级会叠加头顶特效），结束后自动恢复界面。
+- 「试放我的高光」不检查核心等级，会先收起书本，完整演示五人高光、音效、40 级施放特效、50 级头顶特效与 60 级奥义动画，结束后自动恢复界面。
 - 职业流派页左页「称谓典籍」下方有「特效预览」按钮：收起书本预览当前预览流派的特效 1.5 秒。
 - **位置**：高光在右上或左上。
-- **音效**：随机、固定播放 `Media/sounds` 里的本地音效，或选择「已关闭」。
+- **音效**：随机、固定播放 `Media/sounds` 里的本地音效，或选择「已关闭」；本地音效只属于自己，只有自己的高光会响，动画存在时随动画一起响。
 
 ---
 
