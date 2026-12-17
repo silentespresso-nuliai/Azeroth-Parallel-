@@ -555,9 +555,10 @@ ApplyPosition()
 -- 不再放在屏幕正上方。先播完奥义动画，再接着出 20 级高光面板。
 -- 只在核心等级达到 60 级（或 /AP admin 调试身份、试放）时出现。
 -- 图片按职业 token 配置，文件放在 Media\spotlight\Spotlight-<职业名>.tga。
--- 图集是 5 列 × 9 行共 45 帧的 Sprite Sheet（原视频为 16:9 横屏），
+-- 图集是 Sprite Sheet（不同职业的列数、行数、有效帧数、显示尺寸都可能不同），
 -- 所以不整张显示，而是用 SetTexCoord 逐帧裁剪，按 25 FPS 播放。
--- 目前只有术士的图；其他职业拿到图后往 SPOTLIGHT_ART 里加一行即可。
+-- 目前有术士（5×4，19 帧）和德鲁伊（5×4，19 帧）；
+-- 其他职业拿到图后往 A.sheets 里加一项即可。
 -- （远程队友看不到这张图，只有自己触发/试放时显示。）
 -- 所有常量、状态和函数统一收进 SpotArt 一张表里。
 -- ★ 原因：Spotlight.lua 顶层已经接近 Lua 5.1 的“单个函数最多 200 个 local”上限，
@@ -565,23 +566,48 @@ ApplyPosition()
 local SpotArt = {}
 do
     local A = SpotArt
-    -- 奥义动画尺寸：可以按喜好微调这两个数（贴近 440:195 的比例不容易变形）
-    A.width = 440          -- 动画显示宽度
-    A.height = 195         -- 动画显示高度（按裁掉水印后的实际帧比例算）
-    A.cols = 5             -- 图集列数
-    A.rows = 9             -- 图集行数
-    A.frames = A.cols * A.rows   -- 共 45 帧
     A.fps = 25             -- 播放帧率
-    A.duration = A.frames / A.fps -- 播完 45 帧需要的秒数（1.8 秒）
-    -- 每帧底部约 30 像素是 Dreamina 水印行，裁剪时整行排除掉
-    A.cropBottom = 30 / 2048
     -- 每帧裁剪时向内缩半个像素，避免线性采样把相邻帧的边渗进来
     A.texInset = 0.5 / 2048
-    -- 职业 -> 图集路径；目前只有术士，其他职业拿到图后往这里加一行即可
-    A.images = {
-        WARLOCK = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Warlock.tga",
+    -- 当前正在播放的职业图集参数（Show 时按职业切换）
+    A.cols, A.rows, A.frames = 5, 4, 19
+    A.duration = A.frames / A.fps
+    A.cropTop = 0
+    A.cropBottom = 0
+    A.trimBottom = 1
+    -- 职业 -> 图集配置；每个职业的网格/尺寸/水印裁剪都可以单独微调：
+    --   cols/rows  图集几列几行
+    --   frames     有效帧数（不写默认 = cols×rows）
+    --   width/height 显示尺寸，按帧实际比例填就不容易变形
+    --   cropTop    每帧顶部要跳过的透明边（按整张画布高度比例算）
+    --   cropBottom 每帧底部要裁掉的部分（水印行或透明边）
+    --   trimBottom 再从底部去掉的比例（1 = 不额外裁，0.92 = 裁 8%）
+    --   duration   可选：把全部帧铺满多少秒；不写则按 25 FPS
+    A.sheets = {
+        WARLOCK = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Warlock.tga",
+            -- 已重排为 5×4、19 帧，画布 2048×1024（约 8.4MB）；
+            -- 每格 256 像素高，内容 180 像素居中，上/下各留 38 像素透明边
+            cols = 5, rows = 4, frames = 19,
+            width = 440, height = 195,
+            cropTop = 38 / 1024,
+            cropBottom = 38 / 1024,
+            trimBottom = 1,
+            duration = 1.8,
+        },
+        DRUID = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Druid.tga",
+            cols = 5, rows = 4, frames = 19,   -- 右下角第 20 格是空的透明格
+            -- 这张图集本身被纵向拉长了约 2 倍（水印文字纵向明显偏高），
+            -- 按 16:9（320×180）显示正好把比例压回来，人物才不会显得瘦长
+            width = 320, height = 180,
+            cropBottom = 52 / 2048,
+            trimBottom = 1,
+            -- 只有 19 帧，按总时长铺满 1.8 秒，和术士播放时间保持一致
+            duration = 1.8,
+        },
     }
-    -- 逐帧播放状态：每次触发重置为第 1 帧，播到第 45 帧定格
+    -- 逐帧播放状态：每次触发重置为第 1 帧，播到最后一帧定格
     A.index = 0
     A.elapsed = 0
     A.playing = false
@@ -590,7 +616,7 @@ do
 
     local f = CreateFrame("Frame", "AP_SpotlightArtFrame", UIParent)
     A.frame = f
-    f:SetSize(A.width, A.height)
+    f:SetSize(440, 195)
     f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -30, -250)
     f:SetFrameStrata("HIGH")
     f:EnableMouse(false)
@@ -608,11 +634,11 @@ do
         local cellH = 1 / A.rows
         local left = col * cellW + A.texInset
         local right = (col + 1) * cellW - A.texInset
-        local top = row * cellH + A.texInset
+        local top = row * cellH + A.cropTop + A.texInset
         -- 底部多减去 cropBottom，把每一帧的水印行裁出显示区域
         local bottom = (row + 1) * cellH - A.cropBottom - A.texInset
-        -- 再从底部往上裁掉 8%，确保 Dreamina AI 水印完全落在显示框之外
-        bottom = top + (bottom - top) * 0.92
+        -- 再按该职业配置从底部往上裁掉一截（术士 0.92 裁 8%，德鲁伊 1 不额外裁）
+        bottom = top + (bottom - top) * A.trimBottom
         A.tex:SetTexCoord(left, right, top, bottom)
     end
 
@@ -650,21 +676,32 @@ do
         f:Hide()
     end)
 
-    -- 显示特写图；没有配图的职业直接隐藏，不影响原来的高光面板
-    -- 只按职业精确匹配：术士的图不会串到其他职业上
+    -- 显示奥义动画；没有配图的职业直接隐藏，不影响原来的高光面板
+    -- 只按职业精确匹配：每个职业只显示自己的图集，不会串图
     A.Show = function(classToken)
-        local path = classToken and A.images[classToken]
-        if not path then
+        local sheet = classToken and A.sheets[classToken]
+        if not sheet then
             A.playing = false
             A.appearGroup:Stop()
             A.fadeGroup:Stop()
             f:Hide()
             return nil
         end
+        -- 切换为该职业的图集参数（列数、行数、帧数、尺寸、水印裁剪）
+        A.cols = sheet.cols
+        A.rows = sheet.rows
+        A.frames = sheet.frames or (sheet.cols * sheet.rows)
+        -- 默认 25 FPS；若该职业配置了 duration，就按总时长反推帧率，保证不同帧数的动画播放时长一致
+        A.fps = sheet.fps or (sheet.duration and (A.frames / sheet.duration)) or 25
+        A.duration = A.frames / A.fps
+        A.cropTop = sheet.cropTop or 0
+        A.cropBottom = sheet.cropBottom
+        A.trimBottom = sheet.trimBottom or 1
+        f:SetSize(sheet.width, sheet.height)
         -- 上一轮的淡出可能还在跑，先停掉再重置透明度，否则新图会被拉成透明
         A.fadeGroup:Stop()
         A.appearGroup:Stop()
-        A.tex:SetTexture(path)
+        A.tex:SetTexture(sheet.path)
         -- 跟高光面板用同一个固定位置（右上/左上，跟随「位置」按钮切换）
         EnsureDB()
         f:ClearAllPoints()
@@ -1053,17 +1090,20 @@ local function ShowHighlight(name, label, classToken, unitToken, soundKind, imag
     end
 
     FlashEdges(color)
-    PlaySpotSound(soundKind, force)
 
     if artToken then
-        -- 先藏住高光面板，等奥义动画播完（45 帧 / 25 FPS = 1.8 秒）再在同一个位置接上
+        -- 有奥义动画时：先藏住高光面板，等动画播完再在同一个位置接上；
+        -- 30 级本地音效跟着奥义动画一起响，而不是等到高光面板出现才响
         spot:Hide()
+        PlaySpotSound(soundKind, force)
         After(SpotArt.duration, function()
             if activeToken ~= myToken then return end
             SpotArt.FadeOut()
             RevealSpotPanel()
         end)
     else
+        -- 没有动画可播时（未解锁 / 未配图 / 开关关闭），音效仍跟着高光面板一起响
+        PlaySpotSound(soundKind, force)
         RevealSpotPanel()
     end
 end
