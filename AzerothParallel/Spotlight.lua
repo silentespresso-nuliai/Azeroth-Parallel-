@@ -554,11 +554,13 @@ ApplyPosition()
 -- 显示在自己的高光窗口固定位置（右上/左上，跟随「位置」按钮切换），
 -- 不再放在屏幕正上方。先播完奥义动画，再接着出 20 级高光面板。
 -- 只在核心等级达到 60 级（或 /AP admin 调试身份、试放）时出现。
--- 图片按职业 token 配置，文件放在 Media\spotlight\Spotlight-<职业名>.tga。
+-- 图片按职业 token 配置，统一放在 Media\spotlight\Spotlight-<职业名>.blp。
+-- 统一规格：画布 1024²，BLP2（DXT5 + mipmap），约 1.3MB 一张；
+-- 例外：术士保留 2048×1024 画布（约 2.7MB），因为横屏画面缩到 1024² 后看起来偏糊。
 -- 图集是 Sprite Sheet（不同职业的列数、行数、有效帧数、显示尺寸都可能不同），
 -- 所以不整张显示，而是用 SetTexCoord 逐帧裁剪，按 25 FPS 播放。
 -- 目前有术士、德鲁伊、法师、盗贼、萨满、战士六张图集（均为 5×4 网格）；
--- 其他职业拿到图后往 A.sheets 里加一项即可。
+-- 剩余职业也按「1024² 画布 + BLP2 DXT5」规格制作后往 A.sheets 里加一项即可。
 -- （远程队友看不到这张图，只有自己触发/试放时显示。）
 -- 所有常量、状态和函数统一收进 SpotArt 一张表里。
 -- ★ 原因：Spotlight.lua 顶层已经接近 Lua 5.1 的“单个函数最多 200 个 local”上限，
@@ -567,8 +569,8 @@ local SpotArt = {}
 do
     local A = SpotArt
     A.fps = 25             -- 播放帧率
-    -- 每帧裁剪时向内缩半个像素，避免线性采样把相邻帧的边渗进来
-    A.texInset = 0.5 / 2048
+    -- 每帧裁剪时向内缩半个像素，避免线性采样把相邻帧的边渗进来（按 1024 宽画布算）
+    A.texInset = 0.5 / 1024
     -- 当前正在播放的职业图集参数（Show 时按职业切换）
     A.cols, A.rows, A.frames = 5, 4, 19
     A.duration = A.frames / A.fps
@@ -588,12 +590,10 @@ do
     --   duration   可选：把全部帧铺满多少秒；不写则按 25 FPS
     A.sheets = {
         WARLOCK = {
-            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Warlock.tga",
-            -- 已重排为 5×4、19 帧，画布 2048×1024（约 8.4MB）；
-            -- 每格 256 像素高，内容 180 像素居中，上/下各留 38 像素透明边；
-            -- 顶部再多裁 16px 去掉左上角 AI 小标，所以 cropTop = (38+16)/1024；
-            -- 左右各裁一部分（共 92px）让显示宽度和其他职业一致（320）：
-            -- 左边裁 74px（比最初少裁 18px，约等于萨满白边 6px 的 3 倍），右边补裁 18px
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Warlock.blp",
+            -- 5×4、19 帧，画布 2048×1024（BLP2 DXT5，约 2.7MB，保留高清避免发糊）；裁剪比例沿用原始 TGA 数值：
+            -- 上/下各留透明边，顶部多裁去左上角 AI 小标；左右共裁 92/2048（左 74、右 18）
+            -- 让显示宽度和其他职业一致（320）
             cols = 5, rows = 4, frames = 19,
             width = 320, height = 165,
             cropTop = 54 / 1024,
@@ -604,7 +604,7 @@ do
             duration = 1.8,
         },
         DRUID = {
-            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Druid.tga",
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Druid.blp",
             cols = 5, rows = 4, frames = 19,   -- 右下角第 20 格是空的透明格
             -- 这张图集本身被纵向拉长了约 2 倍（水印文字纵向明显偏高），
             -- 显示时按 16:9 左右的比例压回来，人物才不会显得瘦长
@@ -615,7 +615,7 @@ do
             duration = 1.8,
         },
         MAGE = {
-            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Mage.tga",
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Mage.blp",
             cols = 5, rows = 4, frames = 20,
             -- 和德鲁伊同一套 5×4 图集规格（这张左上角没有 AI 小标）
             width = 320, height = 180,
@@ -624,7 +624,7 @@ do
             duration = 1.8,
         },
         ROGUE = {
-            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Rogue.tga",
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Rogue.blp",
             cols = 5, rows = 4, frames = 20,
             width = 320, height = 166,
             cropTop = 36 / 2048,      -- 左上角 AI 小标
@@ -633,7 +633,7 @@ do
             duration = 1.8,
         },
         SHAMAN = {
-            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Shaman.tga",
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Shaman.blp",
             cols = 5, rows = 4, frames = 20,
             width = 320, height = 157,
             cropTop = 64 / 2048,      -- 左上角有两枚叠着的 AI 小标，一起裁掉
@@ -643,7 +643,7 @@ do
             duration = 1.8,
         },
         WARRIOR = {
-            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Warrior.tga",
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Warrior.blp",
             cols = 5, rows = 4, frames = 19,   -- 右下角第 20 格是空的透明格
             width = 320, height = 166,
             cropTop = 34 / 2048,      -- 左上角 AI 小标
