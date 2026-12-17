@@ -557,7 +557,7 @@ ApplyPosition()
 -- 图片按职业 token 配置，文件放在 Media\spotlight\Spotlight-<职业名>.tga。
 -- 图集是 Sprite Sheet（不同职业的列数、行数、有效帧数、显示尺寸都可能不同），
 -- 所以不整张显示，而是用 SetTexCoord 逐帧裁剪，按 25 FPS 播放。
--- 目前有术士（5×4，19 帧）和德鲁伊（5×4，19 帧）；
+-- 目前有术士（5×4，19 帧）、德鲁伊（5×4，19 帧）和法师（5×4，20 帧）；
 -- 其他职业拿到图后往 A.sheets 里加一项即可。
 -- （远程队友看不到这张图，只有自己触发/试放时显示。）
 -- 所有常量、状态和函数统一收进 SpotArt 一张表里。
@@ -604,6 +604,16 @@ do
             cropBottom = 52 / 2048,
             trimBottom = 1,
             -- 只有 19 帧，按总时长铺满 1.8 秒，和术士播放时间保持一致
+            duration = 1.8,
+        },
+        MAGE = {
+            path = "Interface\\AddOns\\AzerothParallel\\Media\\spotlight\\Spotlight-Mage.tga",
+            cols = 5, rows = 4, frames = 20,
+            -- 和德鲁伊同一套 5×4 图集规格：画面纵向被拉长约 2 倍，
+            -- 按 16:9（320×180）显示压回正常比例，底部裁 52px 去水印
+            width = 320, height = 180,
+            cropBottom = 52 / 2048,
+            trimBottom = 1,
             duration = 1.8,
         },
     }
