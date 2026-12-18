@@ -1178,30 +1178,13 @@ end)
 
 -- 流派介绍 → 特效预览：收起书本，显示当前预览流派的施放特效、头顶特效与奥义动画后恢复
 -- 所有玩家都能预览（不再需要 admin / nuliai 调试身份），时长按奥义动画约 3.6 秒安排
+-- 按钮文字显示当前专精（「特效预览：平衡」），右键可切换成其他专精；具体脚本在 newUI 按钮创建后统一绑定
+local previewAuraSpecOverride = nil
+local UpdateAuraPreviewButtons, CycleAuraPreviewSpec
 local auraPreviewBtn = CreateFrame("Button", nil, leftContent, "UIPanelButtonTemplate")
 auraPreviewBtn:SetSize(180, 30)
 auraPreviewBtn:SetPoint("TOP", spellBookBtn, "BOTTOM", 0, -10)
 auraPreviewBtn:SetText(AP_L["FLAVOR_AURA_PREVIEW"])
-auraPreviewBtn:SetScript("OnClick", function()
-    local classToken = AP_DB.flavor.previewClass
-    local factionID = AP_DB.flavor.previewFaction
-    if AP_MainFrame then AP_MainFrame:Hide() end
-    -- AP_Aura.Preview 内部会同时触发 50 级头顶特效；这里统一预览 3.6 秒
-    if AP_Aura and AP_Aura.Preview then
-        AP_Aura.Preview(classToken, factionID, 3.6)
-    end
-    -- 奥义动画（原 60 级高光特写）：不再限制 admin，所有人预览流派时都能看到
-    if AP_Spotlight and AP_Spotlight.PreviewArt then
-        AP_Spotlight.PreviewArt(classToken)
-    end
-    if C_Timer and C_Timer.After then
-        C_Timer.After(3.6, function()
-            if AP_MainFrame then AP_MainFrame:Show() end
-        end)
-    else
-        if AP_MainFrame then AP_MainFrame:Show() end
-    end
-end)
 
 -- ==========================================
 -- 德鲁伊新布局（2026-12-04）
@@ -1449,15 +1432,82 @@ end)
 newUI.spellBookBtn:Hide()
 
 newUI.auraPreviewBtn = CreateFrame("Button", nil, LeftPage, "UIPanelButtonTemplate")
-newUI.auraPreviewBtn:SetSize(86, 26)
+newUI.auraPreviewBtn:SetSize(112, 26)
 newUI.auraPreviewBtn:SetPoint("TOPLEFT", LeftPage, "TOPLEFT", 254, -460)
 newUI.auraPreviewBtn:SetFrameLevel(LeftPage:GetFrameLevel() + 10)
 newUI.auraPreviewBtn:SetText(AP_L["FLAVOR_AURA_PREVIEW"])
-newUI.auraPreviewBtn:SetScript("OnClick", function()
-    local handler = auraPreviewBtn:GetScript("OnClick")
-    if handler then handler(auraPreviewBtn) end
-end)
 newUI.auraPreviewBtn:Hide()
+
+-- ---------- 特效预览按钮：默认显示玩家当前专精，右键切换其他专精 ----------
+local function PreviewAuraPlayerClass()
+    local ok, _, token = pcall(UnitClass, "player")
+    if ok and token then return token end
+    return AP_DB.flavor and AP_DB.flavor.currentClass
+end
+local function GetPreviewAuraSpec()
+    local classToken = PreviewAuraPlayerClass()
+    local count = (AP_HeadAura and AP_HeadAura.GetSpecCount and AP_HeadAura.GetSpecCount(classToken)) or 3
+    local current = (AP_HeadAura and AP_HeadAura.GetCurrentSpecIndex and AP_HeadAura.GetCurrentSpecIndex(classToken)) or 1
+    if current < 1 or current > count then current = 1 end
+    local spec = previewAuraSpecOverride or current
+    if spec < 1 or spec > count then spec = current end
+    return spec, classToken, count
+end
+UpdateAuraPreviewButtons = function()
+    local spec, classToken = GetPreviewAuraSpec()
+    local text = AP_L["FLAVOR_AURA_PREVIEW"]
+    if AP_HeadAura and AP_HeadAura.GetSpecName then
+        local name = AP_HeadAura.GetSpecName(classToken, spec)
+        text = string.format(AP_L["FLAVOR_AURA_PREVIEW_SPEC"], name)
+    end
+    auraPreviewBtn:SetText(text)
+    newUI.auraPreviewBtn:SetText(text)
+end
+CycleAuraPreviewSpec = function()
+    local spec, _, count = GetPreviewAuraSpec()
+    previewAuraSpecOverride = (spec % count) + 1
+    UpdateAuraPreviewButtons()
+end
+local function RunAuraPreview()
+    local classToken = AP_DB.flavor.previewClass
+    local factionID = AP_DB.flavor.previewFaction
+    local spec = GetPreviewAuraSpec()
+    if AP_MainFrame then AP_MainFrame:Hide() end
+    -- AP_Aura.Preview 内部会同时触发 50 级头顶特效；这里统一预览 3.6 秒
+    if AP_Aura and AP_Aura.Preview then
+        AP_Aura.Preview(classToken, factionID, 3.6, spec)
+    end
+    -- 奥义动画（原 60 级高光特写）：不再限制 admin，所有人预览流派时都能看到
+    if AP_Spotlight and AP_Spotlight.PreviewArt then
+        AP_Spotlight.PreviewArt(classToken)
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(3.6, function()
+            if AP_MainFrame then AP_MainFrame:Show() end
+        end)
+    else
+        if AP_MainFrame then AP_MainFrame:Show() end
+    end
+end
+local function BindAuraPreviewButton(btn)
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    btn:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then
+            CycleAuraPreviewSpec()
+        else
+            RunAuraPreview()
+        end
+    end)
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(AP_L["FLAVOR_AURA_PREVIEW_TIP"], 1, 0.82, 0.25, true)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+BindAuraPreviewButton(auraPreviewBtn)
+BindAuraPreviewButton(newUI.auraPreviewBtn)
+UpdateAuraPreviewButtons()
 
 -- 右页标题行下方的分割线（德鲁伊布局专用）
 newUI.rightDivider = RightPage:CreateTexture(nil, "ARTWORK")
@@ -2481,6 +2531,7 @@ function UI.Refresh()
     end
 
     if not previewData then return end
+    if UpdateAuraPreviewButtons then UpdateAuraPreviewButtons() end
 
     -- 只有“当前职业 + 当前激活流派”才显示 tooltip 开关。
     -- 预览别的职业/流派时开关不生效（它永远作用于 AP_DB.flavor.currentFaction），

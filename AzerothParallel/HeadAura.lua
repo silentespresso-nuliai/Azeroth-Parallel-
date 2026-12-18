@@ -24,9 +24,12 @@ local HEAD_STYLES = {
     DRUID = {
         -- 平衡德：月牙 + 上升星点 + 从底部/两侧洒下的月光
         [1] = { name = "月穹星环", styles = { "beam", "rise" }, color = { 0.82, 0.9, 1 }, moon = true },
-        [2] = { name = "兽爪血痕", styles = { "ring", "rise" }, color = { 0.9, 0.3, 0.2 } },
-        [3] = { name = "厚土壁垒", styles = { "ring", "pulse" }, color = { 0.7, 0.55, 0.3 } },
-        [4] = { name = "生命花环", styles = { "ring", "rise" }, color = { 0.4, 0.9, 0.5 } },
+        -- 野性德：三道斜向抓痕挥砍渐隐 + 少量上升星尘
+        [2] = { name = "兽爪血痕", styles = { "claw", "rise" }, color = { 0.9, 0.3, 0.2 } },
+        -- 守护德：六边形护盾框 + 中心低频厚重呼吸脉冲
+        [3] = { name = "厚土壁垒", styles = { "shield" }, color = { 0.7, 0.55, 0.3 }, shield = true },
+        -- 恢复德：星星与激活光斑围成圆形轨道缓慢公转
+        [4] = { name = "生命花环", styles = { "wreath" }, color = { 0.4, 0.9, 0.5 } },
     },
     PALADIN = {
         [1] = { name = "圣光冠冕", styles = { "ring", "rise" } },
@@ -80,12 +83,13 @@ frame:SetFrameStrata("BACKGROUND")
 frame:EnableMouse(false)
 frame:Hide()
 
-local groups = { ring = {}, rise = {}, fall = {}, pulse = {}, beam = {} }
+local groups = { ring = {}, rise = {}, fall = {}, pulse = {}, beam = {}, claw = {}, wreath = {}, shield = {} }
 
 -- 客户端自带柔和光效纹理：优先用无硬边的柔光，缺失时自动回退到已确认存在的 star4 / WHITE8x8
 local TEX_STAR  = "Interface\\Cooldown\\star4"
 local TEX_SPARK = "Interface\\CastingBar\\UI-CastingBar-Spark"
 local TEX_GLOW  = "Interface\\GLUES\\Models\\UI_Draenei\\GenericGlow64"
+local TEX_ALERT = "Interface\\SpellActivationOverlay\\IconAlert"
 local TEX_FLAT  = "Interface\\Buttons\\WHITE8x8"
 
 local function ApplyTextureSafe(tex, path)
@@ -170,6 +174,55 @@ for i = 1, 6 do
     }
 end
 
+-- 野性德专属：三道斜向抓痕（3 根 CastingBar-Spark 压扁拉长后倾斜并行）
+for i = 1, 3 do
+    local tex = NewTexture(TEX_SPARK, 14, 95)
+    local x = -26 + (i - 1) * 26
+    local y = 4
+    tex:SetPoint("CENTER", frame, "CENTER", x, y)
+    if tex.SetRotation then pcall(tex.SetRotation, tex, math.rad(-25)) end
+    groups.claw[i] = {
+        tex = tex,
+        baseX = x,
+        baseY = y,
+        delay = (i - 1) * 0.12,
+    }
+end
+
+-- 恢复德专属：star4 + IconAlert 围成圆形轨道缓慢公转
+for i = 1, 10 do
+    local isAlert = (i % 2 == 0)
+    local size = isAlert and 18 or 12
+    groups.wreath[i] = {
+        tex = NewTexture(isAlert and TEX_ALERT or TEX_STAR, size, size),
+        angle = (i / 10) * math.pi * 2,
+        speed = 0.28 + math.random() * 0.12,
+        radius = 56 + math.random(0, 4),
+        centerY = 16,
+        alpha = 0.50 + math.random() * 0.20,
+    }
+end
+
+-- 守护德专属：6 根 CastingBar-Spark 拼成六边形护盾框 + 中心 GenericGlow64 呼吸光晕
+local HEX_R = 50
+local HEX_CENTER_Y = 10
+local shieldGlow = NewTexture(TEX_GLOW, 140, 140)
+shieldGlow:SetPoint("CENTER", frame, "CENTER", 0, HEX_CENTER_Y)
+for i = 1, 6 do
+    local midAngle = math.rad((i - 1) * 60 + 30)
+    local ex = math.cos(midAngle) * HEX_R * 0.8660254
+    local ey = math.sin(midAngle) * HEX_R * 0.8660254 + HEX_CENTER_Y
+    local tex = NewTexture(TEX_SPARK, 60, 12)
+    tex:SetPoint("CENTER", frame, "CENTER", ex, ey)
+    -- WoW 的 SetRotation 正值为顺时针，这里取负值让横条沿六边形边的方向倾斜
+    if tex.SetRotation then pcall(tex.SetRotation, tex, -(midAngle + math.pi / 2)) end
+    groups.shield[i] = {
+        tex = tex,
+        baseX = ex,
+        baseY = ey,
+    }
+end
+
 -- 平衡德专属：一个外圆盘中间扣掉一个偏心小圆，横条填充出真正的月牙
 -- 这是“大圆减小圆”，不是半圆弧带；只填充两个圆的交点之间，避免多出圆盖。
 -- 横条用柔光纹理 + 1px 步长轻微重叠，消除原来的百叶窗硬边。
@@ -227,12 +280,19 @@ moon.glowBig:SetPoint("CENTER", frame, "CENTER", -6, 72)
 moon.glowSmall = NewTexture(TEX_STAR, 55, 55)
 moon.glowSmall:SetPoint("CENTER", frame, "CENTER", -16, 72)
 
+local elapsedTotal = 0
+local updateAcc = 0
 local themeColor = { 0.55, 0.82, 1 }
-local activeStyles = { ring = false, rise = false, fall = false, pulse = false, beam = false }
+local activeStyles = {
+    ring = false, rise = false, fall = false, pulse = false, beam = false,
+    claw = false, wreath = false, shield = false,
+}
 local moonActive = false
+local styleStart = 0
 
 local function ApplyHeadTheme(style, color)
     themeColor = color or DEFAULT_HEAD.color or { 0.55, 0.82, 1 }
+    styleStart = elapsedTotal
 
     moonActive = false
     for _, item in ipairs(moon.segments) do
@@ -244,6 +304,8 @@ local function ApplyHeadTheme(style, color)
     end
     moon.glowBig:Hide()
     moon.glowSmall:Hide()
+    shieldGlow:Hide()
+    shieldGlow:SetAlpha(0)
 
     for name, list in pairs(groups) do
         activeStyles[name] = false
@@ -277,10 +339,14 @@ local function ApplyHeadTheme(style, color)
         moon.glowBig:Show()
         moon.glowSmall:Show()
     end
-end
 
-local elapsedTotal = 0
-local updateAcc = 0
+    -- 守护德专属：中心柔光跟着护盾一起做低频呼吸
+    if style.shield then
+        shieldGlow:SetVertexColor(themeColor[1], themeColor[2], themeColor[3], 1)
+        shieldGlow:SetAlpha(0.18)
+        shieldGlow:Show()
+    end
+end
 
 frame:SetScript("OnUpdate", function(_, elapsed)
     updateAcc = updateAcc + elapsed
@@ -354,6 +420,49 @@ frame:SetScript("OnUpdate", function(_, elapsed)
         end
     end
 
+    -- 兽爪血痕：三道抓痕依次挥砍渐隐，每 1.6 秒一轮
+    if activeStyles.claw then
+        local period = 1.6
+        local localT = elapsedTotal - styleStart
+        for i, p in ipairs(groups.claw) do
+            local t = (localT % period) - p.delay
+            local alpha = 0
+            local slide = 0
+            if t >= 0 and t <= 0.9 then
+                local u = t / 0.9
+                alpha = math.sin(u * math.pi) * 0.90
+                slide = (u - 0.5) * 14
+            end
+            p.tex:SetPoint("CENTER", frame, "CENTER", p.baseX + slide, p.baseY)
+            p.tex:SetAlpha(alpha)
+        end
+    end
+
+    -- 生命花环：星星与激活光斑围成圆形轨道缓慢公转
+    if activeStyles.wreath then
+        for i, p in ipairs(groups.wreath) do
+            local a = p.angle + elapsedTotal * p.speed
+            local x = math.cos(a) * p.radius
+            local y = p.centerY + math.sin(a) * p.radius
+            p.tex:SetPoint("CENTER", frame, "CENTER", x, y)
+            p.tex:SetAlpha(p.alpha + 0.18 * math.sin(elapsedTotal * 1.6 + i))
+            if p.tex.SetRotation then pcall(p.tex.SetRotation, p.tex, a + math.pi / 2) end
+        end
+    end
+
+    -- 厚土壁垒：六边形护盾框 + 中心柔光低频厚重呼吸
+    if activeStyles.shield then
+        local breathe = 0.5 + 0.5 * math.sin(elapsedTotal * 1.2)
+        local scale = 1.0 + 0.06 * breathe
+        for _, p in ipairs(groups.shield) do
+            p.tex:SetPoint("CENTER", frame, "CENTER",
+                p.baseX * scale, (p.baseY - HEX_CENTER_Y) * scale + HEX_CENTER_Y)
+            p.tex:SetAlpha(0.50 + 0.30 * breathe)
+        end
+        shieldGlow:SetScale(0.92 + 0.18 * breathe)
+        shieldGlow:SetAlpha(0.16 + 0.16 * breathe)
+    end
+
     -- 月牙本体与边缘星尘呼吸
     if moonActive then
         local pulse = 0.85 + 0.15 * math.sin(elapsedTotal * 2.0)
@@ -421,14 +530,29 @@ local function GetSpecIndex(classToken)
     return 1
 end
 
+-- 专精数量与两字简称（供流派页「特效预览」按钮显示与右键切换用）
+local function GetSpecCount(classToken)
+    if classToken == "DRUID" then return 4 end
+    return 3
+end
+
+local function GetSpecName(classToken, spec)
+    if classToken and spec then
+        local key = "FLAVOR_SPEC_" .. tostring(classToken) .. "_" .. tostring(spec)
+        local name = AP_L and AP_L[key]
+        if name and name ~= key then return name end
+    end
+    return (AP_L and AP_L["FLAVOR_SPEC_UNKNOWN"]) or "专精"
+end
+
 local function IsHeadUnlocked()
     return AP_Spotlight and AP_Spotlight.GetCoreLevel and AP_Spotlight.GetCoreLevel() >= 50
 end
 
-local function ShowHead(classToken, factionID)
+local function ShowHead(classToken, factionID, specOverride)
     classToken = classToken or CurrentClass()
     factionID = factionID or (AP_DB.flavor and AP_DB.flavor.currentFaction)
-    local spec = GetSpecIndex(classToken)
+    local spec = specOverride or GetSpecIndex(classToken)
     local style = (HEAD_STYLES[classToken] and HEAD_STYLES[classToken][spec]) or DEFAULT_HEAD
 
     local bodyTheme = AP_Aura and AP_Aura.GetTheme and AP_Aura.GetTheme(classToken, factionID)
@@ -439,7 +563,7 @@ local function ShowHead(classToken, factionID)
     frame:Show()
 end
 
-local function Trigger(classToken, factionID, preview, previewDuration, respectLock)
+local function Trigger(classToken, factionID, preview, previewDuration, respectLock, specOverride)
     EnsureDB()
     -- 实战不再由施放核心技能触发：战斗里核心技能冷却好了就会自动显示
     if not preview then return end
@@ -448,7 +572,7 @@ local function Trigger(classToken, factionID, preview, previewDuration, respectL
         return
     end
 
-    ShowHead(classToken, factionID)
+    ShowHead(classToken, factionID, specOverride)
     if C_Timer and C_Timer.After then
         local token = triggerToken
         C_Timer.After(previewDuration or 6, function()
@@ -558,6 +682,11 @@ end)
 
 AP_HeadAura = {
     Trigger = Trigger,
+    GetCurrentSpecIndex = function(classToken)
+        return GetSpecIndex(classToken or CurrentClass())
+    end,
+    GetSpecCount = GetSpecCount,
+    GetSpecName = GetSpecName,
     IsUnlocked = IsHeadUnlocked,
     IsEnabled = function()
         EnsureDB()

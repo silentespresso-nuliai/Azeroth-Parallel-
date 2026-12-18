@@ -277,12 +277,13 @@ local function CurrentClass()
     return AP_DB.flavor and AP_DB.flavor.currentClass
 end
 
-local function Trigger(classToken, factionID, preview, previewDuration, respectLock, skipHeadAura)
+local function Trigger(classToken, factionID, preview, previewDuration, respectLock, skipHeadAura, headSpec)
     -- 50 级头顶特效独立叠加，不覆盖 40 级环绕
     -- respectLock：试放时只展示当前等级已解锁的特效
     -- skipHeadAura：流派特效预览不带头顶特效（头顶特效只属于核心培养）
+    -- headSpec：预览时指定专精序号（流派页右键切换专精用）
     if not skipHeadAura and AP_HeadAura and AP_HeadAura.Trigger then
-        AP_HeadAura.Trigger(classToken, factionID, preview, previewDuration, respectLock)
+        AP_HeadAura.Trigger(classToken, factionID, preview, previewDuration, respectLock, headSpec)
     end
     EnsureDB()
     if not preview then
@@ -358,14 +359,17 @@ AP_Aura = {
         end
         if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
     end,
-    Preview = function(classToken, factionID, duration)
+    Preview = function(classToken, factionID, duration, headSpec)
         -- 流派预览同时展示 40 级施放特效与 50 级头顶特效（不再跳过头顶特效）
+        -- headSpec 可选：指定头顶特效的专精序号
         Trigger(
             classToken or CurrentClass(),
             factionID or (AP_DB.flavor and AP_DB.flavor.currentFaction),
             true,
             duration,
-            nil
+            nil,
+            nil,
+            headSpec
         )
     end,
 }
