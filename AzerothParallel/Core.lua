@@ -13,10 +13,12 @@
 --   这样补翻译期间也不会出现 nil 导致 SetText 报错。
 local function ApplyClientLocale()
     local clientLocale = (type(GetLocale) == "function" and GetLocale()) or "enUS"
-    -- 英文客户端用英文；其他客户端（含 zhCN / zhTW）一律用简体中文。
+    -- 英文客户端和台服繁体客户端（zhTW）用英文；其他客户端用简体中文。
+    -- zhTW 默认英文是为了避免繁体字库缺少简体字形、导致界面出现方块；
+    -- 以后如果制作 zhTW 繁体文本表，再改回中文。
     -- 客户端在 Lua 文件执行完之后才注入 SavedVariables，所以这里读不到
     -- 「玩家自选语言」的存档；详见引继.md 的语言说明。
-    local useEnglish = clientLocale:sub(1, 2) == "en"
+    local useEnglish = clientLocale:sub(1, 2) == "en" or clientLocale == "zhTW"
 
     AP_UseEnglish = useEnglish
     AP_LocaleCode = useEnglish and "enUS" or "zhCN"

@@ -1,7 +1,7 @@
 # 艾泽拉斯平行宇宙 (Azeroth Parallel)
 
 > 给 RP 角色的一本冒险日记。
-> 版本 1.0.0-beta.19 · 作者：怒里哀
+> 版本 1.0.0-beta.19.1 · 作者：怒里哀
 
 ---
 
@@ -21,48 +21,31 @@
 
 ---
 
-## 最近更新（1.0.0-beta.19）
+## 最近更新（1.0.0-beta.19.1）
 
-### 核心技能新规则 🎯
+### 热修
 
-- 核心技能改为角色 30 级并完成第三十年的「核心技能」解锁卡后开启；原第十五年解锁卡移到第三十年，第三十年的其他抉择仍会正常出现。
-- 灵魂武器相关年份（10、20、25、35 级）和核心解锁卡在升级时会直接弹出。
-- 30 级前，当前流派所有技能的熟练度会汇入「核心球池」，最多蓄满一半；第一次选定核心技能时，球池进度会转化为核心等级。
-- 核心技能候选改为每个职业三个专精共九个技能，九选一；尚未学会的技能会显示但需要学会后才能选择。
-- 核心等级改为独立熟练度：选定核心技能后，使用该技能可提升核心熟练度；点击「重修」可重新选择，重修后从核心 1 级重新练。选定核心后核心页移除球池并重新排版。
-- 命运抉择面板的「清空全部抉择」会同时让核心技能回到尚未选择的状态。
+- 台服繁体客户端（zhTW）现在默认使用英文界面，彻底避免简体文字在繁体字库下显示成方块的问题；中文客户端（zhCN 及其他非英文客户端）仍默认简体中文。
+- 修复战斗中光环监视的「施法推算规则」：内置规则补齐繁体技能名，台服客户端也能正确推算日月之蚀、野蛮咆哮、漩涡武器与奥术冲击。
+- 台服暂不显示简体中文界面；后续如制作繁体中文文本表会单独更新。
 
-### 英文客户端适配（测试中）🌍
+### 同时包含 1.0.0-beta.19 的全部内容
 
-- 核心技能选择、核心球池说明、核心培养页与相关提示新增英文文本。
-- 核心技能支持按技能 ID 与英文名识别；欢迎英文客户端玩家反馈技能识别与显示问题。
-
-### 注意
-
-- 为配合新规则，首次进入新版本时，旧的核心技能选择、核心熟练度、称谓典籍熟练度以及第 15 / 30 年的旧记录会重置，需要重新积累；其他命运抉择与流派进度保留。
+- 核心技能新规则、独立核心熟练度、九选一核心技能、30 级核心解锁，以及英文客户端适配测试等。
 
 ---
 
-### New Core Spell Rules 🎯
+### Hotfix
 
-- Core training now unlocks at level 30 after completing the Year 30 "Core Spell" unlock card; the old Year 15 card has moved to Year 30, and the other Year 30 choices still appear as usual.
-- Soul weapon milestone years (levels 10, 20, 25, 35) and the core unlock card now pop up immediately on level-up.
-- Before level 30, proficiency from all skills in your current path feeds the "Core Pool", up to half full; your first core spell choice converts the pool progress into core level.
-- Core spell candidates are now nine per class (three specializations × three spells), pick one of nine; unlearned spells are shown but can only be selected after learning them.
-- Core level now uses its own proficiency: casting your chosen core spell raises core proficiency; click "Retrain" to choose again, restarting from core level 1. After choosing a core spell, the pool is removed and the Core page is re-laid out.
-- Clearing all fate choices now also returns your core spell to the not-yet-chosen state.
+- Traditional Chinese clients (zhTW) now default to the English UI, avoiding missing-glyph boxes caused by Simplified Chinese text in the Traditional client font; zhCN and other non-English clients still default to Simplified Chinese.
+- Fixed the in-combat aura inference rules: built-in rules now include Traditional Chinese skill names so zhTW clients can correctly track Eclipse, Savage Roar, Maelstrom Weapon and Arcane Blast.
+- zhTW does not show the Simplified Chinese UI for now; a dedicated Traditional Chinese text table may be added in a future update.
 
-### English Client Support (Testing) 🌍
+### Also includes everything from 1.0.0-beta.19
 
-- Added English text for core spell selection, core pool explanations, the Core page and related prompts.
-- Core spells can now be recognized by spell ID and English name; feedback from English clients on spell detection and display is welcome.
-
-### Note
-
-- To match the new rules, the first launch after updating resets your old core spell choice, core proficiency, Codex proficiency and old Year 15 / 30 records; you will need to build them up again. Other fate choices and path progress are kept.
+- New core skill rules, independent core proficiency, nine-choice core spell selection, level 30 core unlock, and English-client compatibility testing.
 
 ---
-
 ## 安装
 
 1. 关闭游戏。
