@@ -33,7 +33,7 @@ AP_Locales.zhCN = {
     -- 未解锁书签的聊天提示
     -- --------------------------------------
     HINT_FLAVOR_LOCKED = "第五年（5 级）才能选择职业流派。",
-    HINT_CORE_LOCKED = "第十五年（15 级）才能开启核心培养。",
+    HINT_CORE_LOCKED = "第三十年（30 级）完成核心解锁卡后才能开启核心培养。",
 
     -- --------------------------------------
     -- 设定页左页：插件介绍
@@ -222,7 +222,7 @@ AP_Locales.zhCN = {
     EMOTE_STAT_ARMOR_DESC = "当前有效护甲。",
     EMOTE_STAT_DURA_DESC = "已装备物品的平均剩余耐久度。",
     EMOTE_MINI_CORE = "核心奥义：打开核心页",
-    EMOTE_MINI_CORE_LOCKED = "核心奥义：打开核心页（第十五年后）",
+    EMOTE_MINI_CORE_LOCKED = "核心奥义：打开核心页（第三十年后）",
     EMOTE_MINI_WEAPON = "灵魂武器：打开武器页",
     EMOTE_MINI_WEAPON_LOCKED = "灵魂武器：打开武器页（第十年后）",
     EMOTE_MINI_FACTION = "流派：打开职业流派页",
@@ -231,7 +231,7 @@ AP_Locales.zhCN = {
     EMOTE_MINI_EMOTES = "表情动作：打开 / 关闭下面的表情动作卡",
     EMOTE_MINI_MAIN = "主界面：打开 / 关闭 /AP 面板（默认设定页）",
     EMOTE_PRINT_WEAPON_LOCKED = "第十年得到旧武器后才能打开这一页。",
-    EMOTE_PRINT_CORE_LOCKED = "第十五年解锁核心技能后才能打开这一页。",
+    EMOTE_PRINT_CORE_LOCKED = "第三十年解锁核心技能后才能打开这一页。",
     EMOTE_SLASH_INVALID = "无法执行：%s。自定义栏只支持 /表情 类命令，例如 /moon、/dance。",
 
     -- --------------------------------------
@@ -412,8 +412,19 @@ AP_Locales.zhCN = {
     -- --------------------------------------
     -- 核心培养页（Spotlight）
     -- --------------------------------------
-    SPOT_CORE_CHOOSE_INTRO = "|cff8c261a选择一个核心技能长期培养|r\n|cff6b5a45熟练度越高，高光解锁的功能越多；数据与「称谓典籍」共用。|r",
-    SPOT_CORE_CHOOSE_EMPTY = "当前流派的词条里没有可培养的技能。",
+    SPOT_CORE_CHOOSE_INTRO = "|cff8c261a选择一个核心技能长期培养|r\n|cff6b5a45从本职业三个专精共九个候选里挑一个；未学会的技能要等学会后才能选。|r",
+    SPOT_CORE_CHOOSE_EMPTY = "当前职业还没有配置核心技能候选。",
+    SPOT_CORE_POOL_TITLE = "核心球池",
+    SPOT_CORE_POOL_CHARGE = "核心球池蓄力：%d%%",
+    SPOT_CORE_POOL_LOCKED = "到 30 级并完成第三十年核心解锁卡后，才能选择核心技能。",
+    SPOT_CORE_POOL_UNLOCKED = "从下面九个候选里选一个；球池蓄力会在第一次选择时转化为核心等级。",
+    SPOT_CORE_POOL_INTRO_TITLE = "核心球池说明",
+    SPOT_CORE_POOL_INTRO_TEXT = "30 级前，你在当前流派练出的所有技能熟练度都会汇入核心球池，最多蓄满一半。\n第一次选定核心技能时，球池进度会转化为核心等级；之后重修核心，这部分转化会清空，需要从核心 1 级重新练。\n球池不解锁核心技能，只有到 30 级并完成第三十年的核心解锁卡后才能挑选核心技能。",
+    SPOT_CORE_UNLEARNED_TAG = "（未学会）",
+    SPOT_CORE_CHANGE = "重修",
+    SPOT_CORE_CHANGE_CANCEL = "取消",
+    SPOT_CORE_CHANGE_TITLE = "重修核心技能",
+    SPOT_CORE_CHANGE_SAME = "这已经是当前的核心技能了。",
     SPOT_CORE_NAME = "核心技能",
     SPOT_CORE_LEVEL = "核心 Lv.%d / 60    熟练度 %d/%d",
     SPOT_CORE_DESC_EMPTY = "还没有对当前核心技能进行描述。",
@@ -426,7 +437,7 @@ AP_Locales.zhCN = {
     SPOT_CORE_ALIAS_SAVED = "已保存",
     SPOT_CORE_ALIAS_PRINT = "核心技能名字已保存：%s",
     SPOT_CORE_ALIAS_CLEARED = "（已清除）",
-    SPOT_CORE_RESET_CONFIRM = "确定重练「%s」吗？\n\n该技能的熟练度会全部清零，核心技能选择也会解除。",
+    SPOT_CORE_RESET_CONFIRM = "确定重修核心吗？\n\n当前核心技能的熟练度会清零，新核心从 1 级重新练；这个操作无法撤销。",
     SPOT_CORE_RESET = "重练",
     SPOT_CORE_CANCEL = "取消",
     SPOT_CORE_ENABLED = "已开启",
@@ -455,7 +466,7 @@ AP_Locales.zhCN = {
     SPOT_CORE_POS_RIGHT = "位置：右上",
     SPOT_CORE_RIGHT_TITLE = "核心技能与触发",
     SPOT_CORE_RIGHT_HINT = "|cff6b5a45左页选定核心技能后，只会响应那一个技能|r",
-    SPOT_CORE_LIST_CUSTOM = "|cff8c261a核心技能培养中|r\n\n只会响应这一个技能：\n|cff3a2414%s|r\n\n|cff6b5a45想换技能，请在左页点「×」重练。|r",
+    SPOT_CORE_LIST_CUSTOM = "|cff8c261a核心技能培养中|r\n\n只会响应这一个技能：\n|cff3a2414%s|r\n\n|cff6b5a45想换技能，请在左页点「重修」（会把核心熟练度清零重练）。|r",
     SPOT_CORE_LIST_EMPTY = "|cff6b5a45当前职业还没有配置高光技能。|r",
     SPOT_CORE_NEED_SELECT = "请先在「核心奥义」左页选择一个核心技能。",
     SPOT_CORE_PROF_VALUE = "「%s」熟练度：%d",
@@ -581,10 +592,10 @@ AP_Locales.zhCN = {
     FATE_WEAPON_TITLE = "灵魂武器",
     FATE_WEAPON_EMPTY = "尚未获得。\n\n当你走过第十年，它会在这里显现。",
     FATE_CORE_LOCK_TITLE = "尚未解锁",
-    FATE_CORE_LOCK_DESC = "第十五年，听见核心技能的回应后，这里才会开启。",
+    FATE_CORE_LOCK_DESC = "到 30 级并完成第三十年的核心解锁卡后，才能选择核心技能。\n在那之前，你在当前流派练出的技能熟练度会汇入核心球池。",
     FATE_WEAPON_ACCEPT = "收下",
     FATE_WEAPON_HOVER_TITLE = "灵魂武器",
-    FATE_WEAPON_HOVER_DESC = "你得到了一件顺手的旧武器。它在第十五年会第一次回应你。",
+    FATE_WEAPON_HOVER_DESC = "你得到了一件顺手的旧武器。它在第三十年会第一次回应你。",
     FATE_CORE_ACCEPT = "我明白了",
     FATE_CORE_HOVER_TITLE = "核心技能",
     FATE_CORE_HOVER_DESC = "旧武器第一次回应你，一个核心技能在你心中浮现。",

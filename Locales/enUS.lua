@@ -32,7 +32,7 @@ AP_Locales.enUS = {
     -- Chat hints for locked tabs
     -- --------------------------------------
     HINT_FLAVOR_LOCKED = "You can choose a class path from Year 5 (level 5).",
-    HINT_CORE_LOCKED = "Core training unlocks in Year 15 (level 15).",
+    HINT_CORE_LOCKED = "Core training unlocks at level 30 after the Year 30 core unlock card.",
 
     -- --------------------------------------
     -- Settings page, left page: introduction
@@ -221,7 +221,7 @@ AP_Locales.enUS = {
     EMOTE_STAT_ARMOR_DESC = "Current effective armor.",
     EMOTE_STAT_DURA_DESC = "Average remaining durability of equipped items.",
     EMOTE_MINI_CORE = "Core: open the core page",
-    EMOTE_MINI_CORE_LOCKED = "Core: open the core page (Year 15)",
+    EMOTE_MINI_CORE_LOCKED = "Core: open the core page (Year 30)",
     EMOTE_MINI_WEAPON = "Soul weapon: open the weapon page",
     EMOTE_MINI_WEAPON_LOCKED = "Soul weapon: open the weapon page (Year 10)",
     EMOTE_MINI_FACTION = "Path: open the class paths page",
@@ -230,7 +230,7 @@ AP_Locales.enUS = {
     EMOTE_MINI_EMOTES = "Emotes: show/hide the emote card below",
     EMOTE_MINI_MAIN = "Main window: open/close the /AP panel (Settings)",
     EMOTE_PRINT_WEAPON_LOCKED = "You can open this page after receiving the old weapon in Year 10.",
-    EMOTE_PRINT_CORE_LOCKED = "You can open this page after core training unlocks in Year 15.",
+    EMOTE_PRINT_CORE_LOCKED = "You can open this page after core training unlocks in Year 30.",
     EMOTE_SLASH_INVALID = "Cannot run: %s. Custom slots only support emote commands such as /moon or /dance.",
 
     -- --------------------------------------
@@ -411,8 +411,19 @@ AP_Locales.enUS = {
     -- --------------------------------------
     -- Core training page (Spotlight)
     -- --------------------------------------
-    SPOT_CORE_CHOOSE_INTRO = "|cff8c261aChoose one core spell to train|r\n|cff6b5a45The more proficiency you earn, the more effects unlock; data is shared with the Codex.|r",
-    SPOT_CORE_CHOOSE_EMPTY = "No trainable spells in this path's term list.",
+    SPOT_CORE_CHOOSE_INTRO = "|cff8c261aChoose one core spell to train|r\n|cff6b5a45Pick one of nine candidates from your class's three specializations; unlearned spells can be picked once learned.|r",
+    SPOT_CORE_CHOOSE_EMPTY = "No core spell candidates configured for this class.",
+    SPOT_CORE_POOL_TITLE = "Core Pool",
+    SPOT_CORE_POOL_CHARGE = "Core pool charge: %d%%",
+    SPOT_CORE_POOL_LOCKED = "Reach level 30 and complete the Year 30 core unlock card to choose a core spell.",
+    SPOT_CORE_POOL_UNLOCKED = "Choose one of the nine candidates below; the pool charge converts to core level on your first choice.",
+    SPOT_CORE_POOL_INTRO_TITLE = "About the Core Pool",
+    SPOT_CORE_POOL_INTRO_TEXT = "Before level 30, proficiency from all skills in your current path feeds the core pool, up to half full.\nYour first core spell choice converts the pool progress into core level; retraining the core later clears that conversion and starts again at core level 1.\nThe pool does not unlock core spells: you must reach level 30 and complete the Year 30 core unlock card first.",
+    SPOT_CORE_UNLEARNED_TAG = " (Not learned)",
+    SPOT_CORE_CHANGE = "Retrain",
+    SPOT_CORE_CHANGE_CANCEL = "Cancel",
+    SPOT_CORE_CHANGE_TITLE = "Retrain core spell",
+    SPOT_CORE_CHANGE_SAME = "That is already your core spell.",
     SPOT_CORE_NAME = "Core Spell",
     SPOT_CORE_LEVEL = "Core Lv.%d / 60    Proficiency %d/%d",
     SPOT_CORE_DESC_EMPTY = "No description for the current core spell yet.",
@@ -425,7 +436,7 @@ AP_Locales.enUS = {
     SPOT_CORE_ALIAS_SAVED = "Saved",
     SPOT_CORE_ALIAS_PRINT = "Core spell name saved: %s",
     SPOT_CORE_ALIAS_CLEARED = "(cleared)",
-    SPOT_CORE_RESET_CONFIRM = "Reset \"%s\"?\n\nAll proficiency for this spell will be cleared, and the core spell selection will be removed.",
+    SPOT_CORE_RESET_CONFIRM = "Retrain your core spell?\n\nYour current core proficiency will be cleared and the new core starts at level 1. This cannot be undone.",
     SPOT_CORE_RESET = "Reset",
     SPOT_CORE_CANCEL = "Cancel",
     SPOT_CORE_ENABLED = "On",
@@ -454,7 +465,7 @@ AP_Locales.enUS = {
     SPOT_CORE_POS_RIGHT = "Position: Top-right",
     SPOT_CORE_RIGHT_TITLE = "Core spell & trigger",
     SPOT_CORE_RIGHT_HINT = "|cff6b5a45Once a core spell is chosen on the left page, only that spell triggers|r",
-    SPOT_CORE_LIST_CUSTOM = "|cff8c261aCore spell in training|r\n\nOnly this spell will trigger:\n|cff3a2414%s|r\n\n|cff6b5a45To change it, click \"×\" on the left page to reset.|r",
+    SPOT_CORE_LIST_CUSTOM = "|cff8c261aCore spell in training|r\n\nOnly this spell will trigger:\n|cff3a2414%s|r\n\n|cff6b5a45To change it, click \"Retrain\" on the left page (core proficiency will reset).|r",
     SPOT_CORE_LIST_EMPTY = "|cff6b5a45No spotlight spells configured for this class yet.|r",
     SPOT_CORE_NEED_SELECT = "Choose a core spell on the Core page first.",
     SPOT_CORE_PROF_VALUE = "\"%s\" proficiency: %d",
@@ -580,10 +591,10 @@ AP_Locales.enUS = {
     FATE_WEAPON_TITLE = "Soul Weapon",
     FATE_WEAPON_EMPTY = "Not obtained yet.\n\nWalk through Year 10, and it will appear here.",
     FATE_CORE_LOCK_TITLE = "Not Unlocked",
-    FATE_CORE_LOCK_DESC = "It opens in Year 15, after you hear the core spell answer.",
+    FATE_CORE_LOCK_DESC = "Reach level 30 and complete the Year 30 core unlock card to choose a core spell.\nUntil then, proficiency from skills in your current path feeds the core pool.",
     FATE_WEAPON_ACCEPT = "Accept",
     FATE_WEAPON_HOVER_TITLE = "Soul Weapon",
-    FATE_WEAPON_HOVER_DESC = "You receive an old weapon suited to your path. It will answer you for the first time in Year 15.",
+    FATE_WEAPON_HOVER_DESC = "You receive an old weapon suited to your path. It will answer you for the first time in Year 30.",
     FATE_CORE_ACCEPT = "I Understand",
     FATE_CORE_HOVER_TITLE = "Core Spell",
     FATE_CORE_HOVER_DESC = "Your old weapon answers, and a core spell rises in your mind.",

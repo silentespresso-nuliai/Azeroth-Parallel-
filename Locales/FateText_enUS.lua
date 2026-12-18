@@ -93,7 +93,7 @@ AP_FateText.enUS = {
 
     weaponStories = {
         [10] = { "Soul Weapon", "You obtain an old weapon suited to your path; its true power will awaken later." },
-        [15] = { "Core Spell", "You hear the core spell answer for the first time." },
+        [30] = { "Core Spell", "You hear the core spell answer for the first time." },
         [20] = { "Weapon Encounter", "Your old weapon absorbed the will you left in it; main and secondary attributes feel smoother." },
         [25] = { "Weapon Encounter", "Green light rises from the blade, and all attributes improve." },
         [35] = { "Weapon Encounter", "The green light sinks into deep blue, and the weapon remembers more than you do." },

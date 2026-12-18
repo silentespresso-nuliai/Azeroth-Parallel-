@@ -33,16 +33,17 @@ local function EnsureDB()
         db.position = "TOPRIGHT"
     end
     -- 自定义大招：只存一个字符串，可以是技能名，也可以是技能 ID（纯数字）。
-    -- 留空 = 使用下面写好的默认职业表。
+    -- 新规则下和 coreSpell 保持同步，留空表示还没选核心技能。
     if type(db.customSpell) ~= "string" then db.customSpell = "" end
     -- 核心技能培养：选定的官方技能名 + 15 级后自定义的名字
     if type(db.coreSpell) ~= "string" then db.coreSpell = "" end
     if type(db.coreAlias) ~= "string" then db.coreAlias = "" end
     if type(db.coreDesc) ~= "string" then db.coreDesc = "" end
-    -- 老存档兼容：之前设过自定义大招的，直接当作核心技能继续培养
-    if db.coreSpell == "" and db.customSpell ~= "" then
-        db.coreSpell = db.customSpell
-    end
+    -- 核心技能独立熟练度（不再与称谓典籍共用 skillProf）
+    if type(db.coreProf) ~= "number" then db.coreProf = 0 end
+    if db.coreChosenOnce == nil then db.coreChosenOnce = false end
+    if type(db.coreSpec) ~= "string" then db.coreSpec = "" end
+    if type(db.coreSpellIDs) ~= "table" then db.coreSpellIDs = nil end
     -- 5 级喊话功能已整体删除，清掉旧存档里的残留字段
     db.coreChatEnabled = nil
     db.chatText = nil
@@ -57,12 +58,56 @@ end
 EnsureDB()
 
 -- ==========================================
--- 1. 数据层：哪些技能算“高光”
+-- 旧存档一次性重置（核心技能新规则）
 -- ==========================================
--- id     = 技能的 SpellID（以正式服为准，私服若改了 ID 会走下面的 official 名字兜底）
--- official = 官方技能名，用于 ID 对不上时按名字匹配
--- label  = 高光里显示的短名（“化身”比全名更适合大字）
--- sound  = "EPIC" 用史诗掉落音，不写就用升级音
+-- 做法：每个角色第一次用新版本登录时执行一次，之后靠 coreRulesVersion 跳过。
+-- 会清空：核心技能选择、核心熟练度/球池继承、称谓典籍 skillProf、旧核心解锁记录。
+-- 注意：只在 PLAYER_LOGIN 重新绑定角色存档之后调用（Core.lua 的 rebindFrame），
+--       避免在文件加载时绑到别的角色身上误删数据。
+local CORE_RULES_VERSION = 2
+local function MigrateCoreRules()
+    AP_DB = AP_DB or {}
+    AP_DB.spotlight = AP_DB.spotlight or {}
+    local db = AP_DB.spotlight
+    if db.coreRulesVersion == CORE_RULES_VERSION then return end
+    db.coreRulesVersion = CORE_RULES_VERSION
+
+    -- 1) 清空核心技能选择与培养数据
+    db.coreSpell = ""
+    db.customSpell = ""
+    db.coreSpellID = nil
+    db.coreSpellIDs = nil
+    db.coreAlias = ""
+    db.coreDesc = ""
+    db.coreSpec = ""
+    db.coreProf = 0
+    db.coreChosenOnce = false
+
+    -- 2) 称谓典籍熟练度也一起重来（用户要求：老存档全部按新规则重置）
+    AP_DB.flavor = AP_DB.flavor or {}
+    AP_DB.flavor.skillProf = {}
+
+    -- 3) 清空旧的第 15 年核心解锁记录、第 30 年记录，以及待补发的核心熟练度
+    AP_DB.fate = AP_DB.fate or {}
+    AP_DB.fate.coreCardDone = nil
+    AP_DB.fate.coreCardTime = nil
+    AP_DB.fate.pendingCoreProf = nil
+    AP_DB.fate.choices = AP_DB.fate.choices or {}
+    AP_DB.fate.choices[15] = nil
+    AP_DB.fate.choices[30] = nil
+end
+
+-- ==========================================
+-- 1. 数据层：核心技能候选池
+-- ==========================================
+-- 规则（2026 新规则）：
+--   * 角色 30 级并完成第三十年核心解锁卡后，才能从此处挑选核心技能。
+--   * 每个职业 3 个专精 × 3 个技能 = 9 个候选，玩家九选一（不按当前专精限制）。
+--   * 未学会的技能会显示但置灰，学会了才能选。
+-- 字段说明：
+--   official = 客户端中文官方名（Forever 服译名，按名字兜底匹配用）
+--   en       = 英文名（记录用）
+--   ids      = 该技能可能出现的 SpellID（含学习 ID / 施放 ID / 多形态 ID）
 -- ==========================================
 -- 立绘图片配置（可选）
 -- ==========================================
@@ -76,70 +121,180 @@ local PORTRAIT_IMAGES = {
     -- [50334]  = "Interface\\AddOns\\AzerothParallel\\Media\\Face3.tga",
 }
 
-local SPELL_DATA = {
-    DRUID = {
-        { id = 102560, official = "化身：艾露恩之眷", label = "化身", sound = "EPIC" },
-        { id = 102543, official = "化身：丛林之王", label = "化身", sound = "EPIC" },
-        { id = 102558, official = "化身：乌索克的守护者", label = "化身", sound = "EPIC" },
-        { id = 33891,  official = "化身：生命之树", label = "化身", sound = "EPIC" },
-        { id = 194223, official = "超凡之盟", label = "超凡之盟", sound = "EPIC" },
-        { id = 50334,  official = "狂暴", label = "狂暴", sound = "EPIC" },
-    },
+local CORE_CHOICES = {
     WARRIOR = {
-        { id = 1719,   official = "鲁莽", label = "鲁莽" },
-        { id = 107574, official = "天神下凡", label = "天神下凡" },
-        { id = 227847, official = "剑刃风暴", label = "剑刃风暴" },
+        { name = "武器", list = {
+            { official = "致死打击", en = "Mortal Strike",  ids = { 12294 } },
+            { official = "横扫攻击", en = "Sweeping Strikes", ids = { 12292 } },
+            { official = "斩杀",     en = "Execute",        ids = { 5308 } },
+        } },
+        { name = "狂怒", list = {
+            { official = "嗜血",     en = "Bloodthirst",    ids = { 23881 } },
+            { official = "旋风斩",   en = "Whirlwind",      ids = { 1680 } },
+            { official = "死亡之愿", en = "Death Wish",     ids = { 12328 } },
+        } },
+        { name = "防护", list = {
+            { official = "盾牌猛击", en = "Shield Slam",     ids = { 23922 } },
+            { official = "震荡猛击", en = "Concussion Blow", ids = { 12809 } },
+            { official = "雷霆一击", en = "Thunder Clap",    ids = { 6343 } },
+        } },
     },
     PALADIN = {
-        { id = 31884,  official = "复仇之怒", label = "复仇之怒", sound = "EPIC" },
-        { id = 105809, official = "神圣复仇者", label = "神圣复仇者" },
+        { name = "神圣", list = {
+            { official = "圣光守望", en = "Light's Vigil",   ids = { 1310911 } },
+            { official = "神圣震击", en = "Holy Shock",      ids = { 20473 } },
+            { official = "奉献",     en = "Consecration",    ids = { 26573 } },
+        } },
+        { name = "防护", list = {
+            { official = "神圣之盾", en = "Holy Shield",       ids = { 20925 } },
+            { official = "制裁之锤", en = "Hammer of Justice", ids = { 853 } },
+            { official = "神圣愤怒", en = "Holy Wrath",        ids = { 2812 } },
+        } },
+        { name = "惩戒", list = {
+            { official = "神圣打击", en = "Holy Strike",     ids = { 680 } },
+            { official = "忏悔",     en = "Repentance",      ids = { 20066 } },
+            { official = "愤怒之锤", en = "Hammer of Wrath", ids = { 24275 } },
+        } },
     },
     HUNTER = {
-        { id = 193530, official = "野性守护", label = "野性守护" },
-        { id = 19574,  official = "狂野怒火", label = "狂野怒火" },
-        { id = 266779, official = "协同进攻", label = "协同进攻" },
+        { name = "野兽控制", list = {
+            { official = "狂野怒火", en = "Bestial Wrath",  ids = { 19574 } },
+            { official = "胁迫",     en = "Intimidation",   ids = { 19577 } },
+            { official = "召唤雄鹰", en = "Summon Hawk",    ids = { 1293526 } },
+        } },
+        { name = "射击", list = {
+            { official = "狙击",     en = "Sniper Shot",  ids = { 1310687 } },
+            { official = "瞄准射击", en = "Aimed Shot",   ids = { 19434 } },
+            { official = "驱散射击", en = "Scatter Shot", ids = { 19503 } },
+        } },
+        { name = "生存", list = {
+            { official = "陆行鸟踢击", en = "Strider Kick",  ids = { 1317257 } },
+            { official = "反击",       en = "Counterattack", ids = { 19306 } },
+            { official = "猫鼬撕咬",   en = "Mongoose Bite", ids = { 1495 } },
+        } },
     },
     ROGUE = {
-        { id = 13750,  official = "冲动", label = "冲动" },
-        { id = 185313, official = "暗影之舞", label = "暗影之舞" },
+        { name = "刺杀", list = {
+            { official = "毁伤", en = "Mutilate",    ids = { 1329 } },
+            { official = "冷血", en = "Cold Blood",  ids = { 14177 } },
+            { official = "毒伤", en = "Envenom",     ids = { 399968 } },
+        } },
+        { name = "战斗", list = {
+            { official = "冲动",     en = "Adrenaline Rush", ids = { 13750 } },
+            { official = "剑刃乱舞", en = "Blade Flurry",    ids = { 13877 } },
+            { official = "肾击",     en = "Kidney Shot",     ids = { 408 } },
+        } },
+        { name = "敏锐", list = {
+            { official = "死亡印记", en = "Death Mark",  ids = { 1325756 } },
+            { official = "出血",     en = "Hemorrhage",  ids = { 16511 } },
+            { official = "伺机待发", en = "Preparation", ids = { 14185 } },
+        } },
     },
     PRIEST = {
-        { id = 10060,  official = "能量灌注", label = "能量灌注", sound = "EPIC" },
-        { id = 200183, official = "神圣化身", label = "神圣化身" },
-        { id = 194249, official = "虚空形态", label = "虚空形态" },
+        { name = "戒律", list = {
+            { official = "能量灌注",   en = "Power Infusion",     ids = { 10060 } },
+            { official = "苦修",       en = "Penance",            ids = { 402174 } },
+            { official = "真言术：盾", en = "Power Word: Shield", ids = { 17 } },
+        } },
+        { name = "神圣", list = {
+            { official = "愈合祷言", en = "Prayer of Mending", ids = { 401859 } },
+            { official = "神圣新星", en = "Holy Nova",         ids = { 15237 } },
+            { official = "神圣之火", en = "Holy Fire",         ids = { 14914 } },
+        } },
+        { name = "暗影", list = {
+            { official = "心灵震爆",   en = "Mind Blast",         ids = { 8092 } },
+            { official = "暗言术：灭", en = "Shadow Word: Death", ids = { 402833 } },
+            { official = "噬灵疫病",   en = "Devouring Plague",   ids = { 2944 } },
+        } },
     },
     SHAMAN = {
-        { id = 114050, official = "升腾", label = "升腾", sound = "EPIC" },
-        { id = 114051, official = "升腾", label = "升腾", sound = "EPIC" },
-        { id = 114052, official = "升腾", label = "升腾", sound = "EPIC" },
-        { id = 2825,   official = "嗜血", label = "嗜血", sound = "EPIC" },
-        { id = 32182,  official = "英勇", label = "英勇", sound = "EPIC" },
+        { name = "元素", list = {
+            { official = "闪电链",   en = "Chain Lightning",   ids = { 421 } },
+            { official = "地震术",   en = "Earth Shock",       ids = { 8042 } },
+            { official = "元素掌握", en = "Elemental Mastery", ids = { 16166 } },
+        } },
+        { name = "增强", list = {
+            { official = "先知之怒", en = "Rage of the Farseer", ids = { 425336 } },
+            { official = "风暴打击", en = "Stormstrike",         ids = { 17364 } },
+            { official = "火焰新星", en = "Fire Nova",           ids = { 1535 } },
+        } },
+        { name = "恢复", list = {
+            { official = "激流",         en = "Riptide",          ids = { 408521 } },
+            { official = "自然迅捷",     en = "Nature's Swiftness", ids = { 16188 } },
+            { official = "法力之潮图腾", en = "Mana Tide Totem",  ids = { 16190 } },
+        } },
     },
     MAGE = {
-        { id = 190319, official = "燃烧", label = "燃烧", sound = "EPIC" },
-        { id = 12042,  official = "奥术强化", label = "奥术强化" },
-        { id = 12472,  official = "冰霜血脉", label = "冰霜血脉" },
+        { name = "奥术", list = {
+            { official = "奥术强化", en = "Arcane Power",    ids = { 12042 } },
+            { official = "奥术冲击", en = "Arcane Blast",    ids = { 400573 } },
+            { official = "气定神闲", en = "Presence of Mind", ids = { 12043 } },
+        } },
+        { name = "火焰", list = {
+            { official = "燃烧",     en = "Combustion",    ids = { 11129 } },
+            { official = "冲击波",   en = "Blast Wave",    ids = { 11113 } },
+            { official = "霜火之箭", en = "Frostfire Bolt", ids = { 1237312 } },
+        } },
+        { name = "冰霜", list = {
+            { official = "寒冰护体", en = "Ice Barrier", ids = { 11426 } },
+            { official = "冰枪术",   en = "Ice Lance",   ids = { 400640 } },
+            { official = "寒冰屏障", en = "Ice Block",   ids = { 11958 } },
+        } },
     },
     WARLOCK = {
-        { id = 265187, official = "召唤恶魔暴君", label = "恶魔暴君", sound = "EPIC" },
-        { id = 1122,   official = "召唤地狱火", label = "地狱火", sound = "EPIC" },
-        { id = 113858, official = "黑暗灵魂：动荡", label = "黑暗灵魂" },
-        { id = 113860, official = "黑暗灵魂：哀难", label = "黑暗灵魂" },
-        { id = 113861, official = "黑暗灵魂：学识", label = "黑暗灵魂" },
+        { name = "痛苦", list = {
+            { official = "折磨",     en = "Wrack",       ids = { 1316697 } },
+            { official = "生命虹吸", en = "Siphon Life", ids = { 18265 } },
+            { official = "死亡缠绕", en = "Death Coil",  ids = { 6789 } },
+        } },
+        { name = "恶魔学识", list = {
+            { official = "恶魔支配", en = "Fel Domination",   ids = { 18708 } },
+            { official = "地狱烈焰", en = "Hellfire",         ids = { 1949 } },
+            { official = "放逐术",   en = "Banish",           ids = { 710 } },
+        } },
+        { name = "毁灭", list = {
+            { official = "烧尽",     en = "Incinerate",  ids = { 412758 } },
+            { official = "燃烧",     en = "Conflagrate", ids = { 17962 } },
+            { official = "暗影灼烧", en = "Shadowburn",  ids = { 17877 } },
+        } },
+    },
+    DRUID = {
+        { name = "平衡", list = {
+            { official = "星火术", en = "Starfire",     ids = { 2912 } },
+            { official = "虫群",   en = "Insect Swarm", ids = { 5570 } },
+            { official = "飓风",   en = "Hurricane",    ids = { 16914 } },
+        } },
+        { name = "野性战斗", list = {
+            { official = "原始撕咬", en = "Primal Bite",   ids = { 1238073 } },
+            { official = "变形之力", en = "Shifting Power", ids = { 1322605 } },
+            { official = "裂伤",     en = "Mangle",        ids = { 409828 } },
+        } },
+        { name = "恢复", list = {
+            { official = "野性成长", en = "Wild Growth", ids = { 1238215 } },
+            { official = "迅捷治愈", en = "Swiftmend",   ids = { 18562 } },
+            { official = "宁静",     en = "Tranquility", ids = { 740 } },
+        } },
     },
 }
 
--- 把上面的人类可读表，编译成两张查询表：
---   BY_ID[职业][技能ID]   → 条目
---   BY_NAME[职业][官方名] → 条目（私服改 ID 时的兜底）
-local BY_ID, BY_NAME = {}, {}
-for classToken, list in pairs(SPELL_DATA) do
-    BY_ID[classToken] = {}
-    BY_NAME[classToken] = {}
-    for _, info in ipairs(list) do
-        BY_ID[classToken][info.id] = info
-        if info.official then BY_NAME[classToken][info.official] = info end
+-- 编译成按职业查询的表：CORE_ENTRY_BY_CLASS[职业][官方名] → 条目
+local CORE_ENTRY_BY_CLASS = {}
+for classToken, specs in pairs(CORE_CHOICES) do
+    local map = {}
+    for _, spec in ipairs(specs) do
+        for _, entry in ipairs(spec.list) do
+            entry.spec = spec.name
+            entry.id = entry.ids and entry.ids[1]
+            map[entry.official] = entry
+        end
     end
+    CORE_ENTRY_BY_CLASS[classToken] = map
+end
+
+local function FindCoreEntry(official, classToken)
+    if type(official) ~= "string" or official == "" then return nil end
+    local map = classToken and CORE_ENTRY_BY_CLASS[classToken]
+    return map and map[official] or nil
 end
 
 -- 广播接收端只认这些职业 token，防止有人伪造奇怪的值
@@ -217,23 +372,28 @@ local function GetCoreSpellName()
     return value
 end
 
--- 培养等级：每 6 点熟练度升 1 级，1 级起步。
+-- 培养等级：每 6 点核心熟练度升 1 级，1 级起步。
 -- 50 级前保持原来的节奏；满熟练度 300 点时额外解锁 60 级「核心高光特写」。
 local MAX_CORE_LEVEL = 60
+-- 核心球池蓄力曲线的常数 K：fill = 0.5 × S / (S + K)。
+-- S = 当前流派所有非天赋词条的熟练度之和。
+-- K 越大蓄得越慢；30 级时大多数人约 1/4 球池，50 级左右接近但不到一半。
+-- 如果实测整体偏快或偏慢，直接改这个数即可。
+local CORE_POOL_K = 1000
 
--- 调试身份（/AP admin）开关：存在 AP_DB.fate.admin 里，按角色隔离
+-- 调试身份（/AP nuliai）开关：存在 AP_DB.fate.nuliai 里，按角色隔离
 local function IsAdminMode()
-    return AP_DB and AP_DB.fate and AP_DB.fate.admin and true or false
+    return AP_DB and AP_DB.fate and AP_DB.fate.nuliai and true or false
 end
 
--- 熟练度数据与「称谓典籍」共用 AP_DB.flavor.skillProf，不另存一份。
+-- 核心熟练度单独记在 AP_DB.spotlight.coreProf，不再与称谓典籍共用 skillProf。
+-- 这样换核心清零时不会影响称谓典籍里的技能熟练度。
 local function GetCoreLevel()
     local official = GetCoreSpellName()
     if not official then return 0 end
     -- admin 调试身份下所有流派一律视为满级，直接解锁全部高光、特效与特写
     if IsAdminMode() then return MAX_CORE_LEVEL end
-    local prof = AP_DB.flavor and AP_DB.flavor.skillProf
-    local points = (prof and prof[official]) or 0
+    local points = tonumber(AP_DB.spotlight.coreProf) or 0
     if points >= 300 then return MAX_CORE_LEVEL end
     return math.min(50, math.floor(points / 6) + 1)
 end
@@ -241,8 +401,40 @@ end
 local function GetCorePoints()
     local official = GetCoreSpellName()
     if not official then return 0 end
-    local prof = AP_DB.flavor and AP_DB.flavor.skillProf
-    return (prof and prof[official]) or 0
+    return math.max(0, tonumber(AP_DB.spotlight.coreProf) or 0)
+end
+
+-- 核心球池（30 级前/未选核心时显示）：
+-- 当前流派术语表里所有非天赋词条的熟练度之和 S，按 fill = 0.5 × S / (S + K) 蓄力。
+-- 返回的比值范围 0 ~ 0.5（最多球池的一半）。
+local function GetCorePoolTotal()
+    -- 这里在 CurrentClass() 定义之前，直接自己取一次职业 token，避免拿到未定义的全局
+    local classToken
+    local okC, _, token = pcall(UnitClass, "player")
+    if okC and token then
+        classToken = token
+    else
+        classToken = AP_DB and AP_DB.flavor and AP_DB.flavor.currentClass
+    end
+    local factionID = AP_DB and AP_DB.flavor and AP_DB.flavor.currentFaction
+    local prof = AP_DB and AP_DB.flavor and AP_DB.flavor.skillProf
+    if not prof or not classToken or not factionID then return 0 end
+    if not (AP_FlavorManager and type(AP_FlavorManager.GetTermList) == "function") then return 0 end
+    local ok, terms = pcall(AP_FlavorManager.GetTermList, classToken, factionID)
+    if not ok or type(terms) ~= "table" then return 0 end
+    local total = 0
+    for _, term in ipairs(terms) do
+        if term.category ~= "天赋" and term.official then
+            total = total + (tonumber(prof[term.official]) or 0)
+        end
+    end
+    return total
+end
+
+local function GetCorePoolRatio()
+    local total = GetCorePoolTotal()
+    if total <= 0 then return 0 end
+    return 0.5 * total / (total + CORE_POOL_K)
 end
 
 -- 事件里仍沿用旧名字，内部统一走核心技能
@@ -423,6 +615,43 @@ local function ClearAliasCache()
     end
 end
 
+-- 选定 / 更换核心技能的唯一写入入口：保证换核心一步完成，
+-- 不会出现“旧核心已经删掉、新核心还没选”的空状态。
+-- isChange = true 表示玩家已有核心，正在换核心：核心熟练度清零，从 1 级重头练。
+local function SelectCoreEntry(entry, isChange)
+    if not entry then return false end
+    EnsureDB()
+    local db = AP_DB.spotlight
+    if isChange then
+        db.coreProf = 0
+    else
+        -- 第一次选择：把当前球池蓄力转化（继承）为核心熟练度。
+        -- 球池比例 0~0.5 对应核心等级 0~30 级；30 级约 174 点熟练度。
+        local carryLevel = math.floor(GetCorePoolRatio() * MAX_CORE_LEVEL)
+        local points = 0
+        if carryLevel >= 2 then
+            points = (carryLevel - 1) * 6
+        end
+        -- 第 20 年武器奇遇在 30 级前给的核心 +1 会先暂存在 pendingCoreProf，第一次选核心时补发
+        local pending = tonumber(AP_DB.fate and AP_DB.fate.pendingCoreProf) or 0
+        if pending > 0 then
+            points = points + pending
+            if AP_DB.fate then AP_DB.fate.pendingCoreProf = nil end
+        end
+        db.coreProf = points
+        db.coreChosenOnce = true
+    end
+    db.coreSpell = entry.official
+    db.customSpell = entry.official
+    db.coreSpellID = entry.id
+    db.coreSpellIDs = entry.ids
+    db.coreSpec = entry.spec or ""
+    db.coreAlias = ""
+    db.coreDesc = ""
+    ClearAliasCache()
+    return true
+end
+
 local function HexCode(color)
     local function part(v)
         return math.floor(math.max(0, math.min(1, v or 0)) * 255 + 0.5)
@@ -553,7 +782,7 @@ ApplyPosition()
 -- ==========================================
 -- 显示在自己的高光窗口固定位置（右上/左上，跟随「位置」按钮切换），
 -- 不再放在屏幕正上方。先播完奥义动画，再接着出 20 级高光面板。
--- 只在核心等级达到 60 级（或 /AP admin 调试身份、试放）时出现。
+-- 只在核心等级达到 60 级（或 /AP nuliai 调试身份、试放）时出现。
 -- 图片按职业 token 配置，统一放在 Media\spotlight\Spotlight-<职业名>.blp。
 -- 统一规格：画布 1024²，BLP2（DXT5 + mipmap），约 1.3MB 一张；
 -- 例外：术士保留 2048×1024 画布（约 2.7MB），因为横屏画面缩到 1024² 后看起来偏糊。
@@ -1432,7 +1661,7 @@ local SAME_COMBAT_GRACE = 15
 -- 本地触发间隔由玩家在右页「释放间隔」调整（1~10 分钟）
 local lastTriggerAt = 0
 
--- 调试日志：默认关闭。游戏里输入 /AP spotlog 可开关。
+-- 调试日志：默认关闭。
 -- 用来确认“到底有没有收到施法事件、事件里的技能 ID 和名字是什么”。
 local debugEnabled = false
 local function DebugPrint(text)
@@ -1555,62 +1784,48 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
             tostring(classToken)))
     end
 
-    if custom then
-        -- ===== 自定义模式：只认玩家自己设置的那一个大招 =====
-        -- 输入纯数字按 SpellID 匹配；输入文字按官方技能名匹配。
-        -- 文字匹配允许“包含”：比如填“化身”，可以命中“化身：艾露恩之眷”。
-        local officialName = eventName or FetchSpellName(spellID)
-        local customID = tonumber(custom)
-        local matched = false
-        if customID then
-            matched = (spellID ~= nil and spellID == customID)
-        elseif officialName then
-            matched = (officialName == custom) or (officialName:find(custom, 1, true) ~= nil)
-        end
-        if not matched then
-            if debugEnabled then
-                DebugPrint(string.format(AP_L["DEBUG_SPOT_CUSTOM_MISS"],
-                    custom, tostring(officialName)))
-            end
-            return
-        end
-
-        -- 大字优先显示官方技能名；如果用户只填了 ID，就去查一次名字
-        local label = custom
-        if customID then label = FetchSpellName(customID) or custom end
-        info = { label = label, official = officialName, id = spellID or customID, sound = "EPIC" }
-        -- 记下真实 spellID，之后图标可以直接取这个技能的原图标
-        if spellID and type(spellID) == "number" then
-            AP_DB.spotlight.coreSpellID = spellID
-            -- 第一次施放会补上 ID；如果面板开着，顺手刷新球池里的图标
-            local panel4 = AP_Panels and AP_Panels[4]
-            if panel4 and panel4.LeftPage and panel4.LeftPage:IsVisible()
-                and AP_Spotlight and AP_Spotlight.RefreshCoreUI then
-                AP_Spotlight.RefreshCoreUI()
-            end
-        end
-    else
-        -- ===== 默认模式：按职业表匹配 =====
-        -- 先按 SpellID 查；查不到再按官方技能名查（兼容私服改 ID）
-        if spellID then
-            local ok, found = pcall(function() return BY_ID[classToken] and BY_ID[classToken][spellID] end)
-            if ok then info = found end
-        end
-        if not info then
-            local spellName = eventName or FetchSpellName(spellID)
-            if spellName then
-                local ok, found = pcall(function() return BY_NAME[classToken] and BY_NAME[classToken][spellName] end)
-                if ok then info = found end
-            end
-        end
-    end
-    if not info then
+    -- ===== 新规则：必须先选定核心技能；没选就不触发任何高光 =====
+    -- （30 级前球池蓄力阶段不会弹出高光，旧的默认职业表已停用）
+    if not custom then
         if debugEnabled then
             DebugPrint(string.format(AP_L["DEBUG_SPOT_DEFAULT_MISS"],
-            tostring(classToken), tostring(spellID)))
+                tostring(classToken), tostring(spellID)))
         end
         return
     end
+
+    -- 只认玩家选定的那一个核心技能：优先按候选表里的 ID 命中，
+    -- 中文客户端再用技能名兜底（覆盖多等级技能名相同但 ID 不同的情况）。
+    local entry = FindCoreEntry(custom, classToken)
+    local officialName = eventName or FetchSpellName(spellID)
+    local matched = false
+    if spellID and entry and entry.ids then
+        for _, id in ipairs(entry.ids) do
+            if id == spellID then matched = true; break end
+        end
+    end
+    if not matched and spellID and type(AP_DB.spotlight.coreSpellIDs) == "table" then
+        for _, id in ipairs(AP_DB.spotlight.coreSpellIDs) do
+            if id == spellID then matched = true; break end
+        end
+    end
+    local customID = tonumber(custom)
+    if not matched and customID and spellID and spellID == customID then matched = true end
+    if not matched and officialName then
+        matched = (officialName == custom) or (officialName:find(custom, 1, true) ~= nil)
+            or (entry and entry.en and officialName == entry.en)
+    end
+    if not matched then
+        if debugEnabled then
+            DebugPrint(string.format(AP_L["DEBUG_SPOT_CUSTOM_MISS"],
+                custom, tostring(officialName)))
+        end
+        return
+    end
+
+    local displaySpellID = (entry and entry.id) or spellID or customID
+    local label = FetchSpellName(spellID or displaySpellID) or custom
+    info = { label = label, official = custom, id = spellID or displaySpellID, sound = "EPIC" }
 
     local inCombat = InCombatLockdown()
 
@@ -1700,6 +1915,10 @@ local RefreshSkillList = function() end
 local RefreshCoreUI -- 核心技能培养视图的刷新函数，UI 块里赋值
 local previewBtn, posBtn
 
+-- 整个核心页 UI 构建包进立即执行函数：
+-- Lua 5.1 顶层主函数最多 200 个 local，UI 里大量临时 local 留在顶层会触发
+-- "main function has more than 200 local variables"。
+;(function()
 local panel = AP_Panels and AP_Panels[4]
 if panel and panel.LeftPage and panel.RightPage then
     local left, right = panel.LeftPage, panel.RightPage
@@ -1725,10 +1944,15 @@ if panel and panel.LeftPage and panel.RightPage then
     chooseIntro:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
     chooseIntro:SetText(AP_L["SPOT_CORE_CHOOSE_INTRO"])
 
+    -- 是否处于「换核心」选择状态：此时旧核心还完整保留，直到选中新核心才一次性切换
+    local choosingChange = false
+    -- 这两个函数在下面才真正赋值；这里先声明，方便按钮回调引用
+    local FillChooseList, OpenChangeCore
+
     local chooseScroll = CreateFrame("ScrollFrame", nil, chooseFrame, "UIPanelScrollFrameTemplate")
-    -- 英文说明比中文长，会折成两行；列表从 -150 开始，避免第二行被第一个技能按钮压住
-    chooseScroll:SetPoint("TOPLEFT", chooseFrame, "TOPLEFT", 30, -150)
-    chooseScroll:SetSize(340, 340)
+    -- 上方留给说明文字 + 球池蓄力显示；列表放在它们下面
+    chooseScroll:SetPoint("TOPLEFT", chooseFrame, "TOPLEFT", 30, -352)
+    chooseScroll:SetSize(340, 140)
     local chooseChild = CreateFrame("Frame", nil, chooseScroll)
     chooseChild:SetWidth(320)
     chooseChild:SetHeight(1)
@@ -1741,15 +1965,7 @@ if panel and panel.LeftPage and panel.RightPage then
     chooseEmpty:SetText(AP_L["SPOT_CORE_CHOOSE_EMPTY"])
     chooseEmpty:Hide()
 
-    -- 核心技能候选过滤：去掉 1 级初始技能、被动/buff、种族技能。
-    -- 技能书扫描失败时只按 STARTER_SPELLS 名单兜底。
-    local STARTER_SPELLS = {
-        ["月火术"] = true, ["愤怒"] = true, ["治疗之触"] = true,
-        ["野性印记"] = true, ["回春术"] = true, ["树皮术"] = true,
-        ["纠缠根须"] = true, ["精灵之火"] = true,
-        ["熊形态"] = true, ["猎豹形态"] = true, ["旅行形态"] = true,
-    }
-
+    -- 扫描当前客户端法术书：用于判断候选技能是否已经学会。
     local function BuildSpellBookInfoMap()
         local map = {}
 
@@ -1794,6 +2010,30 @@ if panel and panel.LeftPage and panel.RightPage then
             end
         end
 
+        -- 1.5) 旧内核（1.12 / 3.3.5 等）的法术书：按页扫描每一条已学会的技能
+        if not (C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines) then
+            local getNumTabs = rawget(_G, "GetNumSpellTabs")
+            local getTabInfo = rawget(_G, "GetSpellTabInfo")
+            local getItemName = rawget(_G, "GetSpellBookItemName")
+            if type(getNumTabs) == "function" and type(getTabInfo) == "function"
+                and type(getItemName) == "function" then
+                local okTabs, tabCount = pcall(getNumTabs)
+                if okTabs and type(tabCount) == "number" then
+                    for tab = 1, tabCount do
+                        local okTab, _, _, offset, numSpells = pcall(getTabInfo, tab)
+                        if okTab and type(offset) == "number" and type(numSpells) == "number" then
+                            for j = offset + 1, offset + numSpells do
+                                local okName, name, _, spellID = pcall(getItemName, j, "spell")
+                                if okName and type(name) == "string" and name ~= "" and not map[name] then
+                                    map[name] = { spellID = type(spellID) == "number" and spellID or 0 }
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
         -- 2) 旧版天赋树：补上法术书里没有的天赋技能
         if type(GetNumTalentTabs) == "function" and type(GetTalentInfo) == "function" then
             local okTabs, tabCount = pcall(GetNumTalentTabs)
@@ -1813,19 +2053,33 @@ if panel and panel.LeftPage and panel.RightPage then
         return map
     end
 
-    -- 按技能名反查 spellID：旧客户端 GetSpellInfo 的第 7 个返回值就是 ID。
-    -- 重选技能时按钮上可能没有 ID，用它补上，避免高光触发时缺少识别信息。
-    local function TrySpellIDByName(name)
-        if type(name) ~= "string" or name == "" then return nil end
-        if type(GetSpellInfo) == "function" then
-            local ok, _, _, _, _, _, _, spellID = pcall(GetSpellInfo, name)
-            if ok and type(spellID) == "number" then return spellID end
+    -- 判断候选技能是否已学会：优先看它是否出现在法术书扫描结果里，
+    -- 再退回到客户端的 IsPlayerSpell / IsSpellKnown 逐个 ID 查询。
+    local function IsCoreEntryLearned(entry, spellInfo)
+        if not entry then return false end
+        local info = spellInfo and spellInfo[entry.official]
+        if info and info.spellID then return true end
+        if entry.ids then
+            for _, id in ipairs(entry.ids) do
+                if type(IsPlayerSpell) == "function" then
+                    local ok, learned = pcall(IsPlayerSpell, id)
+                    if ok and learned then return true end
+                end
+                if C_SpellBook and C_SpellBook.IsSpellKnown then
+                    local ok, learned = pcall(C_SpellBook.IsSpellKnown, id)
+                    if ok and learned then return true end
+                end
+                if type(IsSpellKnown) == "function" then
+                    local ok, learned = pcall(IsSpellKnown, id)
+                    if ok and learned then return true end
+                end
+            end
         end
-        return nil
+        return false
     end
 
     local chooseButtons = {}
-    for i = 1, 24 do
+    for i = 1, 9 do
         local btn = CreateFrame("Button", nil, chooseChild, "UIPanelButtonTemplate")
         btn:SetSize(320, 30)
         btn:SetPoint("TOPLEFT", 0, -(i - 1) * 34)
@@ -1834,29 +2088,53 @@ if panel and panel.LeftPage and panel.RightPage then
             fs:SetFont(fs:GetFont(), 12, "")
         end
         btn:SetScript("OnClick", function(self)
-            local term = self.term
-            if not term then return end
-            EnsureDB()
-            AP_DB.spotlight.coreSpell = term.official
-            AP_DB.spotlight.customSpell = term.official
-            AP_DB.spotlight.coreSpellID = self.spellID
-            AP_DB.spotlight.coreAlias = ""
-            ClearAliasCache()
-            RefreshCoreUI()
+            local entry = self.coreEntry
+            if not entry or not self.learned then return end
+            local currentOfficial = GetCoreSpellName()
+            if choosingChange then
+                -- 换核心：同一个技能直接忽略，保持旧核心不动
+                if currentOfficial and entry.official == currentOfficial then
+                    print("|cffffd700[AP]|r " .. AP_L["SPOT_CORE_CHANGE_SAME"])
+                    return
+                end
+                -- 一次性完成切换：旧核心直接换成新核心，核心熟练度清零
+                SelectCoreEntry(entry, true)
+                choosingChange = false
+                RefreshCoreUI()
+            else
+                SelectCoreEntry(entry, false)
+                RefreshCoreUI()
+            end
         end)
         chooseButtons[i] = btn
     end
 
+    -- 换核心时的「取消」按钮：不选就保持原核心，不会出现空状态
+    local chooseCancelBtn = CreateFrame("Button", nil, chooseFrame, "UIPanelButtonTemplate")
+    chooseCancelBtn:SetSize(120, 28)
+    chooseCancelBtn:SetPoint("BOTTOM", chooseFrame, "BOTTOM", 0, 12)
+    chooseCancelBtn:SetFrameLevel(chooseFrame:GetFrameLevel() + 5)
+    chooseCancelBtn:SetText(AP_L["SPOT_CORE_CHANGE_CANCEL"])
+    chooseCancelBtn:Hide()
+    chooseCancelBtn:SetScript("OnClick", function()
+        choosingChange = false
+        RefreshCoreUI()
+    end)
+
     -- ---------- 已选：核心技能名 ----------
     local coreName = coreFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    coreName:SetPoint("TOP", coreFrame, "TOP", 0, -50)
-    coreName:SetWidth(260)   -- 右侧留给 × 按钮
+    coreName:SetPoint("TOP", coreFrame, "TOP", 0, -44)
+    coreName:SetWidth(210)   -- 右侧留给「换核心」按钮
     coreName:SetJustifyH("CENTER")
     coreName:SetFont(coreName:GetFont(), 28, "OUTLINE")
     coreName:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
     coreName:SetText(AP_L["SPOT_CORE_NAME"])
 
-    -- ---------- 球池：满溢程度 = 核心等级 ----------
+    -- ---------- 核心球池 ----------
+    -- 新规则：球池只用于「解锁前 / 解锁但还没选核心」的蓄力显示；
+    -- 选定核心技能后球池废弃不再显示。
+    -- 球池挂在左页上而不是 coreFrame 下，并且抬高显示层级，
+    -- 这样锁层（Fate.lua，比整页高 +35 层）盖下来时球池仍然露在最上面。
     -- 旧客户端没有圆形遮罩，所以把球拆成 64 条横条：
     -- 每条按圆的弦长算宽度，拼起来就是一个圆。
     -- 液面以上是深色玻璃，液面以下是职业色液体。
@@ -1866,9 +2144,20 @@ if panel and panel.LeftPage and panel.RightPage then
     local ORB_BAR_H = (ORB_R * 2) / ORB_BARS
     local ORB_DIAMETER = ORB_R * 2
 
-    local orbFrame = CreateFrame("Frame", nil, coreFrame)
+    local orbFrame = CreateFrame("Frame", nil, left)
     orbFrame:SetSize(ORB_DIAMETER + 30, ORB_DIAMETER + 16)
-    orbFrame:SetPoint("TOP", coreFrame, "TOP", 0, -172)
+    orbFrame:SetPoint("TOP", left, "TOP", 0, -140)
+    orbFrame:SetFrameLevel(panel:GetFrameLevel() + 40)
+
+    -- 球池下方文字：显示蓄力百分比 + 解锁/选择提示
+    local poolText = orbFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    poolText:SetPoint("TOP", orbFrame, "TOP", 0, -144)
+    poolText:SetWidth(340)
+    poolText:SetJustifyH("CENTER")
+    poolText:SetSpacing(3)
+    poolText:SetFont(poolText:GetFont(), 13, "")
+    poolText:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
+    poolText:SetText("")
 
     -- 球底阴影：两条半透明黑条，让球看起来是“放在”书页上的
     local orbShadowWide = orbFrame:CreateTexture(nil, "BACKGROUND")
@@ -1926,24 +2215,21 @@ if panel and panel.LeftPage and panel.RightPage then
         end
     end
 
+    -- 「换核心」按钮：点了进入九选一界面；选完新核心才一次性切换，取消则原核心不动
     local coreResetBtn = CreateFrame("Button", nil, coreFrame, "UIPanelButtonTemplate")
-    coreResetBtn:SetSize(22, 20)
-    -- 和描述框右侧的「改」排在同一条竖线上（右边缘都贴 x = 370）
-    coreResetBtn:SetPoint("TOPRIGHT", coreFrame, "TOPRIGHT", -30, -38)
+    coreResetBtn:SetSize(60, 22)
+    coreResetBtn:SetPoint("TOPRIGHT", coreFrame, "TOPRIGHT", -24, -42)
     coreResetBtn:SetFrameLevel(coreFrame:GetFrameLevel() + 8)
-    coreResetBtn:SetText("×")
+    coreResetBtn:SetText(AP_L["SPOT_CORE_CHANGE"])
     local coreResetText = coreResetBtn:GetFontString()
-    if coreResetText then coreResetText:SetFont(coreResetText:GetFont(), 10, "") end
+    if coreResetText then coreResetText:SetFont(coreResetText:GetFont(), 11, "") end
     coreResetBtn:SetScript("OnClick", function()
-        local official = GetCoreSpellName()
-        if official then
-            StaticPopup_Show("AP_SPOTLIGHT_RESET_CORE", official)
-        end
+        if OpenChangeCore then OpenChangeCore() end
     end)
 
-    -- 核心等级：从原卡片里挪到球池下方
+    -- 核心等级文字（球池已废弃，删掉球池后整体上移）
     local coreLevelText = coreFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    coreLevelText:SetPoint("TOP", coreFrame, "TOP", 0, -318)
+    coreLevelText:SetPoint("TOP", coreFrame, "TOP", 0, -150)
     coreLevelText:SetWidth(320)
     coreLevelText:SetJustifyH("CENTER")
     coreLevelText:SetFont(coreLevelText:GetFont(), 13, "")
@@ -2038,13 +2324,13 @@ if panel and panel.LeftPage and panel.RightPage then
 
     -- ---------- 左页：等级解锁功能（只读） ----------
     local unlockTitle = coreFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    unlockTitle:SetPoint("TOPLEFT", coreFrame, "TOPLEFT", 30, -344)
+    unlockTitle:SetPoint("TOPLEFT", coreFrame, "TOPLEFT", 30, -182)
     unlockTitle:SetFont(unlockTitle:GetFont(), 13, "")
     unlockTitle:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
     unlockTitle:SetText(AP_L["SPOT_CORE_UNLOCK_TITLE"])
 
     local unlockText = coreFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    unlockText:SetPoint("TOPLEFT", coreFrame, "TOPLEFT", 30, -366)
+    unlockText:SetPoint("TOPLEFT", coreFrame, "TOPLEFT", 30, -204)
     unlockText:SetWidth(340)
     unlockText:SetJustifyH("LEFT")
     unlockText:SetSpacing(5)
@@ -2088,6 +2374,22 @@ if panel and panel.LeftPage and panel.RightPage then
                 -- 外圈用职业色的暗调，像玻璃壁映出的颜色
                 orbOutline[i]:SetVertexColor(r * 0.30 + 0.10, g * 0.30 + 0.07, b * 0.30 + 0.05, 0.62)
             end
+        end
+    end
+
+    -- 刷新球池蓄力显示（只在还没选核心时调用）：
+    -- 液面最大只到 30 级（球池的一半），并显示当前百分比。
+    local function UpdatePoolDisplay(unlocked)
+        local ratio = GetCorePoolRatio()
+        local percent = math.floor(ratio * 100 + 0.5)
+        local r, g, b = GetCoreThemeColor()
+        -- 把 0~0.5 的比例换算到 0~60 级的液面高度：0.5 正好是 30 级
+        SetOrbLevel(ratio * MAX_CORE_LEVEL, r, g, b)
+        if unlocked then
+            poolText:SetText(string.format(AP_L["SPOT_CORE_POOL_CHARGE"], percent)
+                .. "\n" .. AP_L["SPOT_CORE_POOL_UNLOCKED"])
+        else
+            poolText:SetText(string.format(AP_L["SPOT_CORE_POOL_CHARGE"], percent))
         end
     end
 
@@ -2391,46 +2693,88 @@ if panel and panel.LeftPage and panel.RightPage then
     local cooldownValue, cooldownRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_COOLDOWN_ROW"], -62,
         CooldownText, CycleCooldown)
 
+    -- ---------- 右页：核心球池说明（可展开 / 收起） ----------
+    -- 只在还没选核心技能时出现；锁定时右页被 Fate 锁层盖住，锁层上另有一份同样的说明。
+    local poolIntroOpen = false
+    local poolIntroToggle = right:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    poolIntroToggle:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -40)
+    poolIntroToggle:SetFont(poolIntroToggle:GetFont(), 15, "")
+    poolIntroToggle:SetTextColor(0.50, 0.30, 0.10)
+
+    local poolIntroText = right:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    poolIntroText:SetPoint("TOPLEFT", right, "TOPLEFT", 30, -68)
+    poolIntroText:SetWidth(340)
+    poolIntroText:SetJustifyH("LEFT")
+    poolIntroText:SetSpacing(4)
+    poolIntroText:SetFont(poolIntroText:GetFont(), 13, "")
+    poolIntroText:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+    poolIntroText:SetText(AP_L["SPOT_CORE_POOL_INTRO_TEXT"])
+    poolIntroText:Hide()
+
+    local function RefreshPoolIntroUI()
+        poolIntroToggle:SetText((poolIntroOpen and "[-] " or "[+] ") .. AP_L["SPOT_CORE_POOL_INTRO_TITLE"])
+        poolIntroText:SetShown(poolIntroOpen)
+    end
+    RefreshPoolIntroUI()
+
+    local poolIntroBtn = CreateFrame("Button", nil, right)
+    poolIntroBtn:SetPoint("TOPLEFT", poolIntroToggle, "TOPLEFT", -4, 4)
+    poolIntroBtn:SetPoint("BOTTOMRIGHT", poolIntroToggle, "BOTTOMRIGHT", 6, -4)
+    poolIntroBtn:SetScript("OnClick", function()
+        poolIntroOpen = not poolIntroOpen
+        RefreshPoolIntroUI()
+    end)
+
+    -- 隐藏右页全部设置行（还没选核心技能时用）
+    local function HideCoreSettings()
+        aliasLabel:Hide()
+        aliasInput:Hide()
+        aliasSavedText:Hide()
+        SetRowShown(highLightValue, highLightRowBtn, false)
+        SetRowShown(soundValue, soundRowBtn, false)
+        SetRowShown(auraValue, auraRowBtn, false)
+        SetRowShown(headAuraValue, headAuraRowBtn, false)
+        SetRowShown(artValue, artRowBtn, false)
+        SetRowShown(effectFactionValue, effectFactionRowBtn, false)
+        SetRowShown(scopeValue, scopeRowBtn, false)
+        SetRowShown(cooldownValue, cooldownRowBtn, false)
+    end
+
     -- ---------- 视图刷新 ----------
-    local function FillChooseList()
-        local list, seen = {}, {}
+    FillChooseList = function()
+        local classToken = CurrentClass()
+        local specs = classToken and CORE_CHOICES[classToken] or {}
         local spellInfo = BuildSpellBookInfoMap()
-        local terms = AP_FlavorManager and AP_FlavorManager.GetTermList
-            and AP_FlavorManager.GetTermList(CurrentClass(), AP_DB.flavor.currentFaction)
-        if terms then
-            for _, term in ipairs(terms) do
-                local official = term.official
-                if term.category == "技能" and official and not seen[official] then
-                    local skip = STARTER_SPELLS[official] and true or false
-                    local info = spellInfo[official]
-                    if not skip and info and info.spellID then
-                        -- 被动 / buff（非伤害）和种族技能不进候选
-                        skip = info.passive or info.race or (not info.harmful)
-                    end
-                    if not skip then
-                        seen[official] = true
-                        table.insert(list, term)
-                    end
-                end
+        local list = {}
+        for _, spec in ipairs(specs) do
+            for _, entry in ipairs(spec.list) do
+                list[#list + 1] = entry
             end
         end
+        local currentOfficial = GetCoreSpellName()
         for i, btn in ipairs(chooseButtons) do
-            local term = list[i]
-            if term then
-                local info = spellInfo[term.official]
-                btn.term = term
-                -- 扫描不到 ID 时按技能名再查一次，保证高光触发时能认出这个技能
-                btn.spellID = (info and info.spellID) or TrySpellIDByName(term.official)
-                if not AP_UseEnglish then
-                    btn:SetText((term.alias or term.official) .. "（" .. term.official .. "）")
-                else
-                    -- 英文环境不显示流派别名；优先用客户端官方技能名
-                    local label = btn.spellID and FetchSpellName(btn.spellID) or term.official
-                    btn:SetText(label)
+            local entry = list[i]
+            if entry then
+                local learned = IsCoreEntryLearned(entry, spellInfo)
+                btn.coreEntry = entry
+                btn.learned = learned
+                local name = entry.official
+                if AP_UseEnglish then
+                    name = entry.en or FetchSpellName(entry.id) or entry.official
                 end
+                local text = (entry.spec or "") .. " · " .. name
+                if currentOfficial and entry.official == currentOfficial then
+                    text = "★ " .. text
+                end
+                if not learned then
+                    text = text .. " " .. AP_L["SPOT_CORE_UNLEARNED_TAG"]
+                end
+                btn:SetText(text)
+                if learned then btn:Enable() else btn:Disable() end
                 btn:Show()
             else
-                btn.term = nil
+                btn.coreEntry = nil
+                btn.learned = false
                 btn:Hide()
             end
         end
@@ -2438,27 +2782,32 @@ if panel and panel.LeftPage and panel.RightPage then
         if #list == 0 then chooseEmpty:Show() else chooseEmpty:Hide() end
     end
 
-    RefreshCoreUI = function()
-        if RefreshSkillList then RefreshSkillList() end
-        local official = GetCoreSpellName()
-        if not official then
-            chooseFrame:Show()
-            coreFrame:Hide()
-            descCard:Hide()
-            descEditing = false
-            coreDescInput:Hide()
-            if previewBtn then previewBtn:Hide() end
-            if posBtn then posBtn:Hide() end
-            FillChooseList()
-            return
-        end
+    -- 进入「换核心」选择状态：旧核心保持不动，直到玩家选到新核心才一次性切换；
+    -- 也可以点「取消」直接回到原核心，不会出现中间的空状态。
+    OpenChangeCore = function()
+        if not GetCoreSpellName() then return end
+        choosingChange = true
+        coreFrame:Hide()
+        descCard:Hide()
+        descEditing = false
+        coreDescInput:Hide()
+        if previewBtn then previewBtn:Hide() end
+        if posBtn then posBtn:Hide() end
+        orbFrame:Hide()
+        poolIntroToggle:Hide()
+        poolIntroText:Hide()
+        poolIntroBtn:Hide()
+        chooseIntro:SetText(AP_L["SPOT_CORE_CHANGE_TITLE"])
+        chooseScroll:SetPoint("TOPLEFT", chooseFrame, "TOPLEFT", 30, -130)
+        chooseCancelBtn:Show()
+        chooseFrame:Show()
+        FillChooseList()
+    end
 
-        chooseFrame:Hide()
-        coreFrame:Show()
-        descCard:Show()
-        if previewBtn then previewBtn:Show() end
-        if posBtn then posBtn:Show() end
-
+    -- 已选定核心技能时刷新左页卡片和右页设置行。
+    -- 单独拆成一个函数：Lua 5.1 每个函数最多 60 个 upvalue，
+    -- 全部塞进 RefreshCoreUI 会在加载时报 "more than 60 upvalues"。
+    local function RefreshChosenCoreUI(official)
         local level = GetCoreLevel()
         local points = GetCorePoints()
         local maxProf = 300
@@ -2479,9 +2828,6 @@ if panel and panel.LeftPage and panel.RightPage then
         end
         coreName:SetText("【" .. displayName .. "】")
         coreLevelText:SetText(string.format(AP_L["SPOT_CORE_LEVEL"], level, points, maxProf))
-        -- 球池：等级决定液面高度，职业/流派色决定液体颜色
-        local orbColorR, orbColorG, orbColorB = GetCoreThemeColor()
-        SetOrbLevel(level, orbColorR, orbColorG, orbColorB)
 
         -- 描述没填过时，默认用当前流派「称谓典籍」里这个技能的新介绍（note）
         local descText = AP_DB.spotlight.coreDesc or ""
@@ -2539,7 +2885,9 @@ if panel and panel.LeftPage and panel.RightPage then
             aliasInput:Hide()
             aliasSavedText:Hide()
         end
+        SetRowShown(scopeValue, scopeRowBtn, true)
         scopeValue:SetText(ScopeText())
+        SetRowShown(cooldownValue, cooldownRowBtn, true)
         cooldownValue:SetText(CooldownText())
 
         local showHighLight = level >= 20
@@ -2568,37 +2916,60 @@ if panel and panel.LeftPage and panel.RightPage then
         if showEffectFaction then effectFactionValue:SetText(EffectFactionText()) end
     end
 
+    RefreshCoreUI = function()
+        if RefreshSkillList then RefreshSkillList() end
+        local official = GetCoreSpellName()
+        local unlocked = AP_IsCoreUnlocked and AP_IsCoreUnlocked() and true or false
+
+        if not official then
+            -- 还没选核心技能：球池显示蓄力进度。
+            -- 未解锁时整页被 Fate 锁层盖住，只剩球池和锁层文字露在上面；
+            -- 已解锁（30 级 + 核心解锁卡）但还没选时，这里显示九个候选和球池。
+            choosingChange = false
+            chooseFrame:Show()
+            coreFrame:Hide()
+            descCard:Hide()
+            descEditing = false
+            coreDescInput:Hide()
+            if previewBtn then previewBtn:Hide() end
+            if posBtn then posBtn:Hide() end
+            chooseCancelBtn:Hide()
+            chooseIntro:SetText(AP_L["SPOT_CORE_CHOOSE_INTRO"])
+            chooseScroll:SetPoint("TOPLEFT", chooseFrame, "TOPLEFT", 30, -352)
+            orbFrame:Show()
+            UpdatePoolDisplay(unlocked)
+            FillChooseList()
+            -- 右侧设置全部隐藏，只显示可展开的球池说明
+            HideCoreSettings()
+            poolIntroOpen = false
+            RefreshPoolIntroUI()
+            poolIntroToggle:Show()
+            poolIntroBtn:Show()
+            return
+        end
+
+        -- 已选核心技能：解锁后球池废弃，不再显示
+        choosingChange = false
+        chooseFrame:Hide()
+        chooseCancelBtn:Hide()
+        orbFrame:Hide()
+        coreFrame:Show()
+        descCard:Show()
+        if previewBtn then previewBtn:Show() end
+        if posBtn then posBtn:Show() end
+        poolIntroToggle:Hide()
+        poolIntroText:Hide()
+        poolIntroBtn:Hide()
+
+        RefreshChosenCoreUI(official)
+    end
+
     -- 兼修状态变化时，让核心页立刻刷新“核心特效”选择器（Flavor 里会调用）
     function AP_RefreshCoreEffectChoice()
         if RefreshCoreUI then RefreshCoreUI() end
     end
 
-    -- 重练：清空该技能的熟练度和核心技能选择
-    StaticPopupDialogs["AP_SPOTLIGHT_RESET_CORE"] = {
-        text = AP_L["SPOT_CORE_RESET_CONFIRM"],
-        button1 = AP_L["SPOT_CORE_RESET"],
-        button2 = AP_L["SPOT_CORE_CANCEL"],
-        OnAccept = function()
-            EnsureDB()
-            local official = GetCoreSpellName()
-            if official and AP_DB.flavor and AP_DB.flavor.skillProf then
-                AP_DB.flavor.skillProf[official] = nil
-            end
-            AP_DB.spotlight.coreSpell = ""
-            AP_DB.spotlight.customSpell = ""
-            AP_DB.spotlight.coreAlias = ""
-            -- 旧技能的图标 ID 也一起清掉，免得重选后图标错位
-            AP_DB.spotlight.coreSpellID = nil
-            ClearAliasCache()
-            RefreshCoreUI()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-        preferredIndex = 3,
-    }
-
-    -- 面板重新显示时刷新等级（战斗里熟练度可能涨了）
+    -- 面板重新显示时刷新等级（战斗里核心熟练度可能涨了）
     if left.HookScript then
         left:HookScript("OnShow", function() RefreshCoreUI() end)
     end
@@ -2620,16 +2991,14 @@ if panel and panel.LeftPage and panel.RightPage then
         local custom = GetCustomSpell()
         local label, official, previewID
         if custom then
+            local entry = FindCoreEntry(custom, classToken)
             local customID = tonumber(custom)
             official = customID and FetchSpellName(customID) or custom
             label = official or custom
-            previewID = customID
+            previewID = (entry and entry.id) or customID
         else
-            local list = SPELL_DATA[classToken]
-            local info = list and list[1]
-            label = info and info.label or AP_L["SPOT_CORE_FALLBACK_LABEL"]
-            official = info and info.official
-            previewID = info and info.id
+            label = AP_L["SPOT_CORE_FALLBACK_LABEL"]
+            official = label
         end
         -- 试放同样走核心技能改名的优先级
         local displayLabel = GetCoreDisplayLabel(official, label)
@@ -2725,28 +3094,13 @@ if panel and panel.LeftPage and panel.RightPage then
     end
 
     RefreshSkillList = function()
-        -- 自定义大招优先：开了自定义就只显示这一条，避免玩家以为默认表也在生效
+        -- 只显示当前选定的核心技能；没选时就是空提示
         local custom = GetCustomSpell()
         if custom then
             listText:SetText(string.format(AP_L["SPOT_CORE_LIST_CUSTOM"], custom))
             return
         end
-
-        local classToken = CurrentClass()
-        local list = SPELL_DATA[classToken] or {}
-        local lines, seen = {}, {}
-        for _, info in ipairs(list) do
-            if not seen[info.label] then
-                seen[info.label] = true
-                table.insert(lines, "|cff8c261a•|r " .. info.label
-                    .. "  |cff6b5a45" .. (info.official or tostring(info.id)) .. "|r")
-            end
-        end
-        if #lines == 0 then
-            listText:SetText(AP_L["SPOT_CORE_LIST_EMPTY"])
-        else
-            listText:SetText(table.concat(lines, "\n"))
-        end
+        listText:SetText(AP_L["SPOT_CORE_LIST_EMPTY"])
     end
     RefreshSkillList()
 
@@ -2755,6 +3109,7 @@ if panel and panel.LeftPage and panel.RightPage then
     SafeRegister(refreshFrame, "PLAYER_LOGIN")
     refreshFrame:SetScript("OnEvent", RefreshSkillList)
 end
+end)()
 
 -- ==========================================
 -- 9. 对外接口（方便调试和以后扩展）
@@ -2764,16 +3119,33 @@ local function IsCoreSpell(spellID)
     if type(spellID) ~= "number" then return false end
     local official = GetCoreSpellName()
     if not official then return false end
+    local entry = FindCoreEntry(official, CurrentClass())
+    if entry and entry.ids then
+        for _, id in ipairs(entry.ids) do
+            if id == spellID then return true end
+        end
+    end
+    if type(AP_DB.spotlight.coreSpellIDs) == "table" then
+        for _, id in ipairs(AP_DB.spotlight.coreSpellIDs) do
+            if id == spellID then return true end
+        end
+    end
     local customID = tonumber(official)
     if customID and customID == spellID then return true end
     local name = FetchSpellName(spellID)
     if not name then return false end
-    return name == official or name:find(official, 1, true) ~= nil
+    if name == official or name:find(official, 1, true) ~= nil then return true end
+    return entry and entry.en and name == entry.en and true or false
 end
 
 AP_Spotlight = {
     Show = ShowHighlight,
     GetCoreLevel = GetCoreLevel,
+    GetCorePoints = GetCorePoints,
+    GetCorePoolRatio = GetCorePoolRatio,
+    GetCorePoolTotal = GetCorePoolTotal,
+    SelectCoreEntry = SelectCoreEntry,
+    MigrateCoreRules = MigrateCoreRules,
     IsCoreSpell = IsCoreSpell,
     -- 核心技能显示名：15 级改名的优先，其次用称谓典籍里当前流派的称呼
     GetCoreDisplayLabel = GetCoreDisplayLabel,
@@ -2782,24 +3154,21 @@ AP_Spotlight = {
     ShowRemote = ShowRemoteHighlight,
     RefreshList = RefreshSkillList,
     RefreshCoreUI = RefreshCoreUI,
-    -- 调试：/AP spotprof 200 -> 给当前核心技能加 200 点熟练度，方便验证 15/20/30 级解锁
+    -- 调试面板 / 命运奇遇用的加核心熟练度接口
     AddCoreProf = function(amount)
         EnsureDB()
+        local delta = tonumber(amount) or 10
         local official = GetCoreSpellName()
         if not official then
-            print("|cffffd700[AP]|r " .. AP_L["SPOT_CORE_NEED_SELECT"])
+            -- 30 级前还没选核心技能：先记下来，第一次选核心时一起补发
+            AP_DB.fate = AP_DB.fate or {}
+            AP_DB.fate.pendingCoreProf = (tonumber(AP_DB.fate.pendingCoreProf) or 0) + delta
             return
         end
-        AP_DB.flavor = AP_DB.flavor or {}
-        AP_DB.flavor.skillProf = AP_DB.flavor.skillProf or {}
-        local current = AP_DB.flavor.skillProf[official] or 0
-        local value = math.max(0, current + (tonumber(amount) or 10))
-        AP_DB.flavor.skillProf[official] = value
+        local current = tonumber(AP_DB.spotlight.coreProf) or 0
+        local value = math.max(0, current + delta)
+        AP_DB.spotlight.coreProf = value
         if RefreshCoreUI then RefreshCoreUI() end
-        if AP_FlavorUI and AP_FlavorUI.RefreshSpellBook then
-            local previewData = AP_FlavorManager and AP_FlavorManager.GetPreviewFactionData()
-            if previewData then AP_FlavorUI.RefreshSpellBook(previewData) end
-        end
         print("|cffffd700[AP]|r " .. string.format(AP_L["SPOT_CORE_PROF_VALUE"], official, value))
     end,
     -- 流派页「特效预览」在 admin 调试身份下调用：顺带播放该职业自己的 60 级高光特写。
@@ -2814,20 +3183,5 @@ AP_Spotlight = {
                 SpotArt.FadeOut()
             end
         end)
-    end,
-    -- 调试：/AP arttest [CLASS] 用指定职业的奥义动画完整走一遍“先动画、后高光面板”，
-    -- 方便当前职业还没配图时（例如德鲁伊）验证固定位置和衔接效果。
-    DebugArt = function(classToken)
-        EnsureDB()
-        classToken = type(classToken) == "string" and classToken:upper() or "WARLOCK"
-        local info = SPELL_DATA[classToken] and SPELL_DATA[classToken][1]
-        ShowHighlight(GetDisplayName(), info and info.label or AP_L["SPOT_CORE_FALLBACK_LABEL"],
-            classToken, nil, "EPIC", nil, true)
-    end,
-    -- /AP spotlog 会调用这个开关；只影响聊天框里的调试输出，不影响正常触发
-    ToggleDebug = function()
-        debugEnabled = not debugEnabled
-        print("|cffffd700[AP]|r " .. string.format(AP_L["SPOT_CORE_DEBUG_TOGGLED"],
-            debugEnabled and AP_L["SPOT_CORE_ENABLED"] or AP_L["SPOT_CORE_DISABLED"]))
     end,
 }

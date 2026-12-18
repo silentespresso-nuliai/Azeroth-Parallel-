@@ -38,6 +38,19 @@ ApplyClientLocale()
 AP_DB = AP_DB or {}
 
 -- ------------------------------------------
+-- 核心技能解锁条件（全插件统一入口）：
+--   角色等级达到 30 级，并且已经完成第三十年的「核心技能」解锁卡。
+--   注意：第 30 年还有一张普通四选一，它单独记在 choices[30]，
+--   所以这里只用 coreCardDone 判断“核心解锁卡做没做”。
+-- ------------------------------------------
+AP_CORE_UNLOCK_LEVEL = 30
+function AP_IsCoreUnlocked()
+    local level = (UnitLevel and UnitLevel("player")) or 1
+    return level >= AP_CORE_UNLOCK_LEVEL
+        and AP_DB and AP_DB.fate and AP_DB.fate.coreCardDone and true or false
+end
+
+-- ------------------------------------------
 -- 角色隔离（小白版）：
 --   同一账号下可能有多个角色，命运抉择、职业流派、核心培养都按角色分开存。
 --   现在用「GUID」作为 key：删除角色再建同名角色，GUID 不同，不会继承旧数据。
@@ -99,6 +112,8 @@ local rebindFrame = CreateFrame("Frame")
 rebindFrame:RegisterEvent("PLAYER_LOGIN")
 rebindFrame:SetScript("OnEvent", function()
     BindCharData(true)
+    -- 核心技能规则旧存档一次性重置（按角色首次登录时执行一次）
+    if AP_Spotlight and AP_Spotlight.MigrateCoreRules then AP_Spotlight.MigrateCoreRules() end
     -- 登录后补跑职业流派的角色初始化，再按命运第五年记录修复流派
     if AP_FlavorManager and AP_FlavorManager.EnsureCharacterData then
         AP_FlavorManager.EnsureCharacterData()
@@ -300,13 +315,10 @@ local function SelectTab(index)
         end
     end
 
-    -- 核心培养书签第十五年才解锁；未解锁时照常进入并显示占位，
+    -- 核心培养书签第三十年核心解锁卡完成后才算解锁；未解锁时照常进入并显示占位，
     -- 但聊天框也给一句提示，和职业流派书签保持一致
     if index == 4 then
-        local level = (UnitLevel and UnitLevel("player")) or 1
-        local unlocked = level >= 15
-            and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
-        if not unlocked then
+        if not AP_IsCoreUnlocked() then
             print("|cffffd700[AP]|r " .. AP_L["HINT_CORE_LOCKED"])
         end
     end
@@ -436,7 +448,7 @@ AP_Panels[4].RightPage:SetPoint("TOPRIGHT", -67, -150)
 local aboutPage = AP_Panels[1].LeftPage
 
 -- 作者/联系方式区块的签名：用于检测有人改写作者、声明或链接。
--- 如果以后自己改了下面 BRAND 里的内容，用 /AP brand 取新签名，替换 BRAND_SIGNATURE。
+-- 如果以后自己改了下面 BRAND 里的内容，需要同步更新 BRAND_SIGNATURE。
 local BRAND = {
     author = "怒里哀",
     statement = "原创声明：本插件为「怒里哀」原创作品，仅供角色扮演娱乐使用。未经作者许可请勿用于商业售卖或付费整合包",
@@ -558,9 +570,9 @@ themeBtn:SetPoint("LEFT", aboutDanmakuToggle, "LEFT", 190, 0)
 -- 抬高一层：左页后来创建的开关和文字不会盖住这个按钮
 themeBtn:SetFrameLevel(aboutPage:GetFrameLevel() + 10)
 function AP_RefreshThemeButton()
-    -- 主题切换是作者调试用的功能：只有 /AP admin 调试身份开启时才显示，
+    -- 主题切换是作者调试用的功能：只有 /AP nuliai 调试身份开启时才显示，
     -- 普通玩家只能看到当前主题，不能自己切换。
-    local isAdmin = AP_DB and AP_DB.fate and AP_DB.fate.admin
+    local isAdmin = AP_DB and AP_DB.fate and AP_DB.fate.nuliai
     themeBtn:SetShown(isAdmin and true or false)
     local key = (AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral"
     local t = AP_Themes[key] or AP_Themes.neutral
@@ -585,7 +597,7 @@ aboutLine:SetTexture("Interface\\Buttons\\WHITE8x8")
 aboutLine:SetVertexColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.6)
 
 -- 版本号优先从 toc 读取，读不到就用当前版本兜底
-local addonVersion = "1.0.0-beta.18"
+local addonVersion = "1.0.0-beta.19"
 if C_AddOns and C_AddOns.GetAddOnMetadata then
     local ok, v = pcall(C_AddOns.GetAddOnMetadata, "AzerothParallel", "Version")
     if ok and v then addonVersion = v end
@@ -735,7 +747,7 @@ CheckBrand()
 -- 首次进入默认打开职业流派页；没到 5 级时先停在设定页
 SelectTab(((UnitLevel and UnitLevel("player")) or 1) >= 5 and 2 or 1)
 
--- 书签解锁状态：流派 5 级解锁，核心技能等第十五年命运抉择
+-- 书签解锁状态：流派 5 级解锁，核心技能等第三十年核心解锁卡
 function AP_RefreshFlavorTabLock()
     local level = (UnitLevel and UnitLevel("player")) or 1
     -- 5 级之后还要真的选过第五年流派；清空全部抉择后会重新淡化。
@@ -744,8 +756,7 @@ function AP_RefreshFlavorTabLock()
     local flavorLocked = level < 5 or not hasFactionChoice
     -- 灵魂武器：第十年拿到武器才算解锁
     local weaponUnlocked = AP_DB.fate and AP_DB.fate.weapon
-    local coreUnlocked = level >= 15
-        and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
+    local coreUnlocked = AP_IsCoreUnlocked()
     for i = 1, #AP_Tabs do
         local tab = AP_Tabs[i]
         if tab.pageIndex == 2 then
@@ -958,28 +969,6 @@ SLASH_AZEROTHPARALLEL2 = "/平行宇宙"
 SlashCmdList["AZEROTHPARALLEL"] = function(msg)
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
 
-    -- /AP lang：排查语言（客户端语言与当前生效语言）
-    if cmd == "lang" then
-        print("[AP lang] client=" .. tostring(GetLocale())
-            .. " effective=" .. tostring(AP_LocaleCode)
-            .. " english=" .. tostring(AP_UseEnglish))
-        return
-    end
-
-    -- /AP brand：查看作者/联系方式区块的当前签名，方便自己改链接后更新 BRAND_SIGNATURE
-    if cmd == "brand" then
-        print("|cffffd700[AP]|r " .. AP_L["MSG_BRAND_CURRENT"] .. GetBrandSignature())
-        print("|cffffd700[AP]|r " .. AP_L["MSG_BRAND_EXPECTED"] .. BRAND_SIGNATURE)
-        return
-    end
-
-    if cmd == "addrep" then
-        local amount = tonumber(arg)
-        if amount and AP_FlavorManager and AP_FlavorManager.AddReputation then
-            AP_FlavorManager.AddReputation(amount)
-        end
-        return
-    end
     -- /AP resetchar：只清空当前角色的命运抉择 / 职业流派 / 核心培养数据。
     -- 账号下其他角色的 charData 不受影响。
     if cmd == "resetchar" then
@@ -1014,15 +1003,6 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
     end
     -- /AP net on|off：开关“和其他装了本插件的人互相显示 RP 名”的网络功能。
     -- 不带参数就是切换。默认开启，只在小队/团队/公会里广播。
-    -- /AP castbar：排查施法条改写是否找到框架，只打印诊断信息
-    if cmd == "castbar" then
-        if AP_CastBar and AP_CastBar.Debug then
-            AP_CastBar.Debug()
-        else
-            print("|cffffd700[AP]|r " .. AP_L["ERR_CASTBAR_MODULE"])
-        end
-        return
-    end
     -- /AP diag：一键打印排查环境（版本、客户端、动作条插件、关键开关）。
     -- 只读不写；玩家把输出整段复制给开发者即可，不涉及存档修改。
     if cmd == "diag" then
@@ -1043,36 +1023,6 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         end
         return
     end
-    -- /AP spotlog：开关“核心奥义”的调试日志。
-    -- 开启后每次成功施法都会在聊天框打印技能 ID 和名字，用来校对高光技能表。
-    if cmd == "spotlog" then
-        if AP_Spotlight and AP_Spotlight.ToggleDebug then
-            AP_Spotlight.ToggleDebug()
-        else
-            print("|cffffd700[AP]|r " .. AP_L["ERR_SPOTLIGHT_MODULE"])
-        end
-        return
-    end
-    -- /AP arttest [CLASS]：调试用，强制播放指定职业的“奥义动画 → 高光面板”完整流程。
-    -- 例：/AP arttest WARLOCK（当前职业没配图时也能验证位置与衔接）。
-    if cmd == "arttest" then
-        if AP_Spotlight and AP_Spotlight.DebugArt then
-            AP_Spotlight.DebugArt(arg ~= "" and arg or nil)
-        else
-            print("|cffffd700[AP]|r " .. AP_L["ERR_SPOTLIGHT_MODULE"])
-        end
-        return
-    end
-    -- /AP spotprof N：给当前核心技能加 N 点熟练度（调试用）。
-    -- 例：/AP spotprof 200 直接验证 20 级高光解锁。
-    if cmd == "spotprof" then
-        if AP_Spotlight and AP_Spotlight.AddCoreProf then
-            AP_Spotlight.AddCoreProf(tonumber(arg) or 10)
-        else
-            print("|cffffd700[AP]|r " .. AP_L["ERR_SPOTLIGHT_MODULE"])
-        end
-        return
-    end
     -- /AP frost：开关核心 40 级冰霜环绕；/AP frost preview 强制预览 5 秒
     if cmd == "frost" then
         if AP_Aura then
@@ -1086,8 +1036,8 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         end
         return
     end
-    -- /AP admin：切换调试身份（只有自己调试用，不影响其他玩家）
-    if cmd == "admin" then
+    -- /AP nuliai：切换调试身份（只有自己调试用，不影响其他玩家）
+    if cmd == "nuliai" then
         if AP_Fate and AP_Fate.ToggleAdmin then
             AP_Fate.ToggleAdmin()
         else
