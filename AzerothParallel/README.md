@@ -1,7 +1,7 @@
 # 艾泽拉斯平行宇宙 (Azeroth Parallel)
 
 > 给 RP 角色的一本冒险日记。
-> 版本 1.0.0-beta.18 · 作者：怒里哀
+> 版本 1.0.0-beta.19 · 作者：怒里哀
 
 ---
 
@@ -21,49 +21,45 @@
 
 ---
 
-## 最近更新（1.0.0-beta.18）
+## 最近更新（1.0.0-beta.19）
 
-### 新增：60 级「奥义动画」✨
+### 核心技能新规则 🎯
 
-核心技能满熟练度（300 点）解锁 60 级「奥义动画」，九大职业各有专属序列帧动画：
+- 核心技能改为角色 30 级并完成第三十年的「核心技能」解锁卡后开启；原第十五年解锁卡移到第三十年，第三十年的其他抉择仍会正常出现。
+- 灵魂武器相关年份（10、20、25、35 级）和核心解锁卡在升级时会直接弹出。
+- 30 级前，当前流派所有技能的熟练度会汇入「核心球池」，最多蓄满一半；第一次选定核心技能时，球池进度会转化为核心等级。
+- 核心技能候选改为每个职业三个专精共九个技能，九选一；尚未学会的技能会显示但需要学会后才能选择。
+- 核心等级改为独立熟练度：选定核心技能后，使用该技能可提升核心熟练度；点击「重修」可重新选择，重修后从核心 1 级重新练。选定核心后核心页移除球池并重新排版。
+- 命运抉择面板的「清空全部抉择」会同时让核心技能回到尚未选择的状态。
 
-- 触发核心技能时，先在自己的高光窗口固定位置播放职业奥义动画（约 1.8 秒），随后在同一位置衔接高光面板。
-- 动画只显示本职业自己的图，不会串到其他职业；未到 60 级或关闭开关时直接显示原来的高光面板。
-- 核心培养页右页新增「60 级 · 奥义动画」开关，可单独关闭。
+### 英文客户端适配（测试中）🌍
 
-### 优化：试放全部效果与音效归属
+- 核心技能选择、核心球池说明、核心培养页与相关提示新增英文文本。
+- 核心技能支持按技能 ID 与英文名识别；欢迎英文客户端玩家反馈技能识别与显示问题。
 
-- 「试放我的高光」不再检查核心等级，不管是否解锁都会完整演示高光面板、音效、40 级施放特效、50 级头顶特效与 60 级奥义动画，方便提前看到目标效果。
-- 30 级本地音效只属于自己：试放中的队友槽位和彩蛋不再重复播放，队友施放大招也只看到自己的画面。
-- 奥义动画播放时，本地音效随动画一起响；没有动画时才跟高光面板一起响。
-- 高光面板的速度线更粗、更长、停留更久，试放与位置按钮略微下移。
+### 注意
 
-### 体积与素材
-
-- 九职业奥义动画全部使用 BLP2（DXT5 + mipmap）压缩：图集目录从 88MB 降到约 14MB，插件整体体积明显减小（术士保留 2048×1024 高清，其余 1024²）。
-- 所有动画都裁掉了左上角 AI 小标和底部 Dreamina 水印。
+- 为配合新规则，首次进入新版本时，旧的核心技能选择、核心熟练度、称谓典籍熟练度以及第 15 / 30 年的旧记录会重置，需要重新积累；其他命运抉择与流派进度保留。
 
 ---
 
-### New: Level 60 "Core Animation" ✨
+### New Core Spell Rules 🎯
 
-Reaching full proficiency (300 points) on your core spell unlocks the level 60 Core Animation, with a unique sprite-sheet animation for all nine classes:
+- Core training now unlocks at level 30 after completing the Year 30 "Core Spell" unlock card; the old Year 15 card has moved to Year 30, and the other Year 30 choices still appear as usual.
+- Soul weapon milestone years (levels 10, 20, 25, 35) and the core unlock card now pop up immediately on level-up.
+- Before level 30, proficiency from all skills in your current path feeds the "Core Pool", up to half full; your first core spell choice converts the pool progress into core level.
+- Core spell candidates are now nine per class (three specializations × three spells), pick one of nine; unlearned spells are shown but can only be selected after learning them.
+- Core level now uses its own proficiency: casting your chosen core spell raises core proficiency; click "Retrain" to choose again, restarting from core level 1. After choosing a core spell, the pool is removed and the Core page is re-laid out.
+- Clearing all fate choices now also returns your core spell to the not-yet-chosen state.
 
-- When your core skill triggers, its class animation plays in your fixed spotlight position (~1.8s), then transitions into the spotlight panel at the same spot.
-- Only your own class animation is shown; below level 60 or with the switch off, the original spotlight panel appears directly.
-- A new "Lv.60 · Core animation" toggle on the Core page can turn it off separately.
+### English Client Support (Testing) 🌍
 
-### Improved: Full spotlight preview & local sound ownership
+- Added English text for core spell selection, core pool explanations, the Core page and related prompts.
+- Core spells can now be recognized by spell ID and English name; feedback from English clients on spell detection and display is welcome.
 
-- "Preview my spotlight" no longer checks core level: it demonstrates the spotlight panel, sound, level 40 cast effect, level 50 overhead effect and level 60 Core Animation together.
-- The level 30 local sound belongs to you alone: teammate slots and the easter egg in preview no longer replay it, and party members' triggers never play your local sound.
-- The local sound now plays together with the animation when one is shown, and with the spotlight panel only when no animation is available.
-- Spotlight speed lines are thicker, longer and linger a little longer; preview and position buttons sit slightly lower.
+### Note
 
-### Size & assets
-
-- All nine class animations are compressed as BLP2 (DXT5 + mipmaps): the spotlight folder shrinks from 88MB to about 14MB, greatly reducing the addon size (Warlock keeps 2048×1024 for sharpness; the others use 1024²).
-- Top-left AI badges and bottom Dreamina watermarks are cropped from every animation.
+- To match the new rules, the first launch after updating resets your old core spell choice, core proficiency, Codex proficiency and old Year 15 / 30 records; you will need to build them up again. Other fate choices and path progress are kept.
 
 ---
 
@@ -213,6 +209,7 @@ Reaching full proficiency (300 points) on your core spell unlocks the level 60 C
 - 插件目录中的自定义音频在部分客户端可能被限制播放；没有声音时不影响其他功能。
 - 主面板文字使用深色墨水配浅色羊皮纸。如果你使用了改变 UI 缩放的插件，字体观感可能略有差异。
 - 本插件不替换任何暴雪全局 API，只包装 `GameTooltip` 的显示方法，正常情况下不会与其他插件冲突。
+- 英文客户端适配仍在测试中：核心技能已支持按技能 ID 与英文名识别，其他模块的部分文本仍可能显示中文，欢迎反馈。
 
 ---
 
