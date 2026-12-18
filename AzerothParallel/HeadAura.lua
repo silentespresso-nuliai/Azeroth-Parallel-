@@ -82,9 +82,29 @@ frame:Hide()
 
 local groups = { ring = {}, rise = {}, fall = {}, pulse = {}, beam = {} }
 
+-- 客户端自带柔和光效纹理：优先用无硬边的柔光，缺失时自动回退到已确认存在的 star4 / WHITE8x8
+local TEX_STAR  = "Interface\\Cooldown\\star4"
+local TEX_SPARK = "Interface\\CastingBar\\UI-CastingBar-Spark"
+local TEX_GLOW  = "Interface\\GLUES\\Models\\UI_Draenei\\GenericGlow64"
+local TEX_FLAT  = "Interface\\Buttons\\WHITE8x8"
+
+local function ApplyTextureSafe(tex, path)
+    local ok, success = pcall(tex.SetTexture, tex, path)
+    if not ok or success == false then return false end
+    -- 旧客户端不一定有 GetTexture；有的话再确认纹理真的生效
+    if type(tex.GetTexture) == "function" then
+        local okG, current = pcall(tex.GetTexture, tex)
+        if not okG or current == nil or current == false then return false end
+    end
+    return true
+end
+
 local function NewTexture(texture, width, height)
     local tex = frame:CreateTexture(nil, "ARTWORK")
-    tex:SetTexture(texture)
+    -- 按顺序尝试：指定纹理 → 施法条柔光 → 德拉尼通用光晕 → 星星 → 纯白块兜底
+    for _, path in ipairs({ texture, TEX_SPARK, TEX_GLOW, TEX_STAR, TEX_FLAT }) do
+        if ApplyTextureSafe(tex, path) then break end
+    end
     tex:SetBlendMode("ADD")
     tex:SetSize(width, height)
     tex:SetVertexColor(0.55, 0.82, 1, 1)
@@ -104,22 +124,26 @@ for i = 1, 8 do
     }
 end
 
-for i = 1, 6 do
+-- 上升星尘：柔和光点 + 星芒，带缩放呼吸（替代原来的小方块）
+for i = 1, 10 do
+    local baseSize = 8 + math.random(0, 10)
     groups.rise[i] = {
-        tex = NewTexture(
-            (i % 2 == 0) and "Interface\\Cooldown\\star4" or "Interface\\Buttons\\WHITE8x8",
-            6 + math.random(0, 8), 6 + math.random(0, 8)
-        ),
-        x = -50 + math.random(0, 100),
-        speed = 18 + math.random() * 20,
+        tex = NewTexture((i % 3 == 0) and TEX_STAR or TEX_GLOW, baseSize, baseSize),
+        baseSize = baseSize,
+        x = -55 + math.random(0, 110),
+        speed = 14 + math.random() * 18,
         phase = math.random(),
-        spin = (math.random() - 0.5) * 2,
+        spin = (math.random() - 0.5) * 1.8,
+        sway = 5 + math.random() * 6,
     }
+end
+
+-- 下坠星尘：同样换成柔和光点，不再用 WHITE8x8 硬方块
+for i = 1, 6 do
+    local baseSize = 7 + math.random(0, 9)
     groups.fall[i] = {
-        tex = NewTexture(
-            (i % 2 == 0) and "Interface\\Cooldown\\star4" or "Interface\\Buttons\\WHITE8x8",
-            6 + math.random(0, 8), 6 + math.random(0, 8)
-        ),
+        tex = NewTexture((i % 2 == 0) and TEX_STAR or TEX_GLOW, baseSize, baseSize),
+        baseSize = baseSize,
         x = -55 + math.random(0, 110),
         speed = 18 + math.random() * 20,
         phase = math.random(),
@@ -135,20 +159,21 @@ for i = 1, 3 do
     }
 end
 
--- 月光：从月牙底部和两侧向下洒，不穿过顶端尖部
-local BEAM_X = { -60, -46, -28, 28, 46, 60 }
+-- 月光光束：用 CastingBar-Spark 代替 WHITE8x8，两端自然羽化无硬边
+local BEAM_X = { -54, -38, -20, 20, 38, 54 }
 for i = 1, 6 do
     groups.beam[i] = {
-        tex = NewTexture("Interface\\Buttons\\WHITE8x8", 2 + math.random(0, 4), 70 + math.random(0, 30)),
+        tex = NewTexture(TEX_SPARK, 16 + math.random(0, 12), 110 + math.random(0, 40)),
         x = BEAM_X[i] + (math.random() - 0.5) * 6,
         phase = math.random(),
-        speed = 0.10 + math.random() * 0.12,
+        speed = 0.08 + math.random() * 0.10,
     }
 end
 
 -- 平衡德专属：一个外圆盘中间扣掉一个偏心小圆，横条填充出真正的月牙
 -- 这是“大圆减小圆”，不是半圆弧带；只填充两个圆的交点之间，避免多出圆盖。
-local moon = { segments = {}, glowBig = nil, glowSmall = nil }
+-- 横条用柔光纹理 + 1px 步长轻微重叠，消除原来的百叶窗硬边。
+local moon = { segments = {}, edgeStars = {}, glowBig = nil, glowSmall = nil }
 local MOON_R = 42            -- 外圆半径
 local MOON_HOLE_R = 40       -- 被扣掉的小圆半径
 local MOON_HOLE_X = 8        -- 小圆向右偏
@@ -160,14 +185,17 @@ local moonYInt = math.sqrt(math.max(0, MOON_R * MOON_R - moonXInt * moonXInt))
 
 local function AddMoonBar(x1, x2, y)
     local w = x2 - x1
-    if w < 1 then return end
-    local tex = NewTexture("Interface\\Buttons\\WHITE8x8", w, 2.4)
+    if w < 0.8 then return end
+    local tex = NewTexture(TEX_SPARK, w * 1.35, 2.2)
     tex:SetPoint("CENTER", frame, "CENTER", (x1 + x2) / 2, y + MOON_CENTER_Y)
-    tex:SetAlpha(0.42)
-    moon.segments[#moon.segments + 1] = { tex = tex, base = 0.42 }
+    -- 月牙上下尖端自然变淡（cos 衰减），中间最亮
+    local tipFade = math.cos((y / moonYInt) * (math.pi * 0.45))
+    local baseAlpha = 0.28 + 0.25 * tipFade
+    tex:SetAlpha(baseAlpha)
+    moon.segments[#moon.segments + 1] = { tex = tex, base = baseAlpha }
 end
 
-for y = -moonYInt, moonYInt, 2 do
+for y = -moonYInt, moonYInt, 1 do
     local outerHalf = math.sqrt(math.max(0, MOON_R * MOON_R - y * y))
     local dy = y - MOON_HOLE_Y
     local holeHalf = math.sqrt(math.max(0, MOON_HOLE_R * MOON_HOLE_R - dy * dy))
@@ -182,10 +210,22 @@ for y = -moonYInt, moonYInt, 2 do
     end
 end
 
-moon.glowBig = NewTexture("Interface\\Cooldown\\star4", 110, 110)
-moon.glowBig:SetPoint("CENTER", frame, "CENTER", 4, 72)
-moon.glowSmall = NewTexture("Interface\\Cooldown\\star4", 40, 40)
-moon.glowSmall:SetPoint("CENTER", frame, "CENTER", 14, 72)
+-- 沿月牙外弧线点缀 5 颗微光星尘，柔化几何边缘
+local starAngles = { 135, 160, 180, 200, 225 }
+for i, deg in ipairs(starAngles) do
+    local rad = math.rad(deg)
+    local sx = math.cos(rad) * (MOON_R - 1)
+    local sy = math.sin(rad) * (MOON_R - 1) + MOON_CENTER_Y
+    local st = NewTexture(TEX_STAR, 14 + (i % 2) * 6, 14 + (i % 2) * 6)
+    st:SetPoint("CENTER", frame, "CENTER", sx, sy)
+    moon.edgeStars[i] = { tex = st, phase = i * 1.2 }
+end
+
+-- 月牙背后的两层柔和光晕
+moon.glowBig = NewTexture(TEX_GLOW, 130, 130)
+moon.glowBig:SetPoint("CENTER", frame, "CENTER", -6, 72)
+moon.glowSmall = NewTexture(TEX_STAR, 55, 55)
+moon.glowSmall:SetPoint("CENTER", frame, "CENTER", -16, 72)
 
 local themeColor = { 0.55, 0.82, 1 }
 local activeStyles = { ring = false, rise = false, fall = false, pulse = false, beam = false }
@@ -198,6 +238,9 @@ local function ApplyHeadTheme(style, color)
     for _, item in ipairs(moon.segments) do
         item.tex:Hide()
         item.tex:SetAlpha(0)
+    end
+    for _, st in ipairs(moon.edgeStars) do
+        st.tex:Hide()
     end
     moon.glowBig:Hide()
     moon.glowSmall:Hide()
@@ -225,6 +268,10 @@ local function ApplyHeadTheme(style, color)
             item.tex:SetVertexColor(themeColor[1], themeColor[2], themeColor[3], 1)
             item.tex:Show()
         end
+        for _, st in ipairs(moon.edgeStars) do
+            st.tex:SetVertexColor(1, 1, 1, 1)
+            st.tex:Show()
+        end
         moon.glowBig:SetVertexColor(themeColor[1], themeColor[2], themeColor[3], 1)
         moon.glowSmall:SetVertexColor(1, 1, 1, 1)
         moon.glowBig:Show()
@@ -237,7 +284,7 @@ local updateAcc = 0
 
 frame:SetScript("OnUpdate", function(_, elapsed)
     updateAcc = updateAcc + elapsed
-    if updateAcc < 0.03 then return end
+    if updateAcc < 0.025 then return end -- 约 40fps，动画更顺滑
     local dt = updateAcc
     updateAcc = 0
     elapsedTotal = elapsedTotal + dt
@@ -253,24 +300,34 @@ frame:SetScript("OnUpdate", function(_, elapsed)
         end
     end
 
+    -- 上升星尘：sin 生命周期缩放，避免突然出现/消失
     if activeStyles.rise then
         for i, p in ipairs(groups.rise) do
             local prog = (p.phase + elapsedTotal * p.speed / 160) % 1
-            local y = -60 + prog * 140
-            local x = p.x + math.sin(elapsedTotal * 1.5 + i) * 8
+            local life = math.sin(prog * math.pi)
+            local y = -60 + prog * 145
+            local x = p.x + math.sin(elapsedTotal * 1.4 + i) * p.sway
             p.tex:SetPoint("CENTER", frame, "CENTER", x, y)
-            p.tex:SetAlpha(math.sin(prog * math.pi) * 0.65)
-            if p.tex.SetRotation then pcall(p.tex.SetRotation, p.tex, elapsedTotal * p.spin) end
+            p.tex:SetAlpha(life * 0.70)
+            local scale = 0.5 + 0.6 * life
+            p.tex:SetSize(p.baseSize * scale, p.baseSize * scale)
+            if p.tex.SetRotation then
+                pcall(p.tex.SetRotation, p.tex, elapsedTotal * p.spin)
+            end
         end
     end
 
+    -- 下坠星尘：保持原轨迹，纹理换成柔光点后补上缩放呼吸
     if activeStyles.fall then
         for i, p in ipairs(groups.fall) do
             local prog = (p.phase + elapsedTotal * p.speed / 180) % 1
+            local life = math.sin(prog * math.pi)
             local y = 80 - prog * 150
             local x = p.x + math.sin(elapsedTotal * 1.2 + i) * 10
             p.tex:SetPoint("CENTER", frame, "CENTER", x, y)
-            p.tex:SetAlpha(math.sin(prog * math.pi) * 0.65)
+            p.tex:SetAlpha(life * 0.65)
+            local scale = 0.5 + 0.5 * life
+            p.tex:SetSize(p.baseSize * scale, p.baseSize * scale)
             if p.tex.SetRotation then pcall(p.tex.SetRotation, p.tex, elapsedTotal * p.spin) end
         end
     end
@@ -285,24 +342,30 @@ frame:SetScript("OnUpdate", function(_, elapsed)
         end
     end
 
+    -- 月光光束：柔和光柱下洒，带轻微呼吸明暗
     if activeStyles.beam then
         for i, p in ipairs(groups.beam) do
             local prog = (p.phase + elapsedTotal * p.speed) % 1
-            -- 从月牙下沿（y≈35）往下洒到脚边，不碰月牙顶端
-            local y = 35 - prog * 100
-            local x = p.x + math.sin(elapsedTotal * 0.8 + i) * 3
+            local life = math.sin(prog * math.pi)
+            local y = 40 - prog * 95
+            local x = p.x + math.sin(elapsedTotal * 0.7 + i) * 3
             p.tex:SetPoint("CENTER", frame, "CENTER", x, y)
-            p.tex:SetAlpha(math.sin(prog * math.pi) * 0.18)
+            p.tex:SetAlpha(life * 0.22)
         end
     end
 
+    -- 月牙本体与边缘星尘呼吸
     if moonActive then
-        local pulse = 0.8 + 0.2 * math.sin(elapsedTotal * 2)
+        local pulse = 0.85 + 0.15 * math.sin(elapsedTotal * 2.0)
         for _, item in ipairs(moon.segments) do
             item.tex:SetAlpha(item.base * pulse)
         end
-        moon.glowBig:SetAlpha(0.10 + 0.05 * math.sin(elapsedTotal * 1.3))
-        moon.glowSmall:SetAlpha(0.25 + 0.10 * math.sin(elapsedTotal * 1.7))
+        for _, st in ipairs(moon.edgeStars) do
+            local twinkle = 0.35 + 0.45 * (0.5 + 0.5 * math.sin(elapsedTotal * 2.8 + st.phase))
+            st.tex:SetAlpha(twinkle)
+        end
+        moon.glowBig:SetAlpha(0.16 + 0.06 * math.sin(elapsedTotal * 1.3))
+        moon.glowSmall:SetAlpha(0.30 + 0.12 * math.sin(elapsedTotal * 1.7))
     end
 end)
 
