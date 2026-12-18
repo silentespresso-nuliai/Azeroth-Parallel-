@@ -26,50 +26,74 @@ local HEAD_STYLES = {
         [1] = { name = "月穹星环", styles = { "beam", "rise" }, color = { 0.82, 0.9, 1 }, moon = true },
         -- 野性德：三道斜向抓痕挥砍渐隐 + 少量上升星尘
         [2] = { name = "兽爪血痕", styles = { "claw", "rise" }, color = { 0.9, 0.3, 0.2 } },
-        -- 守护德：六边形护盾框 + 中心低频厚重呼吸脉冲
-        [3] = { name = "厚土壁垒", styles = { "shield" }, color = { 0.7, 0.55, 0.3 }, shield = true },
-        -- 恢复德：星星与激活光斑围成圆形轨道缓慢公转
-        [4] = { name = "生命花环", styles = { "wreath" }, color = { 0.4, 0.9, 0.5 } },
+        -- 守护德：巨熊掌印（掌心柔光 + 四趾短爪，低频心跳脉冲）
+        [3] = { name = "巨熊壁垒", styles = { "ring", "pulse" }, color = { 0.82, 0.58, 0.25 }, shape = "bear" },
+        -- 恢复德：星星与激活光斑围成 3D 椭圆花冠缓慢公转
+        [4] = { name = "生命花环", shape = "bloom", color = { 0.4, 0.9, 0.5 } },
     },
     PALADIN = {
-        [1] = { name = "圣光冠冕", styles = { "ring", "rise" } },
-        [2] = { name = "壁垒光环", styles = { "ring", "pulse" } },
-        [3] = { name = "审判之刃", styles = { "ring", "rise" }, color = { 1, 0.75, 0.35 } },
+        -- 神圣：圣光花冠 + 柔和暖金光束
+        [1] = { name = "圣光冠冕", styles = { "beam" }, shape = "bloom", color = { 1, 0.88, 0.55 } },
+        -- 防护：烈日尖芒 + 炽热金橙脉冲
+        [2] = { name = "壁垒光环", styles = { "pulse" }, shape = "sun", color = { 1, 0.65, 0.25 } },
+        -- 惩戒：十字圣光 + 圣洁金红
+        [3] = { name = "审判之刃", styles = { "rise" }, shape = "cross", color = { 1, 0.65, 0.35 } },
     },
     PRIEST = {
-        [1] = { name = "圣盾光环", styles = { "ring", "pulse" } },
-        [2] = { name = "圣辉冠", styles = { "rise", "pulse" } },
-        [3] = { name = "虚空之眼", styles = { "ring", "fall" }, color = { 0.5, 0.25, 0.7 } },
+        -- 戒律：真言圣盾 + 圣洁白金脉冲
+        [1] = { name = "圣盾光环", styles = { "shield", "pulse" }, shield = true, color = { 0.98, 0.95, 0.85 } },
+        -- 神圣：神圣花冠 + 亮金圣光
+        [2] = { name = "圣辉冠", styles = { "beam" }, shape = "bloom", color = { 1, 0.88, 0.5 } },
+        -- 暗影：暗蚀黑月 + 深邃虚空紫（不带光束，与平衡德月光形成光暗对比）
+        [3] = { name = "暗蚀虚空", styles = { "fall", "pulse" }, moon = true, color = { 0.52, 0.15, 0.88 } },
     },
     WARLOCK = {
-        [1] = { name = "痛苦之环", styles = { "ring", "fall" }, color = { 0.6, 0.2, 0.5 } },
-        [2] = { name = "邪能之角", styles = { "ring", "rise" }, color = { 0.5, 1, 0.2 } },
-        [3] = { name = "混沌火冠", styles = { "rise", "pulse" }, color = { 0.8, 0.5, 0.15 } },
+        -- 痛苦：邪能诅咒阵 + 暗绿腐蚀
+        [1] = { name = "痛苦之环", styles = { "fall", "pulse" }, shape = "rune", color = { 0.48, 0.85, 0.20 } },
+        -- 恶魔：恶魔利爪 + 邪能紫红
+        [2] = { name = "邪能之角", styles = { "claw", "rise" }, color = { 0.75, 0.25, 0.7 } },
+        -- 毁灭：混沌狱火烈阳 + 暗红狱火
+        [3] = { name = "混沌火冠", styles = { "rise", "pulse" }, shape = "sun", color = { 1.00, 0.28, 0.12 } },
     },
     MAGE = {
-        [1] = { name = "奥术符文环", styles = { "ring", "pulse" }, color = { 0.45, 0.65, 1 } },
-        [2] = { name = "烈焰王冠", styles = { "rise", "pulse" }, color = { 1, 0.5, 0.15 } },
-        [3] = { name = "冰晶光环", styles = { "ring", "fall" }, color = { 0.6, 0.85, 1 } },
+        -- 奥术：奥术三角阵 + 秘法紫蓝
+        [1] = { name = "奥术符文环", styles = { "ring" }, shape = "rune", color = { 0.5, 0.5, 1 } },
+        -- 火焰：炎爆烈阳 + 赤红火光
+        [2] = { name = "烈焰王冠", styles = { "rise" }, shape = "sun", color = { 1, 0.4, 0.15 } },
+        -- 冰霜：寒冰六棱晶 + 冰晶坠落
+        [3] = { name = "冰晶光环", styles = { "shield", "fall" }, shield = true, color = { 0.6, 0.85, 1 } },
     },
     WARRIOR = {
-        [1] = { name = "刃光冠", styles = { "ring", "rise" }, color = { 0.9, 0.75, 0.5 } },
-        [2] = { name = "血怒之冠", styles = { "rise", "pulse" }, color = { 0.9, 0.2, 0.15 } },
-        [3] = { name = "铁壁光环", styles = { "ring", "pulse" }, color = { 0.6, 0.6, 0.65 } },
+        -- 武器：兵刃重劈三道刃痕 + 炽红战意
+        [1] = { name = "刃光冠", styles = { "claw", "pulse" }, color = { 0.90, 0.35, 0.20 } },
+        -- 狂怒：血色旋风斩 + 猩红狂暴
+        [2] = { name = "血怒之冠", styles = { "rise" }, shape = "vortex", color = { 0.9, 0.2, 0.15 } },
+        -- 防护：六角壁垒 + 冷钢灰蓝
+        [3] = { name = "铁壁光环", styles = { "shield", "ring" }, shield = true, color = { 0.6, 0.65, 0.8 } },
     },
     ROGUE = {
-        [1] = { name = "毒刃之环", styles = { "ring", "rise" }, color = { 0.55, 0.8, 0.25 } },
-        [2] = { name = "火药光环", styles = { "ring", "fall" }, color = { 0.9, 0.6, 0.25 } },
-        [3] = { name = "暗影之眼", styles = { "ring", "fall" }, color = { 0.5, 0.3, 0.7 } },
+        -- 刺杀：三道刃痕 + 血腥红
+        [1] = { name = "鲜血割喉", styles = { "claw", "rise", "fall" }, color = { 0.88, 0.12, 0.15 } },
+        -- 战斗：剑刃乱舞旋风 + 明黄刀光
+        [2] = { name = "火药光环", styles = { "ring" }, shape = "vortex", color = { 0.95, 0.85, 0.3 } },
+        -- 敏锐：剧毒翡翠涟漪 + 毒液升腾与脉动
+        [3] = { name = "淬毒诡影", styles = { "fall", "pulse" }, shape = "ripple", color = { 0.35, 0.92, 0.22 } },
     },
     HUNTER = {
-        [1] = { name = "兽魂之环", styles = { "ring", "rise" }, color = { 0.6, 0.5, 0.3 } },
-        [2] = { name = "鹰眼之光", styles = { "ring", "pulse" }, color = { 0.8, 0.75, 0.35 } },
-        [3] = { name = "荒野之息", styles = { "ring", "fall" }, color = { 0.55, 0.65, 0.3 } },
+        -- 兽王：野性三爪痕 + 琥珀兽魂
+        [1] = { name = "兽魂之环", styles = { "claw", "rise" }, color = { 0.85, 0.65, 0.25 } },
+        -- 射击：鹰眼狙击准星 + 翠绿微光
+        [2] = { name = "鹰眼狙击", styles = { "beam", "pulse" }, shape = "scope", color = { 0.35, 0.95, 0.55 } },
+        -- 生存：游侠追踪罗盘 + 丛林绿
+        [3] = { name = "荒野之息", styles = { "ring", "fall" }, shape = "scope", color = { 0.45, 0.82, 0.30 } },
     },
     SHAMAN = {
-        [1] = { name = "元素之冠", styles = { "rise", "pulse" }, color = { 1, 0.55, 0.2 } },
-        [2] = { name = "风暴之环", styles = { "ring", "pulse" }, color = { 0.5, 0.75, 1 } },
-        [3] = { name = "生命之泉", styles = { "rise", "ring" }, color = { 0.4, 0.9, 0.7 } },
+        -- 元素：锯齿闪电 + 电光蓝
+        [1] = { name = "元素之冠", styles = { "beam" }, shape = "bolt", color = { 0.45, 0.72, 1 } },
+        -- 增强：风怒黑旋风 + 深青暗蓝
+        [2] = { name = "风暴之环", styles = { "rise" }, shape = "vortex", color = { 0.22, 0.48, 0.55 } },
+        -- 恢复：潮汐水波 + 碧水青蓝
+        [3] = { name = "生命之泉", styles = { "rise" }, shape = "ripple", color = { 0.35, 0.85, 0.8 } },
     },
 }
 
@@ -83,7 +107,7 @@ frame:SetFrameStrata("BACKGROUND")
 frame:EnableMouse(false)
 frame:Hide()
 
-local groups = { ring = {}, rise = {}, fall = {}, pulse = {}, beam = {}, claw = {}, wreath = {}, shield = {} }
+local groups = { ring = {}, rise = {}, fall = {}, pulse = {}, beam = {}, claw = {}, shield = {} }
 
 -- 客户端自带柔和光效纹理：优先用无硬边的柔光，缺失时自动回退到已确认存在的 star4 / WHITE8x8
 local TEX_STAR  = "Interface\\Cooldown\\star4"
@@ -189,20 +213,6 @@ for i = 1, 3 do
     }
 end
 
--- 恢复德专属：star4 + IconAlert 围成圆形轨道缓慢公转
-for i = 1, 10 do
-    local isAlert = (i % 2 == 0)
-    local size = isAlert and 18 or 12
-    groups.wreath[i] = {
-        tex = NewTexture(isAlert and TEX_ALERT or TEX_STAR, size, size),
-        angle = (i / 10) * math.pi * 2,
-        speed = 0.28 + math.random() * 0.12,
-        radius = 56 + math.random(0, 4),
-        centerY = 16,
-        alpha = 0.50 + math.random() * 0.20,
-    }
-end
-
 -- 守护德专属：6 根 CastingBar-Spark 拼成六边形护盾框 + 中心 GenericGlow64 呼吸光晕
 local HEX_R = 50
 local HEX_CENTER_Y = 10
@@ -280,14 +290,461 @@ moon.glowBig:SetPoint("CENTER", frame, "CENTER", -6, 72)
 moon.glowSmall = NewTexture(TEX_STAR, 55, 55)
 moon.glowSmall:SetPoint("CENTER", frame, "CENTER", -16, 72)
 
+-- ==========================================
+-- 通用抽象图腾（跨职业复用，靠主题色区分）
+-- ==========================================
+-- 每个图腾都自包含 Clear / Activate / Update，OnUpdate 里不再新建纹理或表。
+-- 统一放进 local shapes 字典，避免在文件顶层平铺大量独立 local。
+local shapes = {}
+
+do
+    -- bloom：3D 椭圆花冠（近处大而亮、远处小而暗，缓慢公转）
+    local bloom = { items = {} }
+    for i = 1, 12 do
+        local isAlert = (i % 2 == 0)
+        local size = isAlert and 16 or 10
+        bloom.items[i] = {
+            tex = NewTexture(isAlert and TEX_ALERT or TEX_STAR, size, size),
+            angle = (i / 12) * math.pi * 2,
+            speed = 0.32 + math.random() * 0.10,
+            baseSize = size,
+            phase = i * 0.7,
+        }
+    end
+    bloom.Clear = function()
+        for _, p in ipairs(bloom.items) do
+            p.tex:Hide()
+            p.tex:SetAlpha(0)
+        end
+    end
+    bloom.Activate = function(color)
+        for _, p in ipairs(bloom.items) do
+            p.tex:SetVertexColor(color[1], color[2], color[3], 1)
+            p.tex:Show()
+        end
+    end
+    bloom.Update = function(t)
+        local RX, RY, CY = 58, 24, 26
+        for _, p in ipairs(bloom.items) do
+            local a = p.angle + t * p.speed
+            local depth = 0.5 + 0.5 * math.sin(a)
+            local scale = 0.72 + 0.42 * depth
+            p.tex:SetPoint("CENTER", frame, "CENTER", math.cos(a) * RX, CY + math.sin(a) * RY)
+            p.tex:SetSize(p.baseSize * scale, p.baseSize * scale)
+            p.tex:SetAlpha(0.35 + 0.45 * depth + 0.10 * math.sin(t * 2 + p.phase))
+            if p.tex.SetRotation then pcall(p.tex.SetRotation, p.tex, a + math.pi / 2) end
+        end
+    end
+    shapes.bloom = bloom
+end
+
+do
+    -- cross：十字圣光（两根柔光条 + 中心光晕 + 四角星芒）
+    local cross = { bars = {}, tips = {} }
+    local vbar = NewTexture(TEX_SPARK, 16, 92)
+    vbar:SetPoint("CENTER", frame, "CENTER", 0, 18)
+    local hbar = NewTexture(TEX_SPARK, 92, 16)
+    hbar:SetPoint("CENTER", frame, "CENTER", 0, 18)
+    cross.bars[1], cross.bars[2] = vbar, hbar
+    local glow = NewTexture(TEX_GLOW, 96, 96)
+    glow:SetPoint("CENTER", frame, "CENTER", 0, 18)
+    cross.glow = glow
+    local tipPos = { { 0, 66 }, { 0, -30 }, { -48, 18 }, { 48, 18 } }
+    for i, pos in ipairs(tipPos) do
+        local st = NewTexture(TEX_STAR, 14, 14)
+        st:SetPoint("CENTER", frame, "CENTER", pos[1], pos[2])
+        cross.tips[i] = { tex = st, phase = i * 0.9 }
+    end
+    cross.Clear = function()
+        for _, tex in ipairs(cross.bars) do tex:Hide(); tex:SetAlpha(0) end
+        cross.glow:Hide()
+        cross.glow:SetAlpha(0)
+        for _, p in ipairs(cross.tips) do p.tex:Hide(); p.tex:SetAlpha(0) end
+    end
+    cross.Activate = function(color)
+        for _, tex in ipairs(cross.bars) do
+            tex:SetVertexColor(color[1], color[2], color[3], 1)
+            tex:Show()
+        end
+        cross.glow:SetVertexColor(color[1], color[2], color[3], 1)
+        cross.glow:Show()
+        local r = math.min(1, color[1] + 0.2)
+        local g = math.min(1, color[2] + 0.2)
+        local b = math.min(1, color[3] + 0.2)
+        for _, p in ipairs(cross.tips) do
+            p.tex:SetVertexColor(r, g, b, 1)
+            p.tex:Show()
+        end
+    end
+    cross.Update = function(t)
+        local breathe = 0.5 + 0.5 * math.sin(t * 1.6)
+        local barAlpha = 0.42 + 0.22 * breathe
+        for _, tex in ipairs(cross.bars) do tex:SetAlpha(barAlpha) end
+        cross.glow:SetAlpha(0.16 + 0.14 * breathe)
+        cross.glow:SetScale(0.92 + 0.14 * breathe)
+        for _, p in ipairs(cross.tips) do
+            p.tex:SetAlpha(0.35 + 0.45 * (0.5 + 0.5 * math.sin(t * 2.6 + p.phase)))
+        end
+    end
+    shapes.cross = cross
+end
+
+do
+    -- rune：奥术三角阵（三条柔光边 + 三颗顶点星尘 + 中心光晕，缓慢旋转）
+    local rune = { edges = {}, stars = {}, glow = nil }
+    for i = 1, 3 do
+        local tex = NewTexture(TEX_SPARK, 86, 12)
+        tex:SetPoint("CENTER", frame, "CENTER", 0, 16)
+        rune.edges[i] = tex
+    end
+    for i = 1, 3 do
+        local st = NewTexture(TEX_STAR, 14, 14)
+        st:SetPoint("CENTER", frame, "CENTER", 0, 16)
+        rune.stars[i] = { tex = st, phase = i * 1.1 }
+    end
+    local glow = NewTexture(TEX_GLOW, 86, 86)
+    glow:SetPoint("CENTER", frame, "CENTER", 0, 16)
+    rune.glow = glow
+    rune.Clear = function()
+        for _, tex in ipairs(rune.edges) do tex:Hide(); tex:SetAlpha(0) end
+        for _, p in ipairs(rune.stars) do p.tex:Hide(); p.tex:SetAlpha(0) end
+        rune.glow:Hide()
+        rune.glow:SetAlpha(0)
+    end
+    rune.Activate = function(color)
+        for _, tex in ipairs(rune.edges) do
+            tex:SetVertexColor(color[1], color[2], color[3], 1)
+            tex:Show()
+        end
+        for _, p in ipairs(rune.stars) do
+            p.tex:SetVertexColor(1, 1, 1, 1)
+            p.tex:Show()
+        end
+        rune.glow:SetVertexColor(color[1], color[2], color[3], 1)
+        rune.glow:Show()
+    end
+    rune.Update = function(t)
+        local R, CY = 48, 16
+        local spin = t * 0.35
+        for i = 1, 3 do
+            local a1 = spin + math.rad(90 + (i - 1) * 120)
+            local a2 = spin + math.rad(90 + i * 120)
+            local x1, y1 = math.cos(a1) * R, math.sin(a1) * R + CY
+            local x2, y2 = math.cos(a2) * R, math.sin(a2) * R + CY
+            local edge = rune.edges[i]
+            edge:SetPoint("CENTER", frame, "CENTER", (x1 + x2) / 2, (y1 + y2) / 2)
+            if edge.SetRotation then
+                pcall(edge.SetRotation, edge, -math.atan2(y2 - y1, x2 - x1))
+            end
+            edge:SetAlpha(0.42 + 0.18 * math.sin(t * 1.8 + i))
+            local star = rune.stars[i]
+            star.tex:SetPoint("CENTER", frame, "CENTER", x1, y1)
+            star.tex:SetAlpha(0.45 + 0.40 * (0.5 + 0.5 * math.sin(t * 2.4 + star.phase)))
+        end
+        local glowPulse = 0.5 + 0.5 * math.sin(t * 1.5)
+        rune.glow:SetScale(0.92 + 0.12 * glowPulse)
+        rune.glow:SetAlpha(0.12 + 0.10 * glowPulse)
+    end
+    shapes.rune = rune
+end
+
+do
+    -- sun：烈日尖芒（中心亮核 + 4 长 4 短放射尖芒，带正弦微摆）
+    local sun = { rays = {}, core = nil }
+    sun.core = NewTexture(TEX_STAR, 44, 44)
+    sun.core:SetPoint("CENTER", frame, "CENTER", 0, 18)
+    for i = 1, 8 do
+        local isLong = (i % 2 == 1)
+        local ang = math.rad((i - 1) * 45)
+        local dist = isLong and 36 or 26
+        local tex = NewTexture(TEX_SPARK, isLong and 10 or 7, isLong and 64 or 40)
+        tex:SetPoint("CENTER", frame, "CENTER", math.sin(ang) * dist, 18 + math.cos(ang) * dist)
+        -- 纹理竖放（高度 > 宽度）：从竖直朝上顺时针旋转 ang 即指向对应方向
+        if tex.SetRotation then pcall(tex.SetRotation, tex, ang) end
+        sun.rays[i] = { tex = tex, angle = ang, dist = dist, isLong = isLong, phase = i * 0.7 }
+    end
+    sun.Clear = function()
+        sun.core:Hide()
+        sun.core:SetAlpha(0)
+        for _, p in ipairs(sun.rays) do p.tex:Hide(); p.tex:SetAlpha(0) end
+    end
+    sun.Activate = function(color)
+        sun.core:SetVertexColor(color[1], color[2], color[3], 1)
+        sun.core:Show()
+        for _, p in ipairs(sun.rays) do
+            p.tex:SetVertexColor(color[1], color[2], color[3], 1)
+            p.tex:Show()
+        end
+    end
+    sun.Update = function(t)
+        local breathe = 0.5 + 0.5 * math.sin(t * 2.0)
+        local coreSize = 38 + 14 * breathe
+        sun.core:SetSize(coreSize, coreSize)
+        sun.core:SetAlpha(0.45 + 0.35 * breathe)
+        for _, p in ipairs(sun.rays) do
+            local sway = math.sin(t * 1.5 + p.phase) * (p.isLong and math.rad(5) or math.rad(3))
+            local a = p.angle + sway
+            local d = p.dist + (p.isLong and 2 or 1) * breathe
+            p.tex:SetPoint("CENTER", frame, "CENTER", math.sin(a) * d, 18 + math.cos(a) * d)
+            if p.tex.SetRotation then pcall(p.tex.SetRotation, p.tex, a) end
+            p.tex:SetAlpha((p.isLong and 0.55 or 0.40) + 0.22 * breathe)
+        end
+    end
+    shapes.sun = sun
+end
+
+do
+    -- bolt：锯齿闪电（3 段折线 + 2 颗折角电弧点，高频闪烁）
+    local bolt = { segs = {}, nodes = {} }
+    local pts = {
+        { -36, 2 }, { 10, 16 }, { -12, 28 }, { 26, 42 },
+    }
+    for i = 1, 3 do
+        local x1, y1 = pts[i][1], pts[i][2]
+        local x2, y2 = pts[i + 1][1], pts[i + 1][2]
+        local dx, dy = x2 - x1, y2 - y1
+        local len = math.sqrt(dx * dx + dy * dy)
+        local tex = NewTexture(TEX_SPARK, len + 10, 7)
+        tex:SetPoint("CENTER", frame, "CENTER", (x1 + x2) / 2, (y1 + y2) / 2)
+        if tex.SetRotation then pcall(tex.SetRotation, tex, -math.atan2(dy, dx)) end
+        bolt.segs[i] = tex
+    end
+    for i = 2, 3 do
+        local st = NewTexture(TEX_STAR, 12, 12)
+        st:SetPoint("CENTER", frame, "CENTER", pts[i][1], pts[i][2])
+        bolt.nodes[i - 1] = { tex = st, phase = i * 1.7 }
+    end
+    bolt.Clear = function()
+        for _, tex in ipairs(bolt.segs) do tex:Hide(); tex:SetAlpha(0) end
+        for _, p in ipairs(bolt.nodes) do p.tex:Hide(); p.tex:SetAlpha(0) end
+    end
+    bolt.Activate = function(color)
+        for _, tex in ipairs(bolt.segs) do
+            tex:SetVertexColor(color[1], color[2], color[3], 1)
+            tex:Show()
+        end
+        for _, p in ipairs(bolt.nodes) do
+            p.tex:SetVertexColor(math.min(1, color[1] + 0.25), math.min(1, color[2] + 0.25), math.min(1, color[3] + 0.25), 1)
+            p.tex:Show()
+        end
+    end
+    bolt.Update = function(t)
+        for i, tex in ipairs(bolt.segs) do
+            -- 高频不规则闪烁：多个不同频率的绝对值正弦叠加
+            local a = math.abs(math.sin(t * 21 + i * 1.9)) * math.abs(math.sin(t * 7.3 + i))
+            local alpha = 0.35 + 0.65 * a
+            if math.sin(t * 15 + i * 2.4) > 0.86 then alpha = 1 end
+            tex:SetAlpha(alpha)
+        end
+        for _, p in ipairs(bolt.nodes) do
+            local flick = math.abs(math.sin(t * 19 + p.phase))
+            p.tex:SetAlpha(0.35 + 0.60 * flick)
+        end
+    end
+    shapes.bolt = bolt
+end
+
+do
+    -- vortex：风怒旋风（4 层下窄上宽的横向椭圆光弧 + 2 颗高速公转星芒）
+    local vortex = { layers = {}, orbit = {} }
+    local baseY = { -22, -4, 14, 32 }
+    local widths = { 42, 62, 82, 102 }
+    for i = 1, 4 do
+        local tex = NewTexture(TEX_SPARK, widths[i], 10)
+        tex:SetPoint("CENTER", frame, "CENTER", 0, baseY[i])
+        vortex.layers[i] = {
+            tex = tex, baseY = baseY[i], width = widths[i],
+            phase = (i - 1) * 1.4, amp = 8 + i * 4,
+        }
+    end
+    for i = 1, 2 do
+        local st = NewTexture(TEX_STAR, 14, 14)
+        st:SetPoint("CENTER", frame, "CENTER", 0, 6)
+        vortex.orbit[i] = { tex = st, phase = (i - 1) * math.pi, speed = 3.2 + i * 0.5 }
+    end
+    vortex.Clear = function()
+        for _, p in ipairs(vortex.layers) do p.tex:Hide(); p.tex:SetAlpha(0) end
+        for _, p in ipairs(vortex.orbit) do p.tex:Hide(); p.tex:SetAlpha(0) end
+    end
+    vortex.Activate = function(color)
+        for _, p in ipairs(vortex.layers) do
+            p.tex:SetVertexColor(color[1], color[2], color[3], 1)
+            p.tex:Show()
+        end
+        for _, p in ipairs(vortex.orbit) do
+            p.tex:SetVertexColor(math.min(1, color[1] + 0.25), math.min(1, color[2] + 0.25), math.min(1, color[3] + 0.25), 1)
+            p.tex:Show()
+        end
+    end
+    vortex.Update = function(t)
+        for _, p in ipairs(vortex.layers) do
+            local wob = math.sin(t * 3.0 + p.phase)
+            local x = wob * p.amp
+            local y = p.baseY + math.sin(t * 2.2 + p.phase) * 3
+            p.tex:SetPoint("CENTER", frame, "CENTER", x, y)
+            if p.tex.SetRotation then pcall(p.tex.SetRotation, p.tex, wob * 0.14) end
+            local w = p.width * (0.92 + 0.10 * math.abs(wob))
+            p.tex:SetSize(w, 10)
+            p.tex:SetAlpha(0.42 + 0.20 * (0.5 + 0.5 * wob))
+        end
+        for _, p in ipairs(vortex.orbit) do
+            local a = t * p.speed + p.phase
+            p.tex:SetPoint("CENTER", frame, "CENTER", math.cos(a) * 26, 6 + math.sin(a) * 11)
+            p.tex:SetAlpha(0.45 + 0.35 * (0.5 + 0.5 * math.sin(t * 6 + p.phase)))
+        end
+    end
+    shapes.vortex = vortex
+end
+
+do
+    -- ripple：潮汐水波（3 组同心扁椭圆波纹，每组 8 颗星点，由内向外扩散渐隐）
+    local ripple = { rings = {} }
+    for r = 1, 3 do
+        local ring = { items = {}, offset = (r - 1) / 3 }
+        for j = 1, 8 do
+            local st = NewTexture(TEX_STAR, 12, 12)
+            st:SetPoint("CENTER", frame, "CENTER", 0, 10)
+            ring.items[j] = { tex = st, angle = (j / 8) * math.pi * 2 }
+        end
+        ripple.rings[r] = ring
+    end
+    ripple.Clear = function()
+        for _, ring in ipairs(ripple.rings) do
+            for _, p in ipairs(ring.items) do p.tex:Hide(); p.tex:SetAlpha(0) end
+        end
+    end
+    ripple.Activate = function(color)
+        for _, ring in ipairs(ripple.rings) do
+            for _, p in ipairs(ring.items) do
+                p.tex:SetVertexColor(color[1], color[2], color[3], 1)
+                p.tex:Show()
+            end
+        end
+    end
+    ripple.Update = function(t)
+        for _, ring in ipairs(ripple.rings) do
+            local prog = (t * 0.45 + ring.offset) % 1
+            local radius = 12 + prog * 44
+            local alpha = (1 - prog) * 0.62
+            local size = 8 + (1 - prog) * 6
+            for _, p in ipairs(ring.items) do
+                local a = p.angle + t * 0.30
+                p.tex:SetPoint("CENTER", frame, "CENTER",
+                    math.cos(a) * radius, 10 + math.sin(a) * radius * 0.42)
+                p.tex:SetSize(size, size)
+                p.tex:SetAlpha(alpha)
+            end
+        end
+    end
+    shapes.ripple = ripple
+end
+
+do
+    -- scope：鹰眼狙击准星（8 星圆环 + 四向细针 + 中心锁定星点）
+    local scope = { ring = {}, needles = {}, center = nil }
+    for i = 1, 8 do
+        local st = NewTexture(TEX_STAR, 8, 8)
+        st:SetPoint("CENTER", frame, "CENTER", 0, 16)
+        scope.ring[i] = { tex = st, angle = (i / 8) * math.pi * 2, phase = i * 0.6 }
+    end
+    local topNeedle = NewTexture(TEX_SPARK, 5, 18)
+    topNeedle:SetPoint("CENTER", frame, "CENTER", 0, 16 + 24)
+    local bottomNeedle = NewTexture(TEX_SPARK, 5, 18)
+    bottomNeedle:SetPoint("CENTER", frame, "CENTER", 0, 16 - 24)
+    local leftNeedle = NewTexture(TEX_SPARK, 18, 5)
+    leftNeedle:SetPoint("CENTER", frame, "CENTER", -24, 16)
+    local rightNeedle = NewTexture(TEX_SPARK, 18, 5)
+    rightNeedle:SetPoint("CENTER", frame, "CENTER", 24, 16)
+    scope.needles[1], scope.needles[2] = topNeedle, bottomNeedle
+    scope.needles[3], scope.needles[4] = leftNeedle, rightNeedle
+    scope.center = NewTexture(TEX_STAR, 16, 16)
+    scope.center:SetPoint("CENTER", frame, "CENTER", 0, 16)
+    scope.Clear = function()
+        for _, p in ipairs(scope.ring) do p.tex:Hide(); p.tex:SetAlpha(0) end
+        for _, tex in ipairs(scope.needles) do tex:Hide(); tex:SetAlpha(0) end
+        scope.center:Hide()
+        scope.center:SetAlpha(0)
+    end
+    scope.Activate = function(color)
+        for _, p in ipairs(scope.ring) do
+            p.tex:SetVertexColor(color[1], color[2], color[3], 1)
+            p.tex:Show()
+        end
+        for _, tex in ipairs(scope.needles) do
+            tex:SetVertexColor(color[1], color[2], color[3], 1)
+            tex:Show()
+        end
+        scope.center:SetVertexColor(math.min(1, color[1] + 0.2), math.min(1, color[2] + 0.2), math.min(1, color[3] + 0.2), 1)
+        scope.center:Show()
+    end
+    scope.Update = function(t)
+        local spin = t * 0.5
+        for _, p in ipairs(scope.ring) do
+            local a = p.angle + spin
+            p.tex:SetPoint("CENTER", frame, "CENTER", math.cos(a) * 34, 16 + math.sin(a) * 34)
+            p.tex:SetAlpha(0.45 + 0.30 * (0.5 + 0.5 * math.sin(t * 2.6 + p.phase)))
+            if p.tex.SetRotation then pcall(p.tex.SetRotation, p.tex, a + math.pi / 2) end
+        end
+        local breathe = 0.5 + 0.5 * math.sin(t * 2.3)
+        local needleAlpha = 0.40 + 0.25 * breathe
+        for _, tex in ipairs(scope.needles) do tex:SetAlpha(needleAlpha) end
+        local size = 14 + 6 * breathe
+        scope.center:SetSize(size, size)
+        scope.center:SetAlpha(0.45 + 0.40 * breathe)
+    end
+    shapes.scope = scope
+end
+
+do
+    -- bear：巨熊掌印（下方扁椭圆掌心柔光 + 上方扇形 4 趾短粗光爪）
+    local bear = { claws = {}, palm = nil }
+    local PALM_Y = 8
+    bear.palm = NewTexture(TEX_GLOW, 56, 38)
+    bear.palm:SetPoint("CENTER", frame, "CENTER", 0, PALM_Y)
+    local clawAngles = { -30, -10, 10, 30 }
+    for i, deg in ipairs(clawAngles) do
+        local angle = math.rad(deg)
+        local tex = NewTexture(TEX_SPARK, 11, 34)
+        tex:SetPoint("CENTER", frame, "CENTER", math.sin(angle) * 26, PALM_Y + 8 + math.cos(angle) * 24)
+        if tex.SetRotation then pcall(tex.SetRotation, tex, angle) end
+        bear.claws[i] = { tex = tex, angle = angle }
+    end
+    bear.Clear = function()
+        bear.palm:Hide()
+        bear.palm:SetAlpha(0)
+        for _, c in ipairs(bear.claws) do c.tex:Hide(); c.tex:SetAlpha(0) end
+    end
+    bear.Activate = function(color)
+        bear.palm:SetVertexColor(color[1], color[2], color[3], 1)
+        bear.palm:Show()
+        for _, c in ipairs(bear.claws) do
+            c.tex:SetVertexColor(color[1], color[2], color[3], 1)
+            c.tex:Show()
+        end
+    end
+    bear.Update = function(t)
+        local pulse = 0.5 + 0.5 * math.sin(t * 1.5)
+        local palmScale = 1.0 + 0.10 * pulse
+        bear.palm:SetSize(56 * palmScale, 38 * palmScale)
+        bear.palm:SetAlpha(0.16 + 0.20 * pulse)
+        local dist = 22 + 3 * pulse
+        for _, c in ipairs(bear.claws) do
+            c.tex:SetPoint("CENTER", frame, "CENTER", math.sin(c.angle) * 26, PALM_Y + 8 + math.cos(c.angle) * dist)
+            c.tex:SetAlpha(0.42 + 0.30 * pulse)
+        end
+    end
+    shapes.bear = bear
+end
+
 local elapsedTotal = 0
 local updateAcc = 0
 local themeColor = { 0.55, 0.82, 1 }
 local activeStyles = {
     ring = false, rise = false, fall = false, pulse = false, beam = false,
-    claw = false, wreath = false, shield = false,
+    claw = false, shield = false,
 }
 local moonActive = false
+local activeShape = nil
 local styleStart = 0
 
 local function ApplyHeadTheme(style, color)
@@ -306,6 +763,10 @@ local function ApplyHeadTheme(style, color)
     moon.glowSmall:Hide()
     shieldGlow:Hide()
     shieldGlow:SetAlpha(0)
+
+    -- 清理所有通用几何图腾，防止残留到下一个专精
+    activeShape = nil
+    for _, shape in pairs(shapes) do shape.Clear() end
 
     for name, list in pairs(groups) do
         activeStyles[name] = false
@@ -345,6 +806,15 @@ local function ApplyHeadTheme(style, color)
         shieldGlow:SetVertexColor(themeColor[1], themeColor[2], themeColor[3], 1)
         shieldGlow:SetAlpha(0.18)
         shieldGlow:Show()
+    end
+
+    -- 通用几何图腾（bloom / cross / rune）：按主题色染色并激活
+    if style.shape then
+        local shape = shapes[style.shape]
+        if shape then
+            activeShape = shape
+            shape.Activate(themeColor)
+        end
     end
 end
 
@@ -438,18 +908,6 @@ frame:SetScript("OnUpdate", function(_, elapsed)
         end
     end
 
-    -- 生命花环：星星与激活光斑围成圆形轨道缓慢公转
-    if activeStyles.wreath then
-        for i, p in ipairs(groups.wreath) do
-            local a = p.angle + elapsedTotal * p.speed
-            local x = math.cos(a) * p.radius
-            local y = p.centerY + math.sin(a) * p.radius
-            p.tex:SetPoint("CENTER", frame, "CENTER", x, y)
-            p.tex:SetAlpha(p.alpha + 0.18 * math.sin(elapsedTotal * 1.6 + i))
-            if p.tex.SetRotation then pcall(p.tex.SetRotation, p.tex, a + math.pi / 2) end
-        end
-    end
-
     -- 厚土壁垒：六边形护盾框 + 中心柔光低频厚重呼吸
     if activeStyles.shield then
         local breathe = 0.5 + 0.5 * math.sin(elapsedTotal * 1.2)
@@ -475,6 +933,11 @@ frame:SetScript("OnUpdate", function(_, elapsed)
         end
         moon.glowBig:SetAlpha(0.16 + 0.06 * math.sin(elapsedTotal * 1.3))
         moon.glowSmall:SetAlpha(0.30 + 0.12 * math.sin(elapsedTotal * 1.7))
+    end
+
+    -- 通用几何图腾动画
+    if activeShape then
+        activeShape.Update(elapsedTotal)
     end
 end)
 
@@ -514,9 +977,19 @@ local function GetSpecIndex(classToken)
                 end
             end
 
-            -- 旧版德鲁伊只有 3 页，第三页是恢复；映射到恢复特效，而不是守护
-            if classToken == "DRUID" and count == 3 and bestTab == 3 then
-                return 4
+            -- 旧版德鲁伊只有 3 页：第三页是恢复（4）；第二页同时包含猫德与熊德，
+            -- 按当前形态区分（Forever/60 级：1 = 熊形态/巨熊形态，3 = 猎豹形态）
+            if classToken == "DRUID" and count == 3 then
+                if bestTab == 3 then return 4 end
+                if bestTab == 2 then
+                    local form
+                    if type(GetShapeshiftForm) == "function" then
+                        local okF, f = pcall(GetShapeshiftForm)
+                        if okF then form = f end
+                    end
+                    if form == 1 then return 3 end
+                    return 2
+                end
             end
             return bestTab
         end
@@ -549,9 +1022,13 @@ local function IsHeadUnlocked()
     return AP_Spotlight and AP_Spotlight.GetCoreLevel and AP_Spotlight.GetCoreLevel() >= 50
 end
 
-local function ShowHead(classToken, factionID, specOverride)
+-- 记住当前正在显示的特效参数：变身时只刷新样式，不改 triggerToken（避免打断隐藏倒计时）
+local activeHeadClass, activeHeadFaction, activeHeadSpecOverride
+
+local function ApplyHeadFor(classToken, factionID, specOverride)
     classToken = classToken or CurrentClass()
     factionID = factionID or (AP_DB.flavor and AP_DB.flavor.currentFaction)
+    activeHeadClass, activeHeadFaction, activeHeadSpecOverride = classToken, factionID, specOverride
     local spec = specOverride or GetSpecIndex(classToken)
     local style = (HEAD_STYLES[classToken] and HEAD_STYLES[classToken][spec]) or DEFAULT_HEAD
 
@@ -559,6 +1036,10 @@ local function ShowHead(classToken, factionID, specOverride)
     local color = style.color or (bodyTheme and bodyTheme.color) or { 0.55, 0.82, 1 }
 
     ApplyHeadTheme(style, color)
+end
+
+local function ShowHead(classToken, factionID, specOverride)
+    ApplyHeadFor(classToken, factionID, specOverride)
     triggerToken = triggerToken + 1
     frame:Show()
 end
@@ -635,10 +1116,18 @@ end
 local combatFrame = CreateFrame("Frame")
 combatFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 combatFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+if combatFrame.RegisterEvent then
+    -- 德鲁伊在熊/猫形态之间切换时，头顶特效立刻换成对应专精的样式
+    pcall(combatFrame.RegisterEvent, combatFrame, "UPDATE_SHAPESHIFT_FORM")
+end
 combatFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_DISABLED" then
         inCombat = true
         combatCheckAcc = 0
+    elseif event == "UPDATE_SHAPESHIFT_FORM" then
+        if frame:IsShown() then
+            ApplyHeadFor(activeHeadClass or CurrentClass(), activeHeadFaction, activeHeadSpecOverride)
+        end
     else
         inCombat = false
         triggerToken = triggerToken + 1

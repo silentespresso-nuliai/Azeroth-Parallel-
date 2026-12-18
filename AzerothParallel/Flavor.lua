@@ -1444,10 +1444,21 @@ local function PreviewAuraPlayerClass()
     if ok and token then return token end
     return AP_DB.flavor and AP_DB.flavor.currentClass
 end
+local previewAuraSpecClass = nil
 local function GetPreviewAuraSpec()
-    local classToken = PreviewAuraPlayerClass()
+    local playerClass = PreviewAuraPlayerClass()
+    local classToken = (AP_DB.flavor and AP_DB.flavor.previewClass) or playerClass
+    -- 切换预览职业时清掉上一次的右键选择，回到该职业的默认专精
+    if previewAuraSpecClass ~= classToken then
+        previewAuraSpecClass = classToken
+        previewAuraSpecOverride = nil
+    end
     local count = (AP_HeadAura and AP_HeadAura.GetSpecCount and AP_HeadAura.GetSpecCount(classToken)) or 3
-    local current = (AP_HeadAura and AP_HeadAura.GetCurrentSpecIndex and AP_HeadAura.GetCurrentSpecIndex(classToken)) or 1
+    local current = 1
+    if classToken == playerClass then
+        -- 预览自己职业：默认取玩家当前天赋点数最多的专精
+        current = (AP_HeadAura and AP_HeadAura.GetCurrentSpecIndex and AP_HeadAura.GetCurrentSpecIndex(classToken)) or 1
+    end
     if current < 1 or current > count then current = 1 end
     local spec = previewAuraSpecOverride or current
     if spec < 1 or spec > count then spec = current end
