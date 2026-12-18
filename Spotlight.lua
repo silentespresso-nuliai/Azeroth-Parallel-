@@ -701,9 +701,9 @@ local function PlaySpotSound(kind, force)
     EnsureDB()
     if not AP_DB.spotlight.sound then return end
     if (AP_DB.spotlight.soundIndex or 0) == -1 then return end
-    -- 30 级才解锁本地音效；试放（force=true）不受等级限制，低等级也能听到
+    -- 40 级才解锁本地音效；试放（force=true）不受等级限制，低等级也能听到
     local coreSpell = GetCoreSpellName()
-    if not force and coreSpell and GetCoreLevel() < 30 then return end
+    if not force and coreSpell and GetCoreLevel() < 40 then return end
 
     -- 优先随机播放自定义音效；老客户端没有 PlaySoundFile 时才退回内置音
     if type(PlaySoundFile) == "function" and #CUSTOM_SOUNDS > 0 then
@@ -977,7 +977,8 @@ do
 
     -- 显示奥义动画；没有配图的职业直接隐藏，不影响原来的高光面板
     -- 只按职业精确匹配：每个职业只显示自己的图集，不会串图
-    A.Show = function(classToken)
+    -- anchor 可选：{ 锚点, x, y } 与远程队友槽位同一套坐标；不传就用自己的高光位置（左上/右上）
+    A.Show = function(classToken, anchor)
         local sheet = classToken and A.sheets[classToken]
         if not sheet then
             A.playing = false
@@ -1003,10 +1004,13 @@ do
         A.fadeGroup:Stop()
         A.appearGroup:Stop()
         A.tex:SetTexture(sheet.path)
-        -- 跟高光面板用同一个固定位置（右上/左上，跟随「位置」按钮切换）
+        -- 自己的奥义动画跟高光面板用同一个固定位置（右上/左上，跟随「位置」按钮切换）；
+        -- 队友的奥义动画传 anchor 时，直接放在对应队友槽位的位置上
         EnsureDB()
         f:ClearAllPoints()
-        if AP_DB.spotlight.position == "TOPLEFT" then
+        if anchor then
+            f:SetPoint(anchor[1], UIParent, anchor[1], anchor[2], anchor[3])
+        elseif AP_DB.spotlight.position == "TOPLEFT" then
             f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 30, -250)
         else
             f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -30, -250)
@@ -1396,7 +1400,7 @@ local function ShowHighlight(name, label, classToken, unitToken, soundKind, imag
 
     if artToken then
         -- 有奥义动画时：先藏住高光面板，等动画播完再在同一个位置接上；
-        -- 30 级本地音效跟着奥义动画一起响，而不是等到高光面板出现才响
+        -- 40 级本地音效跟着奥义动画一起响，而不是等到高光面板出现才响
         spot:Hide()
         PlaySpotSound(soundKind, force)
         After(SpotArt.duration, function()
@@ -2473,7 +2477,7 @@ if panel and panel.LeftPage and panel.RightPage then
         return soundNames[index + 1] or AP_L["SPOT_CORE_SOUND_RANDOM"]
     end
     local function CycleSound()
-        if GetCoreLevel() < 30 then return end
+        if GetCoreLevel() < 40 then return end
         local index = AP_DB.spotlight.soundIndex or 0
         if index == 3 then
             index = -1
@@ -2592,7 +2596,7 @@ if panel and panel.LeftPage and panel.RightPage then
             AP_DB.spotlight.enabled = not AP_DB.spotlight.enabled
         end)
 
-    -- ---------- 30 级：本地音效 ----------
+    -- ---------- 40 级：本地音效 ----------
     local soundValue, soundRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_SOUND_ROW"], -220,
         SoundButtonText, CycleSound)
     soundRowBtn:SetScript("OnEnter", function(self)
@@ -2605,18 +2609,241 @@ if panel and panel.LeftPage and panel.RightPage then
     end)
     soundRowBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- ---------- 40 级：流派施放特效 ----------
+    -- ---------- 30 级：流派施放特效（核心奥义 / 已关闭 / 光环ID） ----------
+    local OpenAuraInferPanel
+    local RefreshAuraSetButton
     local function AuraText()
         if not (AP_Aura and AP_Aura.IsUnlocked and AP_Aura.IsUnlocked()) then
             return AP_L["SPOT_CORE_UNLOCKED"]
         end
-        return (AP_Aura.IsEnabled and AP_Aura.IsEnabled()) and AP_L["SPOT_CORE_ENABLED"] or AP_L["SPOT_CORE_DISABLED"]
+        local mode = (AP_Aura and AP_Aura.GetMode and AP_Aura.GetMode()) or "core"
+        if mode == "off" then return AP_L["SPOT_CORE_DISABLED"] end
+        if mode == "custom" then
+            local id = (AP_Aura and AP_Aura.GetMonitorID and AP_Aura.GetMonitorID()) or 0
+            if id > 0 then return AP_L["SPOT_CORE_AURA_SAVED"] end
+            return AP_L["SPOT_CORE_AURA_CUSTOM"]
+        end
+        return AP_L["SPOT_CORE_AURA_CORE"]
     end
 
     local auraValue, auraRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_AURA_ROW"], -262,
         AuraText, function()
-            if AP_Aura and AP_Aura.Toggle then AP_Aura.Toggle() end
+            if AP_Aura and AP_Aura.CycleMode then AP_Aura.CycleMode() end
         end)
+
+    -- 光环ID 模式右侧的「设置」按钮：打开弹窗填写光环ID与推算规则
+    local auraSetBtn = CreateFrame("Button", nil, right, "UIPanelButtonTemplate")
+    auraSetBtn:SetSize(52, 20)
+    auraSetBtn:SetPoint("LEFT", auraValue, "RIGHT", 12, 0)
+    auraSetBtn:SetFrameLevel(auraRowBtn:GetFrameLevel() + 5)
+    auraSetBtn:SetText(AP_L["SPOT_CORE_AURA_SET"])
+    local auraSetText = auraSetBtn:GetFontString()
+    if auraSetText then auraSetText:SetFont(auraSetText:GetFont(), 10, "") end
+    auraSetBtn:Hide()
+    auraSetBtn:SetScript("OnClick", function()
+        if OpenAuraInferPanel then OpenAuraInferPanel() end
+    end)
+    RefreshAuraSetButton = function()
+        local unlocked = AP_Aura and AP_Aura.IsUnlocked and AP_Aura.IsUnlocked()
+        local mode = (AP_Aura and AP_Aura.GetMode and AP_Aura.GetMode()) or "core"
+        if unlocked and mode == "custom" then
+            auraSetBtn:Show()
+        else
+            auraSetBtn:Hide()
+        end
+    end
+
+    auraRowBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    auraRowBtn:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then
+            if OpenAuraInferPanel then
+                OpenAuraInferPanel()
+            else
+                print("|cffffd700[AP]|r 推算规则面板尚未初始化")
+            end
+            return
+        end
+        if AP_Aura and AP_Aura.CycleMode then AP_Aura.CycleMode() end
+        auraValue:SetText(AuraText())
+        RefreshAuraSetButton()
+    end)
+    auraRowBtn:SetScript("OnEnter", function()
+        auraValue:SetTextColor(0.85, 0.42, 0.10)
+        GameTooltip:SetOwner(auraRowBtn, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(AP_L["SPOT_CORE_AURA_TOOLTIP_TITLE"], 1, 0.82, 0.2)
+        GameTooltip:AddLine(AP_L["SPOT_CORE_AURA_TOOLTIP_DESC"], 1, 1, 1, true)
+        GameTooltip:AddLine(AP_L["SPOT_CORE_AURA_TOOLTIP_INFER"], 0.7, 0.7, 0.7)
+        GameTooltip:Show()
+    end)
+    auraRowBtn:SetScript("OnLeave", function()
+        auraValue:SetTextColor(0.50, 0.30, 0.10)
+        GameTooltip:Hide()
+    end)
+
+    ;(function()
+        local inferPanel = CreateFrame("Frame", "AP_AuraInferPanel", UIParent, "BackdropTemplate")
+        inferPanel:SetSize(380, 560)
+        inferPanel:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+        inferPanel:SetFrameStrata("DIALOG")
+        inferPanel:SetFrameLevel(210)
+        inferPanel:EnableMouse(true)
+        inferPanel:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            edgeSize = 12,
+        })
+        inferPanel:SetBackdropColor(0.96, 0.92, 0.80, 0.98)
+        inferPanel:SetBackdropBorderColor(0.30, 0.20, 0.10, 0.9)
+        inferPanel:Hide()
+        if UISpecialFrames then tinsert(UISpecialFrames, "AP_AuraInferPanel") end
+
+        local function AddText(text, x, y, size, color)
+            local fs = inferPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            fs:SetPoint("TOPLEFT", inferPanel, "TOPLEFT", x, y)
+            fs:SetFont(fs:GetFont(), size or 13, "")
+            local c = color or AP_Theme.ink
+            fs:SetTextColor(c[1], c[2], c[3])
+            fs:SetText(text)
+            return fs
+        end
+        local function AddInput(x, y, w, numeric)
+            local eb = CreateFrame("EditBox", nil, inferPanel, "BackdropTemplate")
+            eb:SetSize(w, 22)
+            eb:SetPoint("TOPLEFT", inferPanel, "TOPLEFT", x, y)
+            eb:SetFontObject("GameFontNormalSmall")
+            eb:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+            eb:SetTextInsets(5, 5, 0, 0)
+            eb:SetAutoFocus(false)
+            if numeric then eb:SetNumeric(true) end
+            eb:SetMaxLetters(120)
+            eb:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Buttons\\WHITE8x8",
+                edgeSize = 1,
+            })
+            eb:SetBackdropColor(1, 0.97, 0.88, 0.85)
+            eb:SetBackdropBorderColor(0.30, 0.20, 0.10, 0.8)
+            return eb
+        end
+        AddText(AP_L["SPOT_CORE_AURA_INFER_TITLE"], 20, -16, 17)
+        AddText(AP_L["SPOT_CORE_AURA_INFER_AURA_ID"], 20, -44, 12)
+        local auraIdField = AddInput(20, -64, 120, true)
+        auraIdField:SetMaxLetters(9)
+        local hint = AddText(AP_L["SPOT_CORE_AURA_INFER_HINT"], 20, -94, 12, AP_Theme.inkSoft)
+        hint:SetWidth(340)
+        hint:SetJustifyH("LEFT")
+        hint:SetSpacing(2)
+        AddText(AP_L["SPOT_CORE_AURA_INFER_TRIGGER"], 20, -216, 12)
+        local triggerInput = AddInput(20, -236, 340, false)
+        AddText(AP_L["SPOT_CORE_AURA_INFER_DURATION"], 20, -268, 12)
+        local durationInput = AddInput(20, -288, 100, false)
+        AddText(AP_L["SPOT_CORE_AURA_INFER_CHARGES"], 140, -268, 12)
+        local chargesInput = AddInput(140, -288, 70, true)
+        AddText(AP_L["SPOT_CORE_AURA_INFER_MAX"], 230, -268, 12)
+        local maxInput = AddInput(230, -288, 70, true)
+        AddText(AP_L["SPOT_CORE_AURA_INFER_CONSUME"], 20, -320, 12)
+        local consumeInput = AddInput(20, -340, 340, false)
+
+        local function AddInputTip(eb, localeKey)
+            eb:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(AP_L[localeKey], 1, 1, 1, true)
+                GameTooltip:Show()
+            end)
+            eb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+        AddInputTip(auraIdField, "SPOT_CORE_AURA_INFER_HINT_ID")
+        AddInputTip(triggerInput, "SPOT_CORE_AURA_INFER_HINT_TRIGGER")
+        AddInputTip(durationInput, "SPOT_CORE_AURA_INFER_DURATION_HINT")
+        AddInputTip(chargesInput, "SPOT_CORE_AURA_INFER_HINT_CHARGES")
+        AddInputTip(maxInput, "SPOT_CORE_AURA_INFER_HINT_MAX")
+        AddInputTip(consumeInput, "SPOT_CORE_AURA_INFER_HINT_CONSUME")
+
+        local refreshCheck = CreateFrame("CheckButton", "AP_AuraInferRefreshCheck", inferPanel, "ChatConfigCheckButtonTemplate")
+        refreshCheck:SetPoint("TOPLEFT", inferPanel, "TOPLEFT", 14, -368)
+        local refreshText = _G["AP_AuraInferRefreshCheckText"]
+        if refreshText then
+            refreshText:SetText(AP_L["SPOT_CORE_AURA_INFER_REFRESH"])
+            refreshText:SetFont(refreshText:GetFont(), 12, "")
+            refreshText:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+        end
+        local clearCheck = CreateFrame("CheckButton", "AP_AuraInferClearCheck", inferPanel, "ChatConfigCheckButtonTemplate")
+        clearCheck:SetPoint("TOPLEFT", inferPanel, "TOPLEFT", 14, -394)
+        local clearText = _G["AP_AuraInferClearCheckText"]
+        if clearText then
+            clearText:SetText(AP_L["SPOT_CORE_AURA_INFER_CLEAR_ALL"])
+            clearText:SetFont(clearText:GetFont(), 12, "")
+            clearText:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+        end
+        local status = AddText("", 20, -424, 12, AP_Theme.accent)
+        status:SetWidth(340)
+        status:SetJustifyH("LEFT")
+        status:SetSpacing(2)
+
+        local saveBtn = CreateFrame("Button", nil, inferPanel, "UIPanelButtonTemplate")
+        saveBtn:SetSize(120, 28)
+        saveBtn:SetPoint("BOTTOMRIGHT", inferPanel, "BOTTOMRIGHT", -20, 16)
+        saveBtn:SetText(AP_L["SPOT_CORE_AURA_INFER_SAVE"])
+        local cancelBtn = CreateFrame("Button", nil, inferPanel, "UIPanelButtonTemplate")
+        cancelBtn:SetSize(100, 28)
+        cancelBtn:SetPoint("RIGHT", saveBtn, "LEFT", -10, 0)
+        cancelBtn:SetText(AP_L["SPOT_CORE_CANCEL"])
+        cancelBtn:SetScript("OnClick", function() inferPanel:Hide() end)
+        saveBtn:SetScript("OnClick", function()
+            if not (AP_Aura and AP_Aura.GetMonitorID and AP_Aura.SetInferRule) then return end
+            local id = tonumber(auraIdField:GetText() or "") or 0
+            if id <= 0 then
+                status:SetText(AP_L["SPOT_CORE_AURA_INFER_ERR_ID"])
+                return
+            end
+            id = math.floor(id)
+            local ok = AP_Aura.SetInferRule(id, {
+                trigger = triggerInput:GetText() or "",
+                consume = consumeInput:GetText() or "",
+                duration = durationInput:GetText() or "",
+                chargesPerTrigger = chargesInput:GetText() or "",
+                maxCharges = maxInput:GetText() or "",
+                refreshOnRetrigger = refreshCheck:GetChecked() and true or false,
+                consumeClearsAll = clearCheck:GetChecked() and true or false,
+            })
+            if ok then
+                AP_Aura.SetMonitorID(id)
+                if AP_Aura.SetMode then AP_Aura.SetMode("custom") end
+                print("|cffffd700[AP]|r " .. AP_L["SPOT_CORE_AURA_INFER_SAVED"])
+                inferPanel:Hide()
+                if RefreshCoreUI then RefreshCoreUI() end
+            else
+                status:SetText(AP_L["SPOT_CORE_AURA_INFER_ERR_TRIGGER"])
+            end
+        end)
+        for _, eb in ipairs({ auraIdField, triggerInput, durationInput, chargesInput, maxInput, consumeInput }) do
+            eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+            eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        end
+        OpenAuraInferPanel = function()
+            if not (AP_Aura and AP_Aura.GetMonitorID) then return end
+            local id = AP_Aura.GetMonitorID() or 0
+            local rule = (id > 0 and AP_Aura.GetInferRule and AP_Aura.GetInferRule(id)) or {}
+            auraIdField:SetText(id > 0 and tostring(id) or "")
+            triggerInput:SetText(rule.trigger or "")
+            consumeInput:SetText(rule.consume or "")
+            durationInput:SetText(tostring(rule.duration or 15))
+            chargesInput:SetText(tostring(rule.chargesPerTrigger or 1))
+            maxInput:SetText(tostring(rule.maxCharges or 1))
+            -- 长内容赋值后把光标放回开头，避免只看到末尾（例如一长串技能ID）
+            auraIdField:SetCursorPosition(0)
+            triggerInput:SetCursorPosition(0)
+            consumeInput:SetCursorPosition(0)
+            durationInput:SetCursorPosition(0)
+            chargesInput:SetCursorPosition(0)
+            maxInput:SetCursorPosition(0)
+            refreshCheck:SetChecked(rule.refreshOnRetrigger ~= false)
+            clearCheck:SetChecked(rule.consumeClearsAll == true)
+            status:SetText("")
+            inferPanel:Show()
+            if inferPanel.Raise then inferPanel:Raise() end
+        end
+    end)()
 
     local function HeadAuraText()
         if not (AP_HeadAura and AP_HeadAura.IsUnlocked and AP_HeadAura.IsUnlocked()) then
@@ -2641,7 +2868,7 @@ if panel and panel.LeftPage and panel.RightPage then
         end)
 
     -- ---------- 核心特效来源（主流派 / 已兼修流派） ----------
-    -- 兼修只是多开一个流派的声望，称谓和身份不变；这里决定 40/50 特效用谁的风格
+    -- 兼修只是多开一个流派的声望，称谓和身份不变；这里决定 30/50 特效用谁的风格
     local function EffectFactionText()
         local selected = GetSelectedEffectFaction()
         if not selected then return AP_L["SPOT_CORE_DISABLED"] end
@@ -2730,6 +2957,7 @@ if panel and panel.LeftPage and panel.RightPage then
         aliasLabel:Hide()
         aliasInput:Hide()
         aliasSavedText:Hide()
+        if auraSetBtn then auraSetBtn:Hide() end
         SetRowShown(highLightValue, highLightRowBtn, false)
         SetRowShown(soundValue, soundRowBtn, false)
         SetRowShown(auraValue, auraRowBtn, false)
@@ -2894,13 +3122,18 @@ if panel and panel.LeftPage and panel.RightPage then
         SetRowShown(highLightValue, highLightRowBtn, showHighLight)
         if showHighLight then highLightValue:SetText(EnableText()) end
 
-        local showSound = level >= 30
+        local showSound = level >= 40
         SetRowShown(soundValue, soundRowBtn, showSound)
         if showSound then soundValue:SetText(SoundButtonText()) end
 
-        local showAura = level >= 40
+        local showAura = level >= 30
         SetRowShown(auraValue, auraRowBtn, showAura)
-        if showAura then auraValue:SetText(AuraText()) end
+        if showAura then
+            auraValue:SetText(AuraText())
+            if RefreshAuraSetButton then RefreshAuraSetButton() end
+        elseif auraSetBtn then
+            auraSetBtn:Hide()
+        end
 
         local showHead = level >= 50
         SetRowShown(headAuraValue, headAuraRowBtn, showHead)
@@ -2910,8 +3143,8 @@ if panel and panel.LeftPage and panel.RightPage then
         SetRowShown(artValue, artRowBtn, showArt)
         if showArt then artValue:SetText(ArtText()) end
 
-        -- 只有兼修过别的流派，才有“来源流派”可切换；否则这一行不出现
-        local showEffectFaction = level >= 40 and #GetEffectFactionOptions() > 1
+        -- 只有兼修过别的流派，才有“来源流派”可切换；30 级施放特效解锁后出现
+        local showEffectFaction = level >= 30 and #GetEffectFactionOptions() > 1
         SetRowShown(effectFactionValue, effectFactionRowBtn, showEffectFaction)
         if showEffectFaction then effectFactionValue:SetText(EffectFactionText()) end
     end
@@ -2981,6 +3214,104 @@ if panel and panel.LeftPage and panel.RightPage then
     local lastPreviewSoundAt = 0
     local eggShown = false
 
+    -- 试放时模拟队友的奥义动画用独立帧池：不同队友的 cutin 可以在各自槽位位置上同时播放，
+    -- 不会被同一个 SpotArt 帧互相覆盖。
+    local previewCutinPool = {}
+    local function GetPreviewCutin(index)
+        local inst = previewCutinPool[index]
+        if inst then return inst end
+        local f = CreateFrame("Frame", nil, UIParent)
+        f:SetFrameStrata("HIGH")
+        f:EnableMouse(false)
+        f:Hide()
+        local tex = f:CreateTexture(nil, "ARTWORK")
+        tex:SetAllPoints()
+        inst = { frame = f, tex = tex, elapsed = 0, index = 0, playing = false, fps = 25, frames = 1 }
+        local texInset = SpotArt.texInset or (0.5 / 1024)
+        inst.ApplyFrame = function(idx)
+            idx = math.max(0, math.min(inst.frames - 1, idx))
+            local col = idx % inst.cols
+            local row = math.floor(idx / inst.cols)
+            local cellW = 1 / inst.cols
+            local cellH = 1 / inst.rows
+            local texLeft = col * cellW + inst.cropLeft + texInset
+            local texRight = (col + 1) * cellW - inst.cropRight - texInset
+            local top = row * cellH + inst.cropTop + texInset
+            local bottom = (row + 1) * cellH - inst.cropBottom - texInset
+            bottom = top + (bottom - top) * inst.trimBottom
+            inst.tex:SetTexCoord(texLeft, texRight, top, bottom)
+        end
+        f:SetScript("OnUpdate", function(_, elapsed)
+            if not inst.playing then return end
+            inst.elapsed = inst.elapsed + elapsed
+            local idx = math.floor(inst.elapsed * inst.fps)
+            if idx >= inst.frames - 1 then
+                idx = inst.frames - 1
+                inst.playing = false
+            end
+            if idx ~= inst.index then
+                inst.index = idx
+                inst.ApplyFrame(idx)
+            end
+        end)
+        inst.appear = f:CreateAnimationGroup()
+        local fa = inst.appear:CreateAnimation("Alpha")
+        fa:SetFromAlpha(0)
+        fa:SetToAlpha(1)
+        fa:SetDuration(0.18)
+        inst.appear:SetScript("OnFinished", function()
+            if f:IsShown() then f:SetAlpha(1) end
+        end)
+        inst.fade = f:CreateAnimationGroup()
+        local ff = inst.fade:CreateAnimation("Alpha")
+        ff:SetFromAlpha(1)
+        ff:SetToAlpha(0)
+        ff:SetDuration(0.35)
+        inst.fade:SetScript("OnFinished", function() f:Hide() end)
+        previewCutinPool[index] = inst
+        return inst
+    end
+    local function ShowPreviewCutin(index, classToken, anchor)
+        local sheet = classToken and SpotArt.sheets[classToken]
+        if not sheet then return end
+        local inst = GetPreviewCutin(index)
+        local f = inst.frame
+        local cols = sheet.cols
+        local rows = sheet.rows
+        local frames = sheet.frames or (cols * rows)
+        inst.cols, inst.rows, inst.frames = cols, rows, frames
+        inst.fps = sheet.fps or (sheet.duration and (frames / sheet.duration)) or 25
+        inst.cropTop = sheet.cropTop or 0
+        inst.cropBottom = sheet.cropBottom or 0
+        inst.cropLeft = sheet.cropLeft or 0
+        inst.cropRight = sheet.cropRight or 0
+        inst.trimBottom = sheet.trimBottom or 1
+        f:SetSize(sheet.width, sheet.height)
+        f:ClearAllPoints()
+        if anchor then
+            f:SetPoint(anchor[1], UIParent, anchor[1], anchor[2], anchor[3])
+        end
+        inst.fade:Stop()
+        inst.appear:Stop()
+        inst.tex:SetTexture(sheet.path)
+        inst.elapsed = 0
+        inst.index = 0
+        inst.playing = true
+        inst.ApplyFrame(0)
+        f:SetAlpha(0)
+        f:Show()
+        inst.appear:Play()
+    end
+    local function HidePreviewCutin(index)
+        local inst = previewCutinPool[index]
+        if not inst or not inst.frame:IsShown() then return end
+        inst.playing = false
+        inst.appear:Stop()
+        inst.frame:SetAlpha(1)
+        inst.fade:Stop()
+        inst.fade:Play()
+    end
+
     previewBtn = CreateFrame("Button", nil, left, "UIPanelButtonTemplate")
     previewBtn:SetSize(150, 30)
     previewBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 30, 22)
@@ -3006,7 +3337,7 @@ if panel and panel.LeftPage and panel.RightPage then
         -- 书本界面会挡住特效，先收起；整个序列结束后再恢复
         if AP_MainFrame then AP_MainFrame:Hide() end
 
-        -- 试放总是演示 40 级施放特效与 50 级头顶特效：respectLock 传 false，不按等级拦
+        -- 试放总是演示 30 级施放特效与 50 级头顶特效：respectLock 传 false，不按等级拦
         if AP_Aura and AP_Aura.Trigger then
             local effectFaction = GetSelectedEffectFaction()
             if effectFaction then
@@ -3019,19 +3350,68 @@ if panel and panel.LeftPage and panel.RightPage then
             previewID and PORTRAIT_IMAGES[previewID], true)
 
         local order = GetRemoteSlotOrder()
-        local function ShowTeammate(n, delay)
+        local artEnabled = AP_DB.spotlight.artEnabled ~= false
+        if not artEnabled then
+            -- 关闭奥义动画开关时：保持原来的试放节奏，不插动画
+            local function ShowTeammate(n, delay)
+                After(delay, function()
+                    local idx = order[n - 1] or 5
+                    ShowRemoteHighlight(string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], n), displayLabel, classToken, nil, idx)
+                end)
+            end
+            ShowTeammate(2, 0.9)
+            ShowTeammate(3, 1.8)
+            ShowTeammate(4, 2.7)
+            After(3.6, function()
+                ShowRemoteHighlight(AP_L["SPOT_OVERLAY_EGG_NAME"], AP_L["SPOT_OVERLAY_EGG_LABEL"], "DEATHKNIGHT", nil, 5)
+            end)
+            After(6.5, function()
+                if AP_MainFrame then AP_MainFrame:Show() end
+            end)
+            return
+        end
+
+        -- 开启奥义动画时：模拟的其他四位队友前面各加一段奥义动画再出他们的高光槽位。
+        -- 前三位队友的职业随机抽取；最后一位阿尔萨斯的奥义动画固定用圣骑士。
+        -- 槽位本身的职业色/图标/文字完全保持原样。
+        local artClasses = {
+            "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST",
+            "SHAMAN", "MAGE", "WARLOCK", "DRUID",
+        }
+        local teammates = {
+            { name = string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], 2), label = displayLabel,
+              classToken = classToken, idx = order[1] or 5 },
+            { name = string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], 3), label = displayLabel,
+              classToken = classToken, idx = order[2] or 5 },
+            { name = string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], 4), label = displayLabel,
+              classToken = classToken, idx = order[3] or 5 },
+            { name = AP_L["SPOT_OVERLAY_EGG_NAME"], label = AP_L["SPOT_OVERLAY_EGG_LABEL"],
+              classToken = "DEATHKNIGHT", idx = 5, cutinClass = "PALADIN" },
+        }
+        -- 等自己的奥义动画播完（高光面板接上）后，四段队友 cutin 错开出现、可以重叠：
+        -- 每段 cutin 仍是 1.8 秒 + 0.35 秒淡出；间距按 (1.8 + 0.35) / 3 安排，
+        -- 保证第 4 段刚出现时第 1 段刚好淡出消失（ぎりぎり不重叠）。
+        local CUTIN_DURATION = 1.8
+        local CUTIN_FADE = 0.35
+        local startAt = (SpotArt.duration or CUTIN_DURATION) + 0.05
+        local step = (CUTIN_DURATION + CUTIN_FADE) / 3
+        for i, item in ipairs(teammates) do
+            local delay = startAt + (i - 1) * step
+            local cutinClass = item.cutinClass or artClasses[math.random(#artClasses)]
+            -- 奥义动画放在这位队友高光槽位所在的同一位置（右上/右中/左上/左中/顶部中央）
             After(delay, function()
-                local idx = order[n - 1] or 5
-                ShowRemoteHighlight(string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], n), displayLabel, classToken, nil, idx)
+                local sheet = SpotArt.sheets[cutinClass]
+                local dur = (sheet and sheet.duration) or CUTIN_DURATION
+                ShowPreviewCutin(i, cutinClass, SLOT_POINTS[item.idx])
+                After(dur, function()
+                    HidePreviewCutin(i)
+                    ShowRemoteHighlight(item.name, item.label, item.classToken, nil, item.idx)
+                end)
             end)
         end
-        ShowTeammate(2, 0.9)
-        ShowTeammate(3, 1.8)
-        ShowTeammate(4, 2.7)
-        After(3.6, function()
-            ShowRemoteHighlight(AP_L["SPOT_OVERLAY_EGG_NAME"], AP_L["SPOT_OVERLAY_EGG_LABEL"], "DEATHKNIGHT", nil, 5)
-        end)
-        After(6.5, function()
+        -- 最后一位队友的 cutin 结束、高光槽位出现后，再留 3.4 秒让槽位淡出完再恢复书本
+        local lastSlotDelay = startAt + 3 * step + CUTIN_DURATION
+        After(lastSlotDelay + 3.4, function()
             if AP_MainFrame then AP_MainFrame:Show() end
         end)
     end)
@@ -3140,6 +3520,15 @@ end
 
 AP_Spotlight = {
     Show = ShowHighlight,
+    ApplyPosition = ApplyPosition,
+    -- 登录/重新绑定角色存档后刷新高光位置（否则会沿用加载时的默认右上，和存好的左上对不上）
+    RefreshPosition = function()
+        EnsureDB()
+        ApplyPosition()
+        if posBtn then
+            posBtn:SetText(AP_DB.spotlight.position == "TOPLEFT" and AP_L["SPOT_CORE_POS_LEFT"] or AP_L["SPOT_CORE_POS_RIGHT"])
+        end
+    end,
     GetCoreLevel = GetCoreLevel,
     GetCorePoints = GetCorePoints,
     GetCorePoolRatio = GetCorePoolRatio,
@@ -3175,7 +3564,8 @@ AP_Spotlight = {
     -- 只认精确职业图，没配图的职业不显示；非 admin 不显示。
     PreviewArt = function(classToken)
         EnsureDB()
-        if not IsAdminMode() or AP_DB.spotlight.artEnabled == false then return end
+        -- 流派职业预览也能看奥义动画：不再需要 admin/nuliai 调试身份
+        if AP_DB.spotlight.artEnabled == false then return end
         local token = SpotArt.Show(classToken)
         if not token then return end
         After(3, function()

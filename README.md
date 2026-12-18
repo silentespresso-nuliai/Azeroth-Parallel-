@@ -1,7 +1,7 @@
 # 艾泽拉斯平行宇宙 (Azeroth Parallel)
 
 > 给 RP 角色的一本冒险日记。
-> 版本 1.0.0-beta.19 · 作者：怒里哀
+> 版本 1.0.0-beta.20 · 作者：怒里哀
 
 ---
 
@@ -21,48 +21,77 @@
 
 ---
 
-## 最近更新（1.0.0-beta.19）
+## 最近更新（1.0.0-beta.20）
 
-### 核心技能新规则 🎯
+### 解锁顺序调整 🔄
 
-- 核心技能改为角色 30 级并完成第三十年的「核心技能」解锁卡后开启；原第十五年解锁卡移到第三十年，第三十年的其他抉择仍会正常出现。
-- 灵魂武器相关年份（10、20、25、35 级）和核心解锁卡在升级时会直接弹出。
-- 30 级前，当前流派所有技能的熟练度会汇入「核心球池」，最多蓄满一半；第一次选定核心技能时，球池进度会转化为核心等级。
-- 核心技能候选改为每个职业三个专精共九个技能，九选一；尚未学会的技能会显示但需要学会后才能选择。
-- 核心等级改为独立熟练度：选定核心技能后，使用该技能可提升核心熟练度；点击「重修」可重新选择，重修后从核心 1 级重新练。选定核心后核心页移除球池并重新排版。
-- 命运抉择面板的「清空全部抉择」会同时让核心技能回到尚未选择的状态。
+- 30 / 40 级解锁对调：30 级解锁「施放特效」，40 级解锁「本地音效」，核心页的等级解锁列表已同步更新。
+- 兼修过其他流派时，30 级起即可切换施放特效的来源流派。
 
-### 英文客户端适配（测试中）🌍
+### 头顶特效重做与扩展 ✨
 
-- 核心技能选择、核心球池说明、核心培养页与相关提示新增英文文本。
-- 核心技能支持按技能 ID 与英文名识别；欢迎英文客户端玩家反馈技能识别与显示问题。
+- 头顶特效改为在战斗中只要核心技能可用就持续显示，核心技能进入冷却或脱战时自动隐藏。
+- 全职业各专精的头顶特效重新设计并明显区分：德鲁伊平衡的月牙与月光光束、野性的抓痕、守护的护盾、恢复的花环全部重做；其余职业新增烈日、闪电、旋风、潮汐、圣光十字、奥术符文、瞄准镜、巨熊掌印等图案。
+- 光效粒子改为柔和星尘并带有呼吸缩放；客户端缺少光效纹理时自动回退，不再出现硬边方块。
 
-### 注意
+### 施放特效与光环监视 🎇
 
-- 为配合新规则，首次进入新版本时，旧的核心技能选择、核心熟练度、称谓典籍熟练度以及第 15 / 30 年的旧记录会重置，需要重新积累；其他命运抉择与流派进度保留。
+- 施放特效的光点改为柔光星尘，环绕轨道加入前后远近纵深；新增 6 种脚下透视地面图腾，全部 46 个流派各有对应图案。
+- 施放特效的监视对象可切换为「核心奥义」「已关闭」或「光环ID」。
+- 选择「光环ID」后，点击「设置」或右键打开「光环监视推算规则」面板，可填写光环 ID、触发技能、持续秒数、每次触发层数、最大层数、消耗技能，以及是否刷新时间、是否一次清空全部层数。
+- 内置日月之蚀、野蛮咆哮、漩涡武器、奥术冲击预设；技能可填 ID 或名称，同时识别简体与繁体技能名。
+- 光环 ID 模式的施放特效会在战斗中跟随增益光环状态显示与隐藏，同一场战斗可多次出现。
 
----
+### 预览与体验优化 🖱️
 
-### New Core Spell Rules 🎯
+- 职业流派页的「特效预览」按钮显示当前专精简称，左键预览、右键切换专精；预览会同时展示施放特效、头顶特效与奥义动画。
+- 核心试放时，队友与阿尔萨斯会先依次播放各自槽位的出场特写，再显示高光槽位。
+- 修复重新登录后高光窗口位置回到右上角的问题，现在会保留上次的位置。
+- 30 级前，职业流派页原本显示的「核心修炼」加成改为以「技能熟练度」显示，并提示它会汇入核心球池、影响以后的核心技能等级。
+- 修复连续点击待选核心卡后，第三十年的四选一后续卡不出现的问题。
 
-- Core training now unlocks at level 30 after completing the Year 30 "Core Spell" unlock card; the old Year 15 card has moved to Year 30, and the other Year 30 choices still appear as usual.
-- Soul weapon milestone years (levels 10, 20, 25, 35) and the core unlock card now pop up immediately on level-up.
-- Before level 30, proficiency from all skills in your current path feeds the "Core Pool", up to half full; your first core spell choice converts the pool progress into core level.
-- Core spell candidates are now nine per class (three specializations × three spells), pick one of nine; unlearned spells are shown but can only be selected after learning them.
-- Core level now uses its own proficiency: casting your chosen core spell raises core proficiency; click "Retrain" to choose again, restarting from core level 1. After choosing a core spell, the pool is removed and the Core page is re-laid out.
-- Clearing all fate choices now also returns your core spell to the not-yet-chosen state.
+### 繁体客户端适配 🌍
 
-### English Client Support (Testing) 🌍
-
-- Added English text for core spell selection, core pool explanations, the Core page and related prompts.
-- Core spells can now be recognized by spell ID and English name; feedback from English clients on spell detection and display is welcome.
-
-### Note
-
-- To match the new rules, the first launch after updating resets your old core spell choice, core proficiency, Codex proficiency and old Year 15 / 30 records; you will need to build them up again. Other fate choices and path progress are kept.
+- 台服繁体客户端（zhTW）默认使用英文界面，避免简体文字在繁体字库下显示成方块；中文客户端（zhCN 及其他非英文客户端）仍默认简体中文。
+- 光环监视的施法推算规则补齐繁体技能名，繁体客户端也能正确识别日月之蚀、野蛮咆哮、漩涡武器与奥术冲击。
+- 后续如制作繁体中文文本表会单独更新。
 
 ---
 
+### Swapped Level Unlocks 🔄
+
+- Level 30 / 40 unlocks are swapped: Cast Effect now unlocks at level 30 and Local Sound at level 40; the level unlock list on the Core page is updated to match.
+- If you have dual paths, you can switch the Cast Effect source path from level 30.
+
+### Overhead Effect Rework & Expansion ✨
+
+- Overhead Effect now stays visible in combat while your core spell is usable, and hides automatically when the core spell goes on cooldown or you leave combat.
+- Overhead effects are redesigned and clearly differentiated for every class specialization: Druid Balance's crescent and moonbeam, Feral's claw marks, Guardian's shield and Restoration's wreath are all reworked; other classes gain new motifs such as sunburst, lightning, vortex, tide, holy cross, arcane rune, scope and bear paw.
+- Light particles now use soft starlight with breathing scale; missing client textures fall back automatically, so hard-edged squares no longer appear.
+
+### Cast Effect & Aura Monitoring 🎇
+
+- Cast Effect particles now use soft starlight, and orbits have front-to-back depth; six perspective ground totems are added, with a matching pattern for each of the 46 class paths.
+- Cast Effect can now monitor "Core Spell", "Off" or "Aura ID".
+- After choosing "Aura ID", click "Set" or right-click to open the "Aura Monitor Inference Rules" panel, where you can set the aura ID, trigger spells, duration, stacks per trigger, max stacks, consume spells, and whether a retrigger refreshes the duration or a consume spell clears all stacks.
+- Built-in presets include Eclipse, Savage Roar, Maelstrom Weapon and Arcane Blast; spells can be entered by ID or name, and both Simplified and Traditional Chinese names are supported.
+- In Aura ID mode, Cast Effect follows the buff's state in combat and can appear multiple times in the same fight.
+
+### Preview & Quality of Life 🖱️
+
+- The "Preview" button on the Class page shows the current specialization's short name; left-click previews and right-click switches specialization. The preview now shows Cast Effect, Overhead Effect and Core Animation together.
+- During the Core test, party members and Arthas first play their own slot cut-ins, then the highlight slot appears.
+- Fixed the highlight window returning to the top-right corner after relogging; it now keeps its last position.
+- Below level 30, the "Core training" bonus on the Class page is shown as "Skill proficiency", with a note that it feeds the Core Pool and affects your future core spell level.
+- Fixed the Year 30 four-choice card not continuing to appear after repeatedly clicking the pending Core spell card.
+
+### Traditional Chinese Client Support 🌍
+
+- Traditional Chinese clients (zhTW) now default to the English UI, avoiding missing-glyph boxes caused by Simplified Chinese text in the Traditional client font; zhCN and other non-English clients still default to Simplified Chinese.
+- Aura inference rules now include Traditional Chinese spell names, so zhTW clients correctly track Eclipse, Savage Roar, Maelstrom Weapon and Arcane Blast.
+- A dedicated Traditional Chinese text table may be added in a future update.
+
+---
 ## 安装
 
 1. 关闭游戏。

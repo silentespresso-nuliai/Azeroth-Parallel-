@@ -13,10 +13,12 @@
 --   这样补翻译期间也不会出现 nil 导致 SetText 报错。
 local function ApplyClientLocale()
     local clientLocale = (type(GetLocale) == "function" and GetLocale()) or "enUS"
-    -- 英文客户端用英文；其他客户端（含 zhCN / zhTW）一律用简体中文。
+    -- 英文客户端和台服繁体客户端（zhTW）用英文；其他客户端用简体中文。
+    -- zhTW 默认英文是为了避免繁体字库缺少简体字形、导致界面出现方块；
+    -- 以后如果制作 zhTW 繁体文本表，再改回中文。
     -- 客户端在 Lua 文件执行完之后才注入 SavedVariables，所以这里读不到
     -- 「玩家自选语言」的存档；详见引继.md 的语言说明。
-    local useEnglish = clientLocale:sub(1, 2) == "en"
+    local useEnglish = clientLocale:sub(1, 2) == "en" or clientLocale == "zhTW"
 
     AP_UseEnglish = useEnglish
     AP_LocaleCode = useEnglish and "enUS" or "zhCN"
@@ -114,6 +116,8 @@ rebindFrame:SetScript("OnEvent", function()
     BindCharData(true)
     -- 核心技能规则旧存档一次性重置（按角色首次登录时执行一次）
     if AP_Spotlight and AP_Spotlight.MigrateCoreRules then AP_Spotlight.MigrateCoreRules() end
+    -- 重新绑定角色存档后，按该角色存好的高光位置（左上/右上）重新定位高光与奥义动画
+    if AP_Spotlight and AP_Spotlight.RefreshPosition then AP_Spotlight.RefreshPosition() end
     -- 登录后补跑职业流派的角色初始化，再按命运第五年记录修复流派
     if AP_FlavorManager and AP_FlavorManager.EnsureCharacterData then
         AP_FlavorManager.EnsureCharacterData()
