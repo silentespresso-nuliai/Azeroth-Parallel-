@@ -27,6 +27,8 @@ local function EnsureDB()
     db.auraEnabled = (db.auraMonitorMode ~= MODE_OFF)
     db.auraMonitorID = tonumber(db.auraMonitorID) or 0
     if db.auraMonitorID < 0 then db.auraMonitorID = 0 end
+    -- 每个光环ID各自保存的施法推算规则
+    if type(db.auraInferRules) ~= "table" then db.auraInferRules = {} end
 end
 EnsureDB()
 
@@ -818,7 +820,11 @@ end
 local function GetSpellNameByID(spellID)
     if type(spellID) ~= "number" then return nil end
     local name
-    if C_Spell and type(C_Spell.GetSpellInfo) == "function" then
+    if C_Spell and type(C_Spell.GetSpellName) == "function" then
+        local ok, result = pcall(C_Spell.GetSpellName, spellID)
+        if ok and type(result) == "string" then name = result end
+    end
+    if not name and C_Spell and type(C_Spell.GetSpellInfo) == "function" then
         local ok, info = pcall(C_Spell.GetSpellInfo, spellID)
         if ok and type(info) == "table" then name = info.name end
     end
@@ -913,7 +919,9 @@ end
 -- 这里用施法事件按机制推算 buff 是否仍在：
 --   愤怒（多等级 ID / 名字）→ 叠 2 层（最高 4 层）并刷新持续 15 秒；
 --   星火术 → 消耗 1 层，层数归零立即结束；15 秒倒计时结束也结束。
+-- 内置预设（ID 集合用 { [id] = true } 形式；多个等级用名字兜底匹配）
 local SECRET_BUFF_INFER = {
+    -- 德鲁伊：日月之蚀
     [408255] = {
         duration = 15,
         chargesPerTrigger = 2,
@@ -928,11 +936,181 @@ local SECRET_BUFF_INFER = {
             [9875] = true, [9876] = true, [25298] = true,
         },
         consumeNames = { "星火术" },
+        refreshOnRetrigger = true,
+        consumeClearsAll = false,
+    },
+    -- 德鲁伊：野蛮咆哮（纯计时）
+    [407988] = {
+        duration = 34,
+        chargesPerTrigger = 1,
+        maxCharges = 1,
+        triggerIDs = { [407988] = true },
+        triggerNames = { "野蛮咆哮" },
+        refreshOnRetrigger = true,
+        consumeClearsAll = false,
+    },
+    -- 萨满：漩涡武器（瞬发/读条消耗技能一次清空全部层数）
+    [408505] = {
+        duration = 30,
+        chargesPerTrigger = 1,
+        maxCharges = 5,
+        triggerIDs = { [17364] = true, [408507] = true },
+        triggerNames = { "风暴打击", "熔岩猛击" },
+        consumeIDs = {
+            [403] = true, [10392] = true, [421] = true, [10605] = true,
+            [331] = true, [10396] = true,
+        },
+        consumeNames = { "闪电箭", "闪电链", "治疗波" },
+        refreshOnRetrigger = true,
+        consumeClearsAll = true,
+    },
+    -- 法师：奥术冲击叠层
+    [400573] = {
+        duration = 8,
+        chargesPerTrigger = 1,
+        maxCharges = 4,
+        triggerIDs = { [400573] = true },
+        triggerNames = { "奥术冲击" },
+        consumeIDs = { [5143] = true, [25345] = true, [400589] = true },
+        consumeNames = { "奥术飞弹", "奥术弹幕" },
+        refreshOnRetrigger = true,
+        consumeClearsAll = true,
     },
 }
 
+-- 把 "6780, 9912, 愤怒" 这类输入拆成数字 ID 列表 + 技能名列表（支持中英文逗号、分号、空格）
+local function ParseTokens(text)
+    local ids, names = {}, {}
+    if type(text) == "number" then
+        if text > 0 then ids[1] = math.floor(text) end
+        return ids, names
+    end
+    if type(text) ~= "string" then return ids, names end
+    for token in text:gmatch("[^,，;；%s]+") do
+        local num = tonumber(token)
+        if num and num > 0 then
+            ids[#ids + 1] = math.floor(num)
+        elseif #token > 0 then
+            names[#names + 1] = token
+        end
+    end
+    return ids, names
+end
+
+local function IDListMatches(ids, spellID)
+    if not spellID or type(ids) ~= "table" then return false end
+    if ids[spellID] == true then return true end -- 内置表：{ [id] = true }
+    for _, v in ipairs(ids) do
+        if v == spellID then return true end
+    end
+    return false
+end
+
+-- 取某个光环ID的推算规则：玩家在设置面板保存的自定义规则优先，其次内置规则
+local function GetInferRule(id)
+    EnsureDB()
+    local custom = AP_DB.spotlight.auraInferRules[id]
+    if type(custom) == "table" then
+        local tIDs, tNames = ParseTokens(custom.trigger)
+        if type(custom.triggerIDs) == "table" then tIDs = custom.triggerIDs end
+        if type(custom.triggerNames) == "table" then tNames = custom.triggerNames end
+        local cIDs, cNames = ParseTokens(custom.consume)
+        if type(custom.consumeIDs) == "table" then cIDs = custom.consumeIDs end
+        if type(custom.consumeNames) == "table" then cNames = custom.consumeNames end
+        local duration = tonumber(custom.duration) or 0
+        local rule = {
+            triggerIDs = tIDs,
+            triggerNames = tNames,
+            consumeIDs = cIDs,
+            consumeNames = cNames,
+            duration = duration,
+            chargesPerTrigger = math.max(1, math.floor(tonumber(custom.chargesPerTrigger) or 1)),
+            maxCharges = math.max(1, math.floor(tonumber(custom.maxCharges) or 1)),
+            refreshOnRetrigger = custom.refreshOnRetrigger ~= false,
+            consumeClearsAll = custom.consumeClearsAll == true,
+        }
+        if (#tIDs > 0 or #tNames > 0) and rule.duration > 0 then return rule end
+    end
+    return SECRET_BUFF_INFER[id]
+end
+
+-- 给设置面板用：把规则整理成可显示/可编辑的文本字段
+local function FormatInferField(ids, names)
+    local parts = {}
+    if type(ids) == "table" then
+        if ids[1] ~= nil then
+            for _, v in ipairs(ids) do parts[#parts + 1] = tostring(v) end
+        else
+            local nums = {}
+            for k, v in pairs(ids) do
+                if v == true and type(k) == "number" then nums[#nums + 1] = k end
+            end
+            table.sort(nums)
+            for _, v in ipairs(nums) do parts[#parts + 1] = tostring(v) end
+        end
+    end
+    if type(names) == "table" then
+        for _, n in ipairs(names) do parts[#parts + 1] = tostring(n) end
+    end
+    return table.concat(parts, ", ")
+end
+
+local function GetInferRuleForUI(id)
+    local rule = GetInferRule(id)
+    if not rule then return nil end
+    return {
+        trigger = FormatInferField(rule.triggerIDs, rule.triggerNames),
+        consume = FormatInferField(rule.consumeIDs, rule.consumeNames),
+        duration = rule.duration or 15,
+        chargesPerTrigger = rule.chargesPerTrigger or 1,
+        maxCharges = rule.maxCharges or 1,
+        refreshOnRetrigger = rule.refreshOnRetrigger ~= false,
+        consumeClearsAll = rule.consumeClearsAll == true,
+    }
+end
+
+local function SetInferRule(id, data)
+    EnsureDB()
+    id = tonumber(id)
+    if not id or id <= 0 then return false, "id" end
+    data = data or {}
+    local tIDs, tNames = ParseTokens(data.trigger)
+    if #tIDs == 0 and #tNames == 0 then return false, "trigger" end
+    local rawDur = tonumber(data.duration)
+    local duration
+    if not rawDur or rawDur <= 0 then
+        duration = 15
+    elseif rawDur < 0.5 then
+        duration = 0.5
+    elseif rawDur > 3600 then
+        duration = 3600
+    else
+        duration = rawDur
+    end
+    local gain = tonumber(data.chargesPerTrigger)
+    if not gain or gain <= 0 then gain = 1 else gain = math.floor(gain) end
+    local maxC = tonumber(data.maxCharges)
+    if not maxC or maxC <= 0 then maxC = 1 else maxC = math.floor(maxC) end
+    if maxC < gain then maxC = gain end
+    local cIDs, cNames = ParseTokens(data.consume)
+    AP_DB.spotlight.auraInferRules[id] = {
+        triggerIDs = tIDs,
+        triggerNames = tNames,
+        consumeIDs = cIDs,
+        consumeNames = cNames,
+        duration = duration,
+        chargesPerTrigger = gain,
+        maxCharges = maxC,
+        refreshOnRetrigger = data.refreshOnRetrigger ~= false,
+        consumeClearsAll = data.consumeClearsAll == true,
+    }
+    inferCharges, inferExpiry = 0, 0
+    ScheduleCustomAuraCheck()
+    return true
+end
+
 local function MatchesInferList(ids, names, spellID, eventName)
-    if spellID and ids and ids[spellID] then return true end
+    if IDListMatches(ids, spellID) then return true end
     local name = eventName or GetSpellNameByID(spellID)
     if not name then return false end
     if names then
@@ -944,7 +1122,7 @@ local function MatchesInferList(ids, names, spellID, eventName)
 end
 
 local function IsInferBuffActive(id)
-    local cfg = SECRET_BUFF_INFER[id]
+    local cfg = GetInferRule(id)
     if not cfg then return false end
     local now = GetTime and GetTime() or 0
     if inferCharges <= 0 or now >= inferExpiry then
@@ -958,19 +1136,29 @@ local function HandleInferCast(spellID, eventName)
     EnsureDB()
     if AP_DB.spotlight.auraMonitorMode ~= MODE_CUSTOM then return end
     local id = AP_DB.spotlight.auraMonitorID
-    local cfg = SECRET_BUFF_INFER[id]
+    local cfg = GetInferRule(id)
     if not cfg then return end
     local now = GetTime and GetTime() or 0
     if now >= inferExpiry then inferCharges = 0 end
+    local gain = tonumber(cfg.chargesPerTrigger) or 1
+    local maxC = tonumber(cfg.maxCharges) or 1
     if MatchesInferList(cfg.triggerIDs, cfg.triggerNames, spellID, eventName) then
-        inferCharges = math.min(cfg.maxCharges, inferCharges + cfg.chargesPerTrigger)
-        inferExpiry = now + cfg.duration
+        local wasActive = inferCharges > 0 and now < inferExpiry
+        if cfg.refreshOnRetrigger ~= false or not wasActive then
+            inferExpiry = now + (cfg.duration or 15)
+        end
+        local base = wasActive and inferCharges or 0
+        inferCharges = math.min(maxC, base + gain)
         if EvaluateCustomAura then EvaluateCustomAura() end
     elseif MatchesInferList(cfg.consumeIDs, cfg.consumeNames, spellID, eventName) then
         if inferCharges > 0 and now < inferExpiry then
-            inferCharges = inferCharges - 1
-            if inferCharges <= 0 then
+            if cfg.consumeClearsAll then
                 inferCharges, inferExpiry = 0, 0
+            else
+                inferCharges = inferCharges - 1
+                if inferCharges <= 0 then
+                    inferCharges, inferExpiry = 0, 0
+                end
             end
             if EvaluateCustomAura then EvaluateCustomAura() end
         end
@@ -1304,6 +1492,8 @@ AP_Aura = {
     CycleMode = CycleMonitorMode,
     GetMonitorID = GetMonitorID,
     SetMonitorID = SetMonitorID,
+    GetInferRule = GetInferRuleForUI,
+    SetInferRule = SetInferRule,
     IsEnabled = function()
         EnsureDB()
         return AP_DB.spotlight.auraMonitorMode ~= MODE_OFF

@@ -2610,7 +2610,8 @@ if panel and panel.LeftPage and panel.RightPage then
     soundRowBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- ---------- 30 级：流派施放特效（核心奥义 / 已关闭 / 光环ID） ----------
-    local RefreshAuraInput
+    local OpenAuraInferPanel
+    local RefreshAuraSetButton
     local function AuraText()
         if not (AP_Aura and AP_Aura.IsUnlocked and AP_Aura.IsUnlocked()) then
             return AP_L["SPOT_CORE_UNLOCKED"]
@@ -2630,92 +2631,220 @@ if panel and panel.LeftPage and panel.RightPage then
             if AP_Aura and AP_Aura.CycleMode then AP_Aura.CycleMode() end
         end)
 
-    -- 自定义监视光环 ID 输入框：只在“光环ID”模式显示
-    local auraIdInput = CreateFrame("EditBox", nil, right, "BackdropTemplate")
-    auraIdInput:SetSize(92, 22)
-    auraIdInput:SetPoint("LEFT", auraValue, "RIGHT", 12, 0)
-    auraIdInput:SetFrameLevel(auraRowBtn:GetFrameLevel() + 5)
-    auraIdInput:SetFontObject("GameFontNormalSmall")
-    auraIdInput:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
-    auraIdInput:SetTextInsets(5, 5, 0, 0)
-    auraIdInput:SetAutoFocus(false)
-    auraIdInput:SetNumeric(true)
-    auraIdInput:SetMaxLetters(9)
-    auraIdInput:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8x8",
-        edgeFile = "Interface\\Buttons\\WHITE8x8",
-        edgeSize = 1,
-    })
-    auraIdInput:SetBackdropColor(1, 0.96, 0.85, 0.55)
-    auraIdInput:SetBackdropBorderColor(0.30, 0.20, 0.10, 0.8)
-    auraIdInput:Hide()
-
-    -- 只有刚切到「光环ID」准备输入、或输入尚未保存成功时才显示输入框；
-    -- 保存成功后缩回只留「光环ID」文字。
-    local auraIdEditing = false
-
-    local function SaveAuraMonitorID()
-        if not (AP_Aura and AP_Aura.SetMonitorID) then return end
-        local id = tonumber(auraIdInput:GetText() or "") or 0
-        if id > 0 then
-            id = math.floor(id)
-            AP_Aura.SetMonitorID(id)
-            auraIdInput:SetText(tostring(id))
-            auraIdEditing = false
-            auraIdInput:Hide()
-        end
-        auraValue:SetText(AuraText())
-    end
-
-    auraIdInput:SetScript("OnEnterPressed", function(self)
-        SaveAuraMonitorID()
-        self:ClearFocus()
+    -- 光环ID 模式右侧的「设置」按钮：打开弹窗填写光环ID与推算规则
+    local auraSetBtn = CreateFrame("Button", nil, right, "UIPanelButtonTemplate")
+    auraSetBtn:SetSize(52, 20)
+    auraSetBtn:SetPoint("LEFT", auraValue, "RIGHT", 12, 0)
+    auraSetBtn:SetFrameLevel(auraRowBtn:GetFrameLevel() + 5)
+    auraSetBtn:SetText(AP_L["SPOT_CORE_AURA_SET"])
+    local auraSetText = auraSetBtn:GetFontString()
+    if auraSetText then auraSetText:SetFont(auraSetText:GetFont(), 10, "") end
+    auraSetBtn:Hide()
+    auraSetBtn:SetScript("OnClick", function()
+        if OpenAuraInferPanel then OpenAuraInferPanel() end
     end)
-    auraIdInput:SetScript("OnEditFocusLost", function()
-        SaveAuraMonitorID()
-    end)
-
-    RefreshAuraInput = function()
+    RefreshAuraSetButton = function()
         local unlocked = AP_Aura and AP_Aura.IsUnlocked and AP_Aura.IsUnlocked()
         local mode = (AP_Aura and AP_Aura.GetMode and AP_Aura.GetMode()) or "core"
-        if unlocked and mode == "custom" and auraIdEditing then
-            if not auraIdInput:HasFocus() then
-                local id = (AP_Aura.GetMonitorID and AP_Aura.GetMonitorID()) or 0
-                auraIdInput:SetText(id > 0 and tostring(id) or "")
-            end
-            auraIdInput:Show()
+        if unlocked and mode == "custom" then
+            auraSetBtn:Show()
         else
-            auraIdInput:Hide()
+            auraSetBtn:Hide()
         end
     end
 
-    auraRowBtn:SetScript("OnClick", function()
+    auraRowBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    auraRowBtn:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then
+            if OpenAuraInferPanel then
+                OpenAuraInferPanel()
+            else
+                print("|cffffd700[AP]|r 推算规则面板尚未初始化")
+            end
+            return
+        end
         if AP_Aura and AP_Aura.CycleMode then AP_Aura.CycleMode() end
-        local mode = (AP_Aura and AP_Aura.GetMode and AP_Aura.GetMode()) or "core"
-        -- 每次切进「光环ID」都先显示输入框（已保存的会把数字预填进去方便修改）；
-        -- 回车/失焦保存成功后自动收起输入框。
-        auraIdEditing = (mode == "custom")
         auraValue:SetText(AuraText())
-        RefreshAuraInput()
+        RefreshAuraSetButton()
     end)
     auraRowBtn:SetScript("OnEnter", function()
         auraValue:SetTextColor(0.85, 0.42, 0.10)
         GameTooltip:SetOwner(auraRowBtn, "ANCHOR_RIGHT")
         GameTooltip:AddLine(AP_L["SPOT_CORE_AURA_TOOLTIP_TITLE"], 1, 0.82, 0.2)
         GameTooltip:AddLine(AP_L["SPOT_CORE_AURA_TOOLTIP_DESC"], 1, 1, 1, true)
-        GameTooltip:AddLine(AP_L["SPOT_CORE_AURA_ID_HINT"], 0.7, 0.7, 0.7)
+        GameTooltip:AddLine(AP_L["SPOT_CORE_AURA_TOOLTIP_INFER"], 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     auraRowBtn:SetScript("OnLeave", function()
         auraValue:SetTextColor(0.50, 0.30, 0.10)
         GameTooltip:Hide()
     end)
-    auraIdInput:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(AP_L["SPOT_CORE_AURA_ID_HINT"], 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    auraIdInput:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    ;(function()
+        local inferPanel = CreateFrame("Frame", "AP_AuraInferPanel", UIParent, "BackdropTemplate")
+        inferPanel:SetSize(380, 560)
+        inferPanel:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+        inferPanel:SetFrameStrata("DIALOG")
+        inferPanel:SetFrameLevel(210)
+        inferPanel:EnableMouse(true)
+        inferPanel:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            edgeSize = 12,
+        })
+        inferPanel:SetBackdropColor(0.96, 0.92, 0.80, 0.98)
+        inferPanel:SetBackdropBorderColor(0.30, 0.20, 0.10, 0.9)
+        inferPanel:Hide()
+        if UISpecialFrames then tinsert(UISpecialFrames, "AP_AuraInferPanel") end
+
+        local function AddText(text, x, y, size, color)
+            local fs = inferPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            fs:SetPoint("TOPLEFT", inferPanel, "TOPLEFT", x, y)
+            fs:SetFont(fs:GetFont(), size or 13, "")
+            local c = color or AP_Theme.ink
+            fs:SetTextColor(c[1], c[2], c[3])
+            fs:SetText(text)
+            return fs
+        end
+        local function AddInput(x, y, w, numeric)
+            local eb = CreateFrame("EditBox", nil, inferPanel, "BackdropTemplate")
+            eb:SetSize(w, 22)
+            eb:SetPoint("TOPLEFT", inferPanel, "TOPLEFT", x, y)
+            eb:SetFontObject("GameFontNormalSmall")
+            eb:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+            eb:SetTextInsets(5, 5, 0, 0)
+            eb:SetAutoFocus(false)
+            if numeric then eb:SetNumeric(true) end
+            eb:SetMaxLetters(120)
+            eb:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Buttons\\WHITE8x8",
+                edgeSize = 1,
+            })
+            eb:SetBackdropColor(1, 0.97, 0.88, 0.85)
+            eb:SetBackdropBorderColor(0.30, 0.20, 0.10, 0.8)
+            return eb
+        end
+        AddText(AP_L["SPOT_CORE_AURA_INFER_TITLE"], 20, -16, 17)
+        AddText(AP_L["SPOT_CORE_AURA_INFER_AURA_ID"], 20, -44, 12)
+        local auraIdField = AddInput(20, -64, 120, true)
+        auraIdField:SetMaxLetters(9)
+        local hint = AddText(AP_L["SPOT_CORE_AURA_INFER_HINT"], 20, -94, 12, AP_Theme.inkSoft)
+        hint:SetWidth(340)
+        hint:SetJustifyH("LEFT")
+        hint:SetSpacing(2)
+        AddText(AP_L["SPOT_CORE_AURA_INFER_TRIGGER"], 20, -216, 12)
+        local triggerInput = AddInput(20, -236, 340, false)
+        AddText(AP_L["SPOT_CORE_AURA_INFER_DURATION"], 20, -268, 12)
+        local durationInput = AddInput(20, -288, 100, false)
+        AddText(AP_L["SPOT_CORE_AURA_INFER_CHARGES"], 140, -268, 12)
+        local chargesInput = AddInput(140, -288, 70, true)
+        AddText(AP_L["SPOT_CORE_AURA_INFER_MAX"], 230, -268, 12)
+        local maxInput = AddInput(230, -288, 70, true)
+        AddText(AP_L["SPOT_CORE_AURA_INFER_CONSUME"], 20, -320, 12)
+        local consumeInput = AddInput(20, -340, 340, false)
+
+        local function AddInputTip(eb, localeKey)
+            eb:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(AP_L[localeKey], 1, 1, 1, true)
+                GameTooltip:Show()
+            end)
+            eb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+        AddInputTip(auraIdField, "SPOT_CORE_AURA_INFER_HINT_ID")
+        AddInputTip(triggerInput, "SPOT_CORE_AURA_INFER_HINT_TRIGGER")
+        AddInputTip(durationInput, "SPOT_CORE_AURA_INFER_DURATION_HINT")
+        AddInputTip(chargesInput, "SPOT_CORE_AURA_INFER_HINT_CHARGES")
+        AddInputTip(maxInput, "SPOT_CORE_AURA_INFER_HINT_MAX")
+        AddInputTip(consumeInput, "SPOT_CORE_AURA_INFER_HINT_CONSUME")
+
+        local refreshCheck = CreateFrame("CheckButton", "AP_AuraInferRefreshCheck", inferPanel, "ChatConfigCheckButtonTemplate")
+        refreshCheck:SetPoint("TOPLEFT", inferPanel, "TOPLEFT", 14, -368)
+        local refreshText = _G["AP_AuraInferRefreshCheckText"]
+        if refreshText then
+            refreshText:SetText(AP_L["SPOT_CORE_AURA_INFER_REFRESH"])
+            refreshText:SetFont(refreshText:GetFont(), 12, "")
+            refreshText:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+        end
+        local clearCheck = CreateFrame("CheckButton", "AP_AuraInferClearCheck", inferPanel, "ChatConfigCheckButtonTemplate")
+        clearCheck:SetPoint("TOPLEFT", inferPanel, "TOPLEFT", 14, -394)
+        local clearText = _G["AP_AuraInferClearCheckText"]
+        if clearText then
+            clearText:SetText(AP_L["SPOT_CORE_AURA_INFER_CLEAR_ALL"])
+            clearText:SetFont(clearText:GetFont(), 12, "")
+            clearText:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+        end
+        local status = AddText("", 20, -424, 12, AP_Theme.accent)
+        status:SetWidth(340)
+        status:SetJustifyH("LEFT")
+        status:SetSpacing(2)
+
+        local saveBtn = CreateFrame("Button", nil, inferPanel, "UIPanelButtonTemplate")
+        saveBtn:SetSize(120, 28)
+        saveBtn:SetPoint("BOTTOMRIGHT", inferPanel, "BOTTOMRIGHT", -20, 16)
+        saveBtn:SetText(AP_L["SPOT_CORE_AURA_INFER_SAVE"])
+        local cancelBtn = CreateFrame("Button", nil, inferPanel, "UIPanelButtonTemplate")
+        cancelBtn:SetSize(100, 28)
+        cancelBtn:SetPoint("RIGHT", saveBtn, "LEFT", -10, 0)
+        cancelBtn:SetText(AP_L["SPOT_CORE_CANCEL"])
+        cancelBtn:SetScript("OnClick", function() inferPanel:Hide() end)
+        saveBtn:SetScript("OnClick", function()
+            if not (AP_Aura and AP_Aura.GetMonitorID and AP_Aura.SetInferRule) then return end
+            local id = tonumber(auraIdField:GetText() or "") or 0
+            if id <= 0 then
+                status:SetText(AP_L["SPOT_CORE_AURA_INFER_ERR_ID"])
+                return
+            end
+            id = math.floor(id)
+            local ok = AP_Aura.SetInferRule(id, {
+                trigger = triggerInput:GetText() or "",
+                consume = consumeInput:GetText() or "",
+                duration = durationInput:GetText() or "",
+                chargesPerTrigger = chargesInput:GetText() or "",
+                maxCharges = maxInput:GetText() or "",
+                refreshOnRetrigger = refreshCheck:GetChecked() and true or false,
+                consumeClearsAll = clearCheck:GetChecked() and true or false,
+            })
+            if ok then
+                AP_Aura.SetMonitorID(id)
+                if AP_Aura.SetMode then AP_Aura.SetMode("custom") end
+                print("|cffffd700[AP]|r " .. AP_L["SPOT_CORE_AURA_INFER_SAVED"])
+                inferPanel:Hide()
+                if RefreshCoreUI then RefreshCoreUI() end
+            else
+                status:SetText(AP_L["SPOT_CORE_AURA_INFER_ERR_TRIGGER"])
+            end
+        end)
+        for _, eb in ipairs({ auraIdField, triggerInput, durationInput, chargesInput, maxInput, consumeInput }) do
+            eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+            eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        end
+        OpenAuraInferPanel = function()
+            if not (AP_Aura and AP_Aura.GetMonitorID) then return end
+            local id = AP_Aura.GetMonitorID() or 0
+            local rule = (id > 0 and AP_Aura.GetInferRule and AP_Aura.GetInferRule(id)) or {}
+            auraIdField:SetText(id > 0 and tostring(id) or "")
+            triggerInput:SetText(rule.trigger or "")
+            consumeInput:SetText(rule.consume or "")
+            durationInput:SetText(tostring(rule.duration or 15))
+            chargesInput:SetText(tostring(rule.chargesPerTrigger or 1))
+            maxInput:SetText(tostring(rule.maxCharges or 1))
+            -- 长内容赋值后把光标放回开头，避免只看到末尾（例如一长串技能ID）
+            auraIdField:SetCursorPosition(0)
+            triggerInput:SetCursorPosition(0)
+            consumeInput:SetCursorPosition(0)
+            durationInput:SetCursorPosition(0)
+            chargesInput:SetCursorPosition(0)
+            maxInput:SetCursorPosition(0)
+            refreshCheck:SetChecked(rule.refreshOnRetrigger ~= false)
+            clearCheck:SetChecked(rule.consumeClearsAll == true)
+            status:SetText("")
+            inferPanel:Show()
+            if inferPanel.Raise then inferPanel:Raise() end
+        end
+        AP_OpenAuraInferPanel = OpenAuraInferPanel
+    end)()
 
     local function HeadAuraText()
         if not (AP_HeadAura and AP_HeadAura.IsUnlocked and AP_HeadAura.IsUnlocked()) then
@@ -2829,7 +2958,7 @@ if panel and panel.LeftPage and panel.RightPage then
         aliasLabel:Hide()
         aliasInput:Hide()
         aliasSavedText:Hide()
-        if auraIdInput then auraIdInput:Hide() end
+        if auraSetBtn then auraSetBtn:Hide() end
         SetRowShown(highLightValue, highLightRowBtn, false)
         SetRowShown(soundValue, soundRowBtn, false)
         SetRowShown(auraValue, auraRowBtn, false)
@@ -3002,9 +3131,9 @@ if panel and panel.LeftPage and panel.RightPage then
         SetRowShown(auraValue, auraRowBtn, showAura)
         if showAura then
             auraValue:SetText(AuraText())
-            if RefreshAuraInput then RefreshAuraInput() end
-        elseif auraIdInput then
-            auraIdInput:Hide()
+            if RefreshAuraSetButton then RefreshAuraSetButton() end
+        elseif auraSetBtn then
+            auraSetBtn:Hide()
         end
 
         local showHead = level >= 50

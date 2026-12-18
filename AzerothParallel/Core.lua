@@ -1029,6 +1029,8 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
     if cmd == "aura" then
         if arg == "log" then
             if AP_Aura and AP_Aura.ToggleDebugLog then AP_Aura.ToggleDebugLog() end
+        elseif arg == "panel" then
+            if AP_OpenAuraInferPanel then AP_OpenAuraInferPanel() end
         elseif AP_Aura and AP_Aura.PrintDebug then
             AP_Aura.PrintDebug()
         end
