@@ -1,21 +1,32 @@
 -- ==========================================
--- Aura.lua: 核心 40 级 · 流派施放特效（方案 A：固定屏幕位置）
+-- Aura.lua: 核心 30 级 · 流派施放特效（方案 A：固定屏幕位置）
 -- ==========================================
 -- 规则：
---   1. 释放核心技能并成功触发高光时，同时开启本流派特效；
---   2. 特效一直存在，直到脱战（PLAYER_REGEN_ENABLED）才消失；
---   3. 触发间隔沿用高光的「释放间隔」，不单独计时；
---   4. 右页「40 级 · 施放特效」开关控制是否允许出现；
---   5. 试放时强制预览 6 秒，方便低等级查看。
--- 注意：这是 2D UI 覆盖层，不是 3D 粒子，也不会修改游戏法术特效。
+--   1. 实战中由状态同步驱动（约 0.4 秒检查一次），脱战统一隐藏：
+--      · 核心奥义模式：战斗中核心技能可用就持续显示，进入冷却/不可用就隐藏；
+--      · 光环ID模式：战斗中该增益光环存在就持续显示，光环结束立即隐藏（同场战斗可无限次重新出现）；
+--      · 已关闭 / 未解锁 / 核心特效来源为「已关闭」：不显示。
+--   2. 试放 / 流派预览 / 核心试放通过 Trigger(..., preview = true) 强制展示指定时长。
+--   3. 注意：这是 2D UI 覆盖层，不是 3D 粒子，也不会修改游戏法术特效。
 
 AP_DB = AP_DB or {}
 
+-- 施放特效监视模式：
+--   core   = 核心奥义（默认，只响应选定的核心技能）
+--   off    = 已关闭
+--   custom = 光环ID（监视玩家指定的增益性被动光环）
+local MODE_CORE, MODE_OFF, MODE_CUSTOM = "core", "off", "custom"
+
 local function EnsureDB()
     AP_DB.spotlight = AP_DB.spotlight or {}
-    if AP_DB.spotlight.auraEnabled == nil then
-        AP_DB.spotlight.auraEnabled = true
+    local db = AP_DB.spotlight
+    if db.auraMonitorMode ~= MODE_CORE and db.auraMonitorMode ~= MODE_OFF and db.auraMonitorMode ~= MODE_CUSTOM then
+        -- 老存档兼容：原先只有 auraEnabled 开关
+        db.auraMonitorMode = (db.auraEnabled == false) and MODE_OFF or MODE_CORE
     end
+    db.auraEnabled = (db.auraMonitorMode ~= MODE_OFF)
+    db.auraMonitorID = tonumber(db.auraMonitorID) or 0
+    if db.auraMonitorID < 0 then db.auraMonitorID = 0 end
 end
 EnsureDB()
 
@@ -677,7 +688,8 @@ end)
 local triggerToken = 0
 
 local function IsUnlocked()
-    return AP_Spotlight and AP_Spotlight.GetCoreLevel and AP_Spotlight.GetCoreLevel() >= 40
+    -- 30 级解锁施放特效（与 40 级本地音效对调）
+    return AP_Spotlight and AP_Spotlight.GetCoreLevel and AP_Spotlight.GetCoreLevel() >= 30
 end
 
 local function CurrentClass()
@@ -686,19 +698,89 @@ local function CurrentClass()
     return AP_DB.flavor and AP_DB.flavor.currentClass
 end
 
-local function Trigger(classToken, factionID, preview, previewDuration, respectLock, skipHeadAura, headSpec)
-    -- 50 级头顶特效独立叠加，不覆盖 40 级环绕
-    -- respectLock：试放时只展示当前等级已解锁的特效
-    -- skipHeadAura：流派特效预览不带头顶特效（头顶特效只属于核心培养）
-    -- headSpec：预览时指定专精序号（流派页右键切换专精用）
+local function GetMonitorMode()
+    EnsureDB()
+    return AP_DB.spotlight.auraMonitorMode
+end
+
+local function GetMonitorID()
+    EnsureDB()
+    return AP_DB.spotlight.auraMonitorID
+end
+
+-- 实战显示状态：由 SyncAuraState 每 0.4 秒按“当前模式是否满足条件”持续同步
+local previewActive = false
+local inCombat = false
+local combatCheckAcc = 0
+local inferCharges, inferExpiry = 0, 0
+local SyncAuraState
+local EvaluateCustomAura
+
+local function ScheduleCustomAuraCheck()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.25, function()
+            if SyncAuraState then SyncAuraState() end
+        end)
+    elseif SyncAuraState then
+        SyncAuraState()
+    end
+end
+
+local function SetMonitorMode(mode)
+    EnsureDB()
+    if mode ~= MODE_CORE and mode ~= MODE_OFF and mode ~= MODE_CUSTOM then return end
+    AP_DB.spotlight.auraMonitorMode = mode
+    AP_DB.spotlight.auraEnabled = (mode ~= MODE_OFF)
+    inferCharges, inferExpiry = 0, 0
+    if mode == MODE_OFF then
+        previewActive = false
+        triggerToken = triggerToken + 1
+        frame:Hide()
+    else
+        ScheduleCustomAuraCheck()
+    end
+end
+
+local function SetMonitorID(value)
+    EnsureDB()
+    local id = tonumber(value) or 0
+    if id < 0 then id = 0 end
+    AP_DB.spotlight.auraMonitorID = math.floor(id)
+    inferCharges, inferExpiry = 0, 0
+    ScheduleCustomAuraCheck()
+end
+
+local function CycleMonitorMode()
+    EnsureDB()
+    local mode = AP_DB.spotlight.auraMonitorMode
+    if mode == MODE_CORE then
+        SetMonitorMode(MODE_OFF)
+    elseif mode == MODE_OFF then
+        SetMonitorMode(MODE_CUSTOM)
+    else
+        SetMonitorMode(MODE_CORE)
+    end
+end
+
+local function GetEffectFaction()
+    local selected = AP_DB.spotlight and AP_DB.spotlight.coreEffectFaction
+    if selected == "OFF" then return nil end
+    local flavor = AP_DB.flavor or {}
+    if type(selected) == "string" and selected ~= "" then return selected end
+    return flavor.currentFaction
+end
+
+local function Trigger(classToken, factionID, preview, previewDuration, respectLock, skipHeadAura, headSpec, fromMonitor)
+    -- 实战显示不再由单次施法事件弹出，改由 SyncAuraState 按状态持续同步；
+    -- Trigger 现在只负责预览 / 试放的强制展示（preview = true）。
+    if not preview then
+        if SyncAuraState then SyncAuraState() end
+        return
+    end
     if not skipHeadAura and AP_HeadAura and AP_HeadAura.Trigger then
         AP_HeadAura.Trigger(classToken, factionID, preview, previewDuration, respectLock, headSpec)
     end
     EnsureDB()
-    if not preview then
-        if not AP_DB.spotlight.auraEnabled then return end
-        if not IsUnlocked() then return end
-    end
 
     classToken = classToken or CurrentClass()
     factionID = factionID or (AP_DB.flavor and AP_DB.flavor.currentFaction)
@@ -708,69 +790,543 @@ local function Trigger(classToken, factionID, preview, previewDuration, respectL
 
     triggerToken = triggerToken + 1
     local token = triggerToken
+    previewActive = true
     frame:Show()
 
-    -- 预览固定 6 秒；实战中一直留到脱战；脱战状态下释放则 6 秒后收起
-    if preview then
-        if C_Timer and C_Timer.After then
-            C_Timer.After(previewDuration or 6, function()
-                if triggerToken == token then frame:Hide() end
-            end)
-        end
+    -- 预览固定 previewDuration 秒后收起，期间不让实战状态同步抢占
+    if C_Timer and C_Timer.After then
+        C_Timer.After(previewDuration or 6, function()
+            if triggerToken == token then
+                previewActive = false
+                frame:Hide()
+            end
+        end)
     else
-        local inCombat = (type(UnitAffectingCombat) == "function" and UnitAffectingCombat("player")) and true or false
-        if not inCombat and C_Timer and C_Timer.After then
-            C_Timer.After(6, function()
-                if triggerToken == token
-                    and not (type(UnitAffectingCombat) == "function" and UnitAffectingCombat("player")) then
-                    frame:Hide()
+        previewActive = false
+    end
+end
+
+-- ==========================================
+-- 自定义光环 ID 监视器（光环ID 模式，只监视增益性被动 / 光环）
+-- ==========================================
+local function IsSecretValue(value)
+    if type(issecretvalue) ~= "function" then return false end
+    local ok, secret = pcall(issecretvalue, value)
+    return ok and secret
+end
+
+local function GetSpellNameByID(spellID)
+    if type(spellID) ~= "number" then return nil end
+    local name
+    if C_Spell and type(C_Spell.GetSpellInfo) == "function" then
+        local ok, info = pcall(C_Spell.GetSpellInfo, spellID)
+        if ok and type(info) == "table" then name = info.name end
+    end
+    if not name and type(GetSpellInfo) == "function" then
+        local ok, result = pcall(GetSpellInfo, spellID)
+        if ok then name = result end
+    end
+    if type(name) ~= "string" or name == "" or IsSecretValue(name) then return nil end
+    return name
+end
+
+local function ValueMatchesSpell(value, spellID, spellName)
+    -- secret 值不能读、不能比较，直接当作不匹配（战斗中常见）
+    if IsSecretValue(value) then return false end
+    if type(value) == "number" then return value == spellID end
+    if spellName and type(value) == "string" then
+        return value == spellName or value:find(spellName, 1, true) ~= nil
+    end
+    return false
+end
+
+-- 判断玩家身上是否有指定 spellID 的“增益性”光环（只认 buff / 被动，不认主动技能）
+local function HasPlayerAura(spellID)
+    if type(spellID) ~= "number" or spellID <= 0 then return false end
+    local spellName = GetSpellNameByID(spellID)
+    if type(C_UnitAuras) == "table" then
+        if C_UnitAuras.GetPlayerAuraBySpellID then
+            local okAura, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spellID)
+            if okAura and type(aura) == "table" then
+                local helpful = aura.isHelpful
+                if IsSecretValue(helpful) or helpful ~= false then
+                    return true
                 end
-            end)
+            end
+        end
+        if C_UnitAuras.GetAuraDataByIndex then
+            for i = 1, 40 do
+                local okAura, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+                if not okAura or type(aura) ~= "table" then break end
+                local helpful = aura.isHelpful
+                if IsSecretValue(helpful) or helpful ~= false then
+                    local id = aura.spellId or aura.spellID
+                    if ValueMatchesSpell(id, spellID, nil) then return true end
+                    if ValueMatchesSpell(aura.name, spellID, spellName) then return true end
+                end
+            end
+        end
+    end
+    -- 旧客户端回退：UnitBuff 本身只会列增益光环；逐项检查所有返回值（兼容各版本参数位置不同）
+    local function ScanOldAura(fn, filter)
+        if type(fn) ~= "function" then return false end
+        for i = 1, 40 do
+            local r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12
+            local ok
+            if filter then
+                ok, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12 = pcall(fn, "player", i, filter)
+            else
+                ok, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12 = pcall(fn, "player", i)
+            end
+            if not ok or IsSecretValue(r1) or type(r1) ~= "string" or r1 == "" then break end
+            if ValueMatchesSpell(r1, spellID, spellName)
+                or ValueMatchesSpell(r2, spellID, spellName)
+                or ValueMatchesSpell(r3, spellID, spellName)
+                or ValueMatchesSpell(r4, spellID, spellName)
+                or ValueMatchesSpell(r5, spellID, spellName)
+                or ValueMatchesSpell(r6, spellID, spellName)
+                or ValueMatchesSpell(r7, spellID, spellName)
+                or ValueMatchesSpell(r8, spellID, spellName)
+                or ValueMatchesSpell(r9, spellID, spellName)
+                or ValueMatchesSpell(r10, spellID, spellName)
+                or ValueMatchesSpell(r11, spellID, spellName)
+                or ValueMatchesSpell(r12, spellID, spellName) then
+                return true
+            end
+        end
+        return false
+    end
+    if ScanOldAura(UnitBuff) then return true end
+    if ScanOldAura(UnitAura, "HELPFUL") then return true end
+    return false
+end
+
+local function SafeHasPlayerAura(spellID)
+    local ok, result = pcall(HasPlayerAura, spellID)
+    return ok and result and true or false
+end
+
+-- ==========================================
+-- 战斗内 secret 光环兜底：施法推算
+-- ==========================================
+-- 12.0+ 战斗中玩家光环数据会被客户端标成 secret，C_UnitAuras 查不到 408255；
+-- 这里用施法事件按机制推算 buff 是否仍在：
+--   愤怒（多等级 ID / 名字）→ 叠 2 层（最高 4 层）并刷新持续 15 秒；
+--   星火术 → 消耗 1 层，层数归零立即结束；15 秒倒计时结束也结束。
+local SECRET_BUFF_INFER = {
+    [408255] = {
+        duration = 15,
+        chargesPerTrigger = 2,
+        maxCharges = 4,
+        triggerIDs = {
+            [5176] = true, [5177] = true, [5178] = true, [5179] = true,
+            [5180] = true, [6780] = true, [8905] = true, [9912] = true,
+        },
+        triggerNames = { "愤怒" },
+        consumeIDs = {
+            [2912] = true, [8949] = true, [8950] = true, [8951] = true,
+            [9875] = true, [9876] = true, [25298] = true,
+        },
+        consumeNames = { "星火术" },
+    },
+}
+
+local function MatchesInferList(ids, names, spellID, eventName)
+    if spellID and ids and ids[spellID] then return true end
+    local name = eventName or GetSpellNameByID(spellID)
+    if not name then return false end
+    if names then
+        for _, n in ipairs(names) do
+            if name == n or name:find(n, 1, true) ~= nil then return true end
+        end
+    end
+    return false
+end
+
+local function IsInferBuffActive(id)
+    local cfg = SECRET_BUFF_INFER[id]
+    if not cfg then return false end
+    local now = GetTime and GetTime() or 0
+    if inferCharges <= 0 or now >= inferExpiry then
+        inferCharges, inferExpiry = 0, 0
+        return false
+    end
+    return true
+end
+
+local function HandleInferCast(spellID, eventName)
+    EnsureDB()
+    if AP_DB.spotlight.auraMonitorMode ~= MODE_CUSTOM then return end
+    local id = AP_DB.spotlight.auraMonitorID
+    local cfg = SECRET_BUFF_INFER[id]
+    if not cfg then return end
+    local now = GetTime and GetTime() or 0
+    if now >= inferExpiry then inferCharges = 0 end
+    if MatchesInferList(cfg.triggerIDs, cfg.triggerNames, spellID, eventName) then
+        inferCharges = math.min(cfg.maxCharges, inferCharges + cfg.chargesPerTrigger)
+        inferExpiry = now + cfg.duration
+        if EvaluateCustomAura then EvaluateCustomAura() end
+    elseif MatchesInferList(cfg.consumeIDs, cfg.consumeNames, spellID, eventName) then
+        if inferCharges > 0 and now < inferExpiry then
+            inferCharges = inferCharges - 1
+            if inferCharges <= 0 then
+                inferCharges, inferExpiry = 0, 0
+            end
+            if EvaluateCustomAura then EvaluateCustomAura() end
         end
     end
 end
 
-local combatFrame = CreateFrame("Frame")
-combatFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
-combatFrame:SetScript("OnEvent", function()
-    triggerToken = triggerToken + 1
-    frame:Hide()
+-- 核心技能当前是否可用（冷却好了）——核心奥义模式的状态监视
+local function IsCoreSkillReady()
+    EnsureDB()
+    local db = AP_DB.spotlight
+    local spellID = type(db.coreSpellID) == "number" and db.coreSpellID or nil
+    local spellName = db.coreSpell
+    if not spellName or spellName == "" then spellName = db.customSpell end
+    local target = spellID or spellName
+    if not target or target == "" then return false end
+    if type(IsUsableSpell) == "function" then
+        local ok, usable = pcall(IsUsableSpell, target)
+        if ok and usable ~= nil and not IsSecretValue(usable) then
+            return usable and true or false
+        end
+    end
+    if C_Spell and C_Spell.IsSpellUsable then
+        local ok, usable = pcall(C_Spell.IsSpellUsable, target)
+        if ok and usable ~= nil and not IsSecretValue(usable) then
+            return usable and true or false
+        end
+    end
+    if type(GetSpellCooldown) == "function" then
+        local ok, start, duration = pcall(GetSpellCooldown, target)
+        if ok and start ~= nil and not IsSecretValue(start) and not IsSecretValue(duration) then
+            return start == 0 or (duration or 0) == 0
+        end
+    end
+    return true
+end
+
+local function ShouldShowAura()
+    EnsureDB()
+    local db = AP_DB.spotlight
+    local mode = db.auraMonitorMode
+    if mode == MODE_OFF then return false end
+    if not IsUnlocked() then return false end
+    if db.coreEffectFaction == "OFF" then return false end
+    if mode == MODE_CORE then
+        return IsCoreSkillReady()
+    elseif mode == MODE_CUSTOM then
+        local id = db.auraMonitorID
+        if id <= 0 then return false end
+        if SafeHasPlayerAura(id) then return true end
+        -- 战斗中光环数据被客户端标成 secret 时，用施法推算兜底
+        if inCombat then return IsInferBuffActive(id) end
+        return false
+    end
+    return false
+end
+
+local shownClassToken, shownFactionID
+
+-- 实战状态同步：
+--   核心奥义模式 = 战斗中核心技能可用就持续显示，冷却/不可用就隐藏；
+--   光环ID模式   = 战斗中该增益光环存在就持续显示，光环结束立即隐藏，可无限次重新出现；
+--   脱战、关闭、未解锁统一隐藏。
+SyncAuraState = function()
+    if previewActive then return end
+    EnsureDB()
+    local mode = AP_DB.spotlight.auraMonitorMode
+    -- 核心奥义模式只在战斗中生效；光环ID模式在战斗外也跟随光环是否存在
+    if not inCombat and mode ~= MODE_CUSTOM then
+        if frame:IsShown() then
+            triggerToken = triggerToken + 1
+            frame:Hide()
+        end
+        return
+    end
+    if ShouldShowAura() then
+        local classToken = CurrentClass()
+        local factionID = GetEffectFaction()
+        if not frame:IsShown() or shownClassToken ~= classToken or shownFactionID ~= factionID then
+            local theme = (THEMES[classToken] and THEMES[classToken][factionID]) or DEFAULT_THEME
+            local shapeName = THEME_SHAPES[classToken] and THEME_SHAPES[classToken][factionID]
+            ApplyTheme(theme, shapeName)
+            shownClassToken, shownFactionID = classToken, factionID
+            triggerToken = triggerToken + 1
+            frame:Show()
+        end
+    elseif frame:IsShown() then
+        triggerToken = triggerToken + 1
+        frame:Hide()
+    end
+end
+
+local auraDebugLog = false
+local function ToggleAuraDebugLog()
+    auraDebugLog = not auraDebugLog
+    print("|cffffd700[AP]|r 光环监视调试日志：" .. (auraDebugLog and "已开启" or "已关闭"))
+end
+
+local function DebugAuraStateLine(tag)
+    local id = GetMonitorID()
+    local okHas, has = pcall(HasPlayerAura, id)
+    local okShow, should = pcall(ShouldShowAura)
+    local direct
+    if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
+        local okD, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
+        if okD and type(aura) == "table" then
+            local sid, nm = aura.spellId, aura.name
+            direct = "id=" .. tostring(IsSecretValue(sid) and "secret" or sid)
+                .. " name=" .. tostring(IsSecretValue(nm) and "secret" or nm)
+                .. " helpful=" .. tostring(IsSecretValue(aura.isHelpful) and "secret" or aura.isHelpful)
+        else
+            direct = "ok=" .. tostring(okD) .. " " .. tostring(aura)
+        end
+    end
+    local idxInfo = "n/a"
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+        local okI, auraI = pcall(C_UnitAuras.GetAuraDataByIndex, "player", 1, "HELPFUL")
+        idxInfo = tostring(okI) .. ":" .. type(auraI)
+        if okI and type(auraI) == "table" then
+            local sid = auraI.spellId or auraI.spellID
+            idxInfo = idxInfo .. " sidSecret=" .. tostring(IsSecretValue(sid))
+                .. " sid=" .. tostring(IsSecretValue(sid) and "secret" or sid)
+        end
+    end
+    if C_UnitAuras and C_UnitAuras.GetAuraSlots then
+        local okS, slots = pcall(C_UnitAuras.GetAuraSlots, "player", "HELPFUL", 40)
+        local slotCount = "?"
+        if okS and not IsSecretValue(slots) and type(slots) == "table" then
+            local okL, len = pcall(function() return #slots end)
+            slotCount = okL and tostring(len) or "err"
+        end
+        idxInfo = idxInfo .. " slots=" .. tostring(okS) .. ":" .. type(slots)
+            .. (IsSecretValue(slots) and ":secret" or (":#" .. slotCount))
+    end
+    print("[AP aura] " .. tag .. " mode=" .. tostring(GetMonitorMode())
+        .. " id=" .. tostring(id)
+        .. " inCombat=" .. tostring(inCombat)
+        .. " preview=" .. tostring(previewActive)
+        .. " has=" .. tostring(okHas and tostring(has) or ("ERR:" .. tostring(has)))
+        .. " safe=" .. tostring(SafeHasPlayerAura(id))
+        .. " should=" .. tostring(okShow and tostring(should) or ("ERR:" .. tostring(should)))
+        .. " direct=" .. direct
+        .. " idx1=" .. idxInfo
+        .. " shown=" .. tostring(frame:IsShown()))
+end
+
+EvaluateCustomAura = function()
+    if SyncAuraState then SyncAuraState() end
+end
+
+local monitorFrame = CreateFrame("Frame")
+-- 直接注册普通事件再自行过滤 player，兼容性比 RegisterUnitEvent 更稳
+monitorFrame:RegisterEvent("UNIT_AURA")
+monitorFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+monitorFrame:SetScript("OnEvent", function(_, event, unit, a2, a3, a4)
+    if unit ~= "player" then return end
+    if event == "UNIT_AURA" then
+        local updateInfo = a2
+        if auraDebugLog then
+            local okDbg, errDbg = pcall(function()
+                if type(updateInfo) == "table" and not IsSecretValue(updateInfo) then
+                    local added = updateInfo.addedAuras
+                    if IsSecretValue(added) then
+                        print("[AP aura] UNIT_AURA addedAuras=secret")
+                    elseif type(added) == "table" then
+                        print("[AP aura] UNIT_AURA added=" .. tostring(#added))
+                        for i = 1, math.min(#added, 4) do
+                            local a = added[i]
+                            if type(a) == "table" and not IsSecretValue(a) then
+                                local sid = a.spellId or a.spellID
+                                local nm = a.name
+                                print("  added[" .. i .. "] sidSecret=" .. tostring(IsSecretValue(sid))
+                                    .. " sid=" .. tostring(IsSecretValue(sid) and "secret" or sid)
+                                    .. " name=" .. tostring(IsSecretValue(nm) and "secret" or nm))
+                            end
+                        end
+                    else
+                        print("[AP aura] UNIT_AURA addedAuras type=" .. type(added))
+                    end
+                end
+                DebugAuraStateLine("UNIT_AURA")
+            end)
+            if not okDbg then
+                print("[AP aura] debug error=" .. tostring(errDbg))
+            end
+        end
+        if EvaluateCustomAura then EvaluateCustomAura() end
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        -- 参数位置各版本不同：unit, castGUID/spellName, spellID / spellRank, spellID
+        local spellID
+        if type(a2) == "number" then
+            spellID = a2
+        elseif type(a3) == "number" then
+            spellID = a3
+        elseif type(a4) == "number" then
+            spellID = a4
+        end
+        if spellID and IsSecretValue(spellID) then spellID = nil end
+        local eventName
+        if type(a2) == "string" and not IsSecretValue(a2) and a2:sub(1, 5) ~= "Cast-" then
+            eventName = a2
+        end
+        if auraDebugLog then
+            print("[AP aura] CAST id=" .. tostring(spellID)
+                .. " name=" .. tostring(eventName or GetSpellNameByID(spellID))
+                .. " inCombat=" .. tostring(inCombat))
+        end
+        HandleInferCast(spellID, eventName)
+    end
 end)
+
+local combatFrame = CreateFrame("Frame")
+combatFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
+combatFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+combatFrame:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_DISABLED" then
+        inCombat = true
+        combatCheckAcc = 0
+        if SyncAuraState then SyncAuraState() end
+    else
+        inCombat = false
+        if SyncAuraState then SyncAuraState() end
+    end
+end)
+local lastDebugShownState = nil
+combatFrame:SetScript("OnUpdate", function(_, elapsed)
+    if previewActive then return end
+    -- 战斗外只有光环ID模式需要继续跟随 buff 状态，其他模式不必轮询
+    if not inCombat and GetMonitorMode() ~= MODE_CUSTOM then return end
+    combatCheckAcc = combatCheckAcc + elapsed
+    if combatCheckAcc < 0.4 then return end
+    combatCheckAcc = 0
+    if SyncAuraState then SyncAuraState() end
+    if auraDebugLog then
+        local state = tostring(inCombat) .. ":" .. tostring(frame:IsShown())
+        if state ~= lastDebugShownState then
+            lastDebugShownState = state
+            DebugAuraStateLine("STATE")
+        end
+    end
+end)
+
+-- 调试用：/AP aura 打印当前监视状态与玩家身上的增益光环
+local function PrintAuraDebug()
+    EnsureDB()
+    local db = AP_DB.spotlight
+    local id = GetMonitorID()
+    print("[AP aura] mode=" .. tostring(db.auraMonitorMode)
+        .. " id=" .. tostring(id)
+        .. " unlocked=" .. tostring(IsUnlocked())
+        .. " coreLevel=" .. tostring(AP_Spotlight and AP_Spotlight.GetCoreLevel and AP_Spotlight.GetCoreLevel())
+        .. " faction=" .. tostring(db.coreEffectFaction)
+        .. " inCombat=" .. tostring(inCombat)
+        .. " preview=" .. tostring(previewActive)
+        .. " shown=" .. tostring(frame:IsShown())
+        .. " should=" .. tostring(ShouldShowAura()))
+    print("[AP aura] spellName=" .. tostring(GetSpellNameByID(id))
+        .. " C_UnitAuras=" .. tostring(type(C_UnitAuras))
+        .. " GetPlayerAuraBySpellID=" .. tostring(C_UnitAuras and type(C_UnitAuras.GetPlayerAuraBySpellID))
+        .. " GetAuraDataByIndex=" .. tostring(C_UnitAuras and type(C_UnitAuras.GetAuraDataByIndex))
+        .. " UnitBuff=" .. tostring(type(UnitBuff))
+        .. " UnitAura=" .. tostring(type(UnitAura)))
+    if type(C_UnitAuras) == "table" then
+        local funcs = {}
+        for k, v in pairs(C_UnitAuras) do
+            if type(v) == "function" then funcs[#funcs + 1] = tostring(k) end
+        end
+        table.sort(funcs)
+        print("[AP aura] C_UnitAuras funcs=" .. table.concat(funcs, ","))
+        if C_UnitAuras.GetPlayerAuraBySpellID then
+            local okA, auraA = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
+            print("[AP aura] direct GetPlayerAuraBySpellID(" .. tostring(id) .. ") ok="
+                .. tostring(okA) .. " type=" .. type(auraA))
+            if okA and type(auraA) == "table" then
+                print("[AP aura] direct aura spellId=" .. tostring(auraA.spellId)
+                    .. " spellID=" .. tostring(auraA.spellID)
+                    .. " name=" .. tostring(auraA.name)
+                    .. " isHelpful=" .. tostring(auraA.isHelpful))
+            end
+        end
+    end
+    local count = 0
+    local function Dump(fn, label, filter)
+        if type(fn) ~= "function" then return end
+        for i = 1, 40 do
+            local r1, r2, r3, r4
+            local ok
+            if filter then
+                ok, r1, r2, r3, r4 = pcall(fn, "player", i, filter)
+            else
+                ok, r1, r2, r3, r4 = pcall(fn, "player", i)
+            end
+            if i == 1 then
+                print(string.format("[AP aura] %s raw1 ok=%s type(r1)=%s r1=%s r2=%s r3=%s r4=%s",
+                    label, tostring(ok), type(r1), tostring(r1), tostring(r2), tostring(r3), tostring(r4)))
+            end
+            if not ok or type(r1) ~= "string" or r1 == "" then break end
+            count = count + 1
+            if count <= 15 then
+                print(string.format("[AP aura] %s[%d] r1=%s r2=%s r3=%s r4=%s",
+                    label, i, tostring(r1), tostring(r2), tostring(r3), tostring(r4)))
+            end
+        end
+    end
+    Dump(UnitBuff, "UnitBuff")
+    Dump(UnitAura, "UnitAura", "HELPFUL")
+    if type(C_UnitAuras) == "table" and C_UnitAuras.GetAuraDataByIndex then
+        for i = 1, 8 do
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+            if i == 1 then
+                print("[AP aura] GetAuraDataByIndex[1] ok=" .. tostring(ok)
+                    .. " type=" .. type(aura))
+            end
+            if not ok or type(aura) ~= "table" then break end
+            print(string.format("[AP aura] C_UnitAuras[%d] spellId=%s spellID=%s name=%s",
+                i, tostring(aura.spellId), tostring(aura.spellID), tostring(aura.name)))
+        end
+    end
+    print("[AP aura] detected buffs=" .. tostring(count))
+end
 
 AP_Aura = {
     Trigger = Trigger,
+    PrintDebug = PrintAuraDebug,
+    ToggleDebugLog = ToggleAuraDebugLog,
     GetTheme = function(classToken, factionID)
         return (THEMES[classToken] and THEMES[classToken][factionID]) or DEFAULT_THEME
     end,
     IsUnlocked = IsUnlocked,
+    GetMode = GetMonitorMode,
+    SetMode = SetMonitorMode,
+    CycleMode = CycleMonitorMode,
+    GetMonitorID = GetMonitorID,
+    SetMonitorID = SetMonitorID,
     IsEnabled = function()
         EnsureDB()
-        return AP_DB.spotlight.auraEnabled
+        return AP_DB.spotlight.auraMonitorMode ~= MODE_OFF
     end,
     SetEnabled = function(value)
-        EnsureDB()
-        AP_DB.spotlight.auraEnabled = value and true or false
-        if not AP_DB.spotlight.auraEnabled then
-            triggerToken = triggerToken + 1
-            frame:Hide()
-        end
+        SetMonitorMode(value and MODE_CORE or MODE_OFF)
     end,
     Toggle = function()
         EnsureDB()
-        AP_DB.spotlight.auraEnabled = not AP_DB.spotlight.auraEnabled
-        if not AP_DB.spotlight.auraEnabled then
-            triggerToken = triggerToken + 1
-            frame:Hide()
-        end
-        if AP_DB.spotlight.auraEnabled and not IsUnlocked() then
-            print("|cffffd700[AP]|r 施放特效需要核心 Lv.40。")
+        if AP_DB.spotlight.auraMonitorMode == MODE_OFF then
+            SetMonitorMode(MODE_CORE)
         else
-            print("|cffffd700[AP]|r 施放特效：" .. (AP_DB.spotlight.auraEnabled and "已开启" or "已关闭"))
+            SetMonitorMode(MODE_OFF)
+        end
+        if AP_DB.spotlight.auraMonitorMode ~= MODE_OFF and not IsUnlocked() then
+            print("|cffffd700[AP]|r 施放特效需要核心 Lv.30。")
+        else
+            print("|cffffd700[AP]|r 施放特效：" .. (AP_DB.spotlight.auraMonitorMode ~= MODE_OFF and "已开启" or "已关闭"))
         end
         if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
     end,
     Preview = function(classToken, factionID, duration, headSpec)
-        -- 流派预览同时展示 40 级施放特效与 50 级头顶特效（不再跳过头顶特效）
+        -- 流派预览同时展示 30 级施放特效与 50 级头顶特效（不再跳过头顶特效）
         -- headSpec 可选：指定头顶特效的专精序号
         Trigger(
             classToken or CurrentClass(),

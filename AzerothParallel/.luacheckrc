@@ -65,7 +65,7 @@ read_globals = {
     "GetNumPartyMembers", "GetNumRaidMembers", "GetGuildInfo",
     -- 法术与技能
     "C_Spell", "C_SpellBook", "GetSpellInfo", "GetSpellTexture",
-    "GetSpellCooldown", "GetSpellBookItemInfo", "IsPlayerSpell", "IsSpellKnown",
+    "GetSpellCooldown", "GetSpellBookItemInfo", "IsPlayerSpell", "IsSpellKnown", "UnitAura",
     "GetProfessions", "GetProfessionInfo",
     "GetLootRollItemLink", "GetLootRollItemInfo",
     "GetMoney", "GetMoneyString",

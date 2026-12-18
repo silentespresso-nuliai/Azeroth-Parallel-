@@ -1135,9 +1135,7 @@ combatFrame:SetScript("OnEvent", function(_, event)
     end
 end)
 
-local lastHeadAt = 0          -- 上次触发时间，用来遵守「释放间隔」
-local HEAD_SHOW_SECONDS = 8   -- 每次触发显示多久
-
+-- 实战状态跟随：战斗中只要核心技能可用就持续显示，核心进入冷却或脱战才隐藏
 combatFrame:SetScript("OnUpdate", function(_, elapsed)
     if not inCombat then return end
     combatCheckAcc = combatCheckAcc + elapsed
@@ -1147,22 +1145,8 @@ combatFrame:SetScript("OnUpdate", function(_, elapsed)
     EnsureDB()
     local db = AP_DB.spotlight
     local enabled = db.headAuraEnabled and IsHeadUnlocked() and IsCoreReady()
-    local cooldownSec = (db.cooldownMinutes or 1) * 60
-    local now = GetTime()
-    local canTrigger = cooldownSec <= 0 or lastHeadAt == 0 or (now - lastHeadAt) >= cooldownSec
-
-    if enabled and canTrigger and not frame:IsShown() then
-        lastHeadAt = now
+    if enabled and not frame:IsShown() then
         ShowHead()
-        local token = triggerToken
-        if C_Timer and C_Timer.After then
-            C_Timer.After(HEAD_SHOW_SECONDS, function()
-                if triggerToken == token and inCombat then
-                    triggerToken = triggerToken + 1
-                    frame:Hide()
-                end
-            end)
-        end
     elseif (not enabled) and frame:IsShown() then
         triggerToken = triggerToken + 1
         frame:Hide()

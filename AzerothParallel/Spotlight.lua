@@ -701,9 +701,9 @@ local function PlaySpotSound(kind, force)
     EnsureDB()
     if not AP_DB.spotlight.sound then return end
     if (AP_DB.spotlight.soundIndex or 0) == -1 then return end
-    -- 30 级才解锁本地音效；试放（force=true）不受等级限制，低等级也能听到
+    -- 40 级才解锁本地音效；试放（force=true）不受等级限制，低等级也能听到
     local coreSpell = GetCoreSpellName()
-    if not force and coreSpell and GetCoreLevel() < 30 then return end
+    if not force and coreSpell and GetCoreLevel() < 40 then return end
 
     -- 优先随机播放自定义音效；老客户端没有 PlaySoundFile 时才退回内置音
     if type(PlaySoundFile) == "function" and #CUSTOM_SOUNDS > 0 then
@@ -1400,7 +1400,7 @@ local function ShowHighlight(name, label, classToken, unitToken, soundKind, imag
 
     if artToken then
         -- 有奥义动画时：先藏住高光面板，等动画播完再在同一个位置接上；
-        -- 30 级本地音效跟着奥义动画一起响，而不是等到高光面板出现才响
+        -- 40 级本地音效跟着奥义动画一起响，而不是等到高光面板出现才响
         spot:Hide()
         PlaySpotSound(soundKind, force)
         After(SpotArt.duration, function()
@@ -2477,7 +2477,7 @@ if panel and panel.LeftPage and panel.RightPage then
         return soundNames[index + 1] or AP_L["SPOT_CORE_SOUND_RANDOM"]
     end
     local function CycleSound()
-        if GetCoreLevel() < 30 then return end
+        if GetCoreLevel() < 40 then return end
         local index = AP_DB.spotlight.soundIndex or 0
         if index == 3 then
             index = -1
@@ -2596,7 +2596,7 @@ if panel and panel.LeftPage and panel.RightPage then
             AP_DB.spotlight.enabled = not AP_DB.spotlight.enabled
         end)
 
-    -- ---------- 30 级：本地音效 ----------
+    -- ---------- 40 级：本地音效 ----------
     local soundValue, soundRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_SOUND_ROW"], -220,
         SoundButtonText, CycleSound)
     soundRowBtn:SetScript("OnEnter", function(self)
@@ -2609,18 +2609,113 @@ if panel and panel.LeftPage and panel.RightPage then
     end)
     soundRowBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- ---------- 40 级：流派施放特效 ----------
+    -- ---------- 30 级：流派施放特效（核心奥义 / 已关闭 / 光环ID） ----------
+    local RefreshAuraInput
     local function AuraText()
         if not (AP_Aura and AP_Aura.IsUnlocked and AP_Aura.IsUnlocked()) then
             return AP_L["SPOT_CORE_UNLOCKED"]
         end
-        return (AP_Aura.IsEnabled and AP_Aura.IsEnabled()) and AP_L["SPOT_CORE_ENABLED"] or AP_L["SPOT_CORE_DISABLED"]
+        local mode = (AP_Aura and AP_Aura.GetMode and AP_Aura.GetMode()) or "core"
+        if mode == "off" then return AP_L["SPOT_CORE_DISABLED"] end
+        if mode == "custom" then
+            local id = (AP_Aura and AP_Aura.GetMonitorID and AP_Aura.GetMonitorID()) or 0
+            if id > 0 then return AP_L["SPOT_CORE_AURA_SAVED"] end
+            return AP_L["SPOT_CORE_AURA_CUSTOM"]
+        end
+        return AP_L["SPOT_CORE_AURA_CORE"]
     end
 
     local auraValue, auraRowBtn = MakeToggleRow(right, AP_L["SPOT_CORE_AURA_ROW"], -262,
         AuraText, function()
-            if AP_Aura and AP_Aura.Toggle then AP_Aura.Toggle() end
+            if AP_Aura and AP_Aura.CycleMode then AP_Aura.CycleMode() end
         end)
+
+    -- 自定义监视光环 ID 输入框：只在“光环ID”模式显示
+    local auraIdInput = CreateFrame("EditBox", nil, right, "BackdropTemplate")
+    auraIdInput:SetSize(92, 22)
+    auraIdInput:SetPoint("LEFT", auraValue, "RIGHT", 12, 0)
+    auraIdInput:SetFrameLevel(auraRowBtn:GetFrameLevel() + 5)
+    auraIdInput:SetFontObject("GameFontNormalSmall")
+    auraIdInput:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+    auraIdInput:SetTextInsets(5, 5, 0, 0)
+    auraIdInput:SetAutoFocus(false)
+    auraIdInput:SetNumeric(true)
+    auraIdInput:SetMaxLetters(9)
+    auraIdInput:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8x8",
+        edgeFile = "Interface\\Buttons\\WHITE8x8",
+        edgeSize = 1,
+    })
+    auraIdInput:SetBackdropColor(1, 0.96, 0.85, 0.55)
+    auraIdInput:SetBackdropBorderColor(0.30, 0.20, 0.10, 0.8)
+    auraIdInput:Hide()
+
+    -- 只有刚切到「光环ID」准备输入、或输入尚未保存成功时才显示输入框；
+    -- 保存成功后缩回只留「光环ID」文字。
+    local auraIdEditing = false
+
+    local function SaveAuraMonitorID()
+        if not (AP_Aura and AP_Aura.SetMonitorID) then return end
+        local id = tonumber(auraIdInput:GetText() or "") or 0
+        if id > 0 then
+            id = math.floor(id)
+            AP_Aura.SetMonitorID(id)
+            auraIdInput:SetText(tostring(id))
+            auraIdEditing = false
+            auraIdInput:Hide()
+        end
+        auraValue:SetText(AuraText())
+    end
+
+    auraIdInput:SetScript("OnEnterPressed", function(self)
+        SaveAuraMonitorID()
+        self:ClearFocus()
+    end)
+    auraIdInput:SetScript("OnEditFocusLost", function()
+        SaveAuraMonitorID()
+    end)
+
+    RefreshAuraInput = function()
+        local unlocked = AP_Aura and AP_Aura.IsUnlocked and AP_Aura.IsUnlocked()
+        local mode = (AP_Aura and AP_Aura.GetMode and AP_Aura.GetMode()) or "core"
+        if unlocked and mode == "custom" and auraIdEditing then
+            if not auraIdInput:HasFocus() then
+                local id = (AP_Aura.GetMonitorID and AP_Aura.GetMonitorID()) or 0
+                auraIdInput:SetText(id > 0 and tostring(id) or "")
+            end
+            auraIdInput:Show()
+        else
+            auraIdInput:Hide()
+        end
+    end
+
+    auraRowBtn:SetScript("OnClick", function()
+        if AP_Aura and AP_Aura.CycleMode then AP_Aura.CycleMode() end
+        local mode = (AP_Aura and AP_Aura.GetMode and AP_Aura.GetMode()) or "core"
+        -- 每次切进「光环ID」都先显示输入框（已保存的会把数字预填进去方便修改）；
+        -- 回车/失焦保存成功后自动收起输入框。
+        auraIdEditing = (mode == "custom")
+        auraValue:SetText(AuraText())
+        RefreshAuraInput()
+    end)
+    auraRowBtn:SetScript("OnEnter", function()
+        auraValue:SetTextColor(0.85, 0.42, 0.10)
+        GameTooltip:SetOwner(auraRowBtn, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(AP_L["SPOT_CORE_AURA_TOOLTIP_TITLE"], 1, 0.82, 0.2)
+        GameTooltip:AddLine(AP_L["SPOT_CORE_AURA_TOOLTIP_DESC"], 1, 1, 1, true)
+        GameTooltip:AddLine(AP_L["SPOT_CORE_AURA_ID_HINT"], 0.7, 0.7, 0.7)
+        GameTooltip:Show()
+    end)
+    auraRowBtn:SetScript("OnLeave", function()
+        auraValue:SetTextColor(0.50, 0.30, 0.10)
+        GameTooltip:Hide()
+    end)
+    auraIdInput:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(AP_L["SPOT_CORE_AURA_ID_HINT"], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    auraIdInput:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     local function HeadAuraText()
         if not (AP_HeadAura and AP_HeadAura.IsUnlocked and AP_HeadAura.IsUnlocked()) then
@@ -2645,7 +2740,7 @@ if panel and panel.LeftPage and panel.RightPage then
         end)
 
     -- ---------- 核心特效来源（主流派 / 已兼修流派） ----------
-    -- 兼修只是多开一个流派的声望，称谓和身份不变；这里决定 40/50 特效用谁的风格
+    -- 兼修只是多开一个流派的声望，称谓和身份不变；这里决定 30/50 特效用谁的风格
     local function EffectFactionText()
         local selected = GetSelectedEffectFaction()
         if not selected then return AP_L["SPOT_CORE_DISABLED"] end
@@ -2734,6 +2829,7 @@ if panel and panel.LeftPage and panel.RightPage then
         aliasLabel:Hide()
         aliasInput:Hide()
         aliasSavedText:Hide()
+        if auraIdInput then auraIdInput:Hide() end
         SetRowShown(highLightValue, highLightRowBtn, false)
         SetRowShown(soundValue, soundRowBtn, false)
         SetRowShown(auraValue, auraRowBtn, false)
@@ -2898,13 +2994,18 @@ if panel and panel.LeftPage and panel.RightPage then
         SetRowShown(highLightValue, highLightRowBtn, showHighLight)
         if showHighLight then highLightValue:SetText(EnableText()) end
 
-        local showSound = level >= 30
+        local showSound = level >= 40
         SetRowShown(soundValue, soundRowBtn, showSound)
         if showSound then soundValue:SetText(SoundButtonText()) end
 
-        local showAura = level >= 40
+        local showAura = level >= 30
         SetRowShown(auraValue, auraRowBtn, showAura)
-        if showAura then auraValue:SetText(AuraText()) end
+        if showAura then
+            auraValue:SetText(AuraText())
+            if RefreshAuraInput then RefreshAuraInput() end
+        elseif auraIdInput then
+            auraIdInput:Hide()
+        end
 
         local showHead = level >= 50
         SetRowShown(headAuraValue, headAuraRowBtn, showHead)
@@ -2914,8 +3015,8 @@ if panel and panel.LeftPage and panel.RightPage then
         SetRowShown(artValue, artRowBtn, showArt)
         if showArt then artValue:SetText(ArtText()) end
 
-        -- 只有兼修过别的流派，才有“来源流派”可切换；否则这一行不出现
-        local showEffectFaction = level >= 40 and #GetEffectFactionOptions() > 1
+        -- 只有兼修过别的流派，才有“来源流派”可切换；30 级施放特效解锁后出现
+        local showEffectFaction = level >= 30 and #GetEffectFactionOptions() > 1
         SetRowShown(effectFactionValue, effectFactionRowBtn, showEffectFaction)
         if showEffectFaction then effectFactionValue:SetText(EffectFactionText()) end
     end
@@ -3108,7 +3209,7 @@ if panel and panel.LeftPage and panel.RightPage then
         -- 书本界面会挡住特效，先收起；整个序列结束后再恢复
         if AP_MainFrame then AP_MainFrame:Hide() end
 
-        -- 试放总是演示 40 级施放特效与 50 级头顶特效：respectLock 传 false，不按等级拦
+        -- 试放总是演示 30 级施放特效与 50 级头顶特效：respectLock 传 false，不按等级拦
         if AP_Aura and AP_Aura.Trigger then
             local effectFaction = GetSelectedEffectFaction()
             if effectFaction then
