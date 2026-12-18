@@ -1025,17 +1025,6 @@ SlashCmdList["AZEROTHPARALLEL"] = function(msg)
         end
         return
     end
-    -- /AP aura：打印施放特效光环监视的调试信息；/AP aura log 开关 UNIT_AURA 日志
-    if cmd == "aura" then
-        if arg == "log" then
-            if AP_Aura and AP_Aura.ToggleDebugLog then AP_Aura.ToggleDebugLog() end
-        elseif arg == "panel" then
-            if AP_OpenAuraInferPanel then AP_OpenAuraInferPanel() end
-        elseif AP_Aura and AP_Aura.PrintDebug then
-            AP_Aura.PrintDebug()
-        end
-        return
-    end
     -- /AP frost：开关核心 40 级冰霜环绕；/AP frost preview 强制预览 5 秒
     if cmd == "frost" then
         if AP_Aura then

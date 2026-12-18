@@ -1250,60 +1250,6 @@ SyncAuraState = function()
     end
 end
 
-local auraDebugLog = false
-local function ToggleAuraDebugLog()
-    auraDebugLog = not auraDebugLog
-    print("|cffffd700[AP]|r 光环监视调试日志：" .. (auraDebugLog and "已开启" or "已关闭"))
-end
-
-local function DebugAuraStateLine(tag)
-    local id = GetMonitorID()
-    local okHas, has = pcall(HasPlayerAura, id)
-    local okShow, should = pcall(ShouldShowAura)
-    local direct
-    if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
-        local okD, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
-        if okD and type(aura) == "table" then
-            local sid, nm = aura.spellId, aura.name
-            direct = "id=" .. tostring(IsSecretValue(sid) and "secret" or sid)
-                .. " name=" .. tostring(IsSecretValue(nm) and "secret" or nm)
-                .. " helpful=" .. tostring(IsSecretValue(aura.isHelpful) and "secret" or aura.isHelpful)
-        else
-            direct = "ok=" .. tostring(okD) .. " " .. tostring(aura)
-        end
-    end
-    local idxInfo = "n/a"
-    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
-        local okI, auraI = pcall(C_UnitAuras.GetAuraDataByIndex, "player", 1, "HELPFUL")
-        idxInfo = tostring(okI) .. ":" .. type(auraI)
-        if okI and type(auraI) == "table" then
-            local sid = auraI.spellId or auraI.spellID
-            idxInfo = idxInfo .. " sidSecret=" .. tostring(IsSecretValue(sid))
-                .. " sid=" .. tostring(IsSecretValue(sid) and "secret" or sid)
-        end
-    end
-    if C_UnitAuras and C_UnitAuras.GetAuraSlots then
-        local okS, slots = pcall(C_UnitAuras.GetAuraSlots, "player", "HELPFUL", 40)
-        local slotCount = "?"
-        if okS and not IsSecretValue(slots) and type(slots) == "table" then
-            local okL, len = pcall(function() return #slots end)
-            slotCount = okL and tostring(len) or "err"
-        end
-        idxInfo = idxInfo .. " slots=" .. tostring(okS) .. ":" .. type(slots)
-            .. (IsSecretValue(slots) and ":secret" or (":#" .. slotCount))
-    end
-    print("[AP aura] " .. tag .. " mode=" .. tostring(GetMonitorMode())
-        .. " id=" .. tostring(id)
-        .. " inCombat=" .. tostring(inCombat)
-        .. " preview=" .. tostring(previewActive)
-        .. " has=" .. tostring(okHas and tostring(has) or ("ERR:" .. tostring(has)))
-        .. " safe=" .. tostring(SafeHasPlayerAura(id))
-        .. " should=" .. tostring(okShow and tostring(should) or ("ERR:" .. tostring(should)))
-        .. " direct=" .. direct
-        .. " idx1=" .. idxInfo
-        .. " shown=" .. tostring(frame:IsShown()))
-end
-
 EvaluateCustomAura = function()
     if SyncAuraState then SyncAuraState() end
 end
@@ -1315,35 +1261,6 @@ monitorFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 monitorFrame:SetScript("OnEvent", function(_, event, unit, a2, a3, a4)
     if unit ~= "player" then return end
     if event == "UNIT_AURA" then
-        local updateInfo = a2
-        if auraDebugLog then
-            local okDbg, errDbg = pcall(function()
-                if type(updateInfo) == "table" and not IsSecretValue(updateInfo) then
-                    local added = updateInfo.addedAuras
-                    if IsSecretValue(added) then
-                        print("[AP aura] UNIT_AURA addedAuras=secret")
-                    elseif type(added) == "table" then
-                        print("[AP aura] UNIT_AURA added=" .. tostring(#added))
-                        for i = 1, math.min(#added, 4) do
-                            local a = added[i]
-                            if type(a) == "table" and not IsSecretValue(a) then
-                                local sid = a.spellId or a.spellID
-                                local nm = a.name
-                                print("  added[" .. i .. "] sidSecret=" .. tostring(IsSecretValue(sid))
-                                    .. " sid=" .. tostring(IsSecretValue(sid) and "secret" or sid)
-                                    .. " name=" .. tostring(IsSecretValue(nm) and "secret" or nm))
-                            end
-                        end
-                    else
-                        print("[AP aura] UNIT_AURA addedAuras type=" .. type(added))
-                    end
-                end
-                DebugAuraStateLine("UNIT_AURA")
-            end)
-            if not okDbg then
-                print("[AP aura] debug error=" .. tostring(errDbg))
-            end
-        end
         if EvaluateCustomAura then EvaluateCustomAura() end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- 参数位置各版本不同：unit, castGUID/spellName, spellID / spellRank, spellID
@@ -1359,11 +1276,6 @@ monitorFrame:SetScript("OnEvent", function(_, event, unit, a2, a3, a4)
         local eventName
         if type(a2) == "string" and not IsSecretValue(a2) and a2:sub(1, 5) ~= "Cast-" then
             eventName = a2
-        end
-        if auraDebugLog then
-            print("[AP aura] CAST id=" .. tostring(spellID)
-                .. " name=" .. tostring(eventName or GetSpellNameByID(spellID))
-                .. " inCombat=" .. tostring(inCombat))
         end
         HandleInferCast(spellID, eventName)
     end
@@ -1382,7 +1294,6 @@ combatFrame:SetScript("OnEvent", function(_, event)
         if SyncAuraState then SyncAuraState() end
     end
 end)
-local lastDebugShownState = nil
 combatFrame:SetScript("OnUpdate", function(_, elapsed)
     if previewActive then return end
     -- 战斗外只有光环ID模式需要继续跟随 buff 状态，其他模式不必轮询
@@ -1391,98 +1302,10 @@ combatFrame:SetScript("OnUpdate", function(_, elapsed)
     if combatCheckAcc < 0.4 then return end
     combatCheckAcc = 0
     if SyncAuraState then SyncAuraState() end
-    if auraDebugLog then
-        local state = tostring(inCombat) .. ":" .. tostring(frame:IsShown())
-        if state ~= lastDebugShownState then
-            lastDebugShownState = state
-            DebugAuraStateLine("STATE")
-        end
-    end
 end)
-
--- 调试用：/AP aura 打印当前监视状态与玩家身上的增益光环
-local function PrintAuraDebug()
-    EnsureDB()
-    local db = AP_DB.spotlight
-    local id = GetMonitorID()
-    print("[AP aura] mode=" .. tostring(db.auraMonitorMode)
-        .. " id=" .. tostring(id)
-        .. " unlocked=" .. tostring(IsUnlocked())
-        .. " coreLevel=" .. tostring(AP_Spotlight and AP_Spotlight.GetCoreLevel and AP_Spotlight.GetCoreLevel())
-        .. " faction=" .. tostring(db.coreEffectFaction)
-        .. " inCombat=" .. tostring(inCombat)
-        .. " preview=" .. tostring(previewActive)
-        .. " shown=" .. tostring(frame:IsShown())
-        .. " should=" .. tostring(ShouldShowAura()))
-    print("[AP aura] spellName=" .. tostring(GetSpellNameByID(id))
-        .. " C_UnitAuras=" .. tostring(type(C_UnitAuras))
-        .. " GetPlayerAuraBySpellID=" .. tostring(C_UnitAuras and type(C_UnitAuras.GetPlayerAuraBySpellID))
-        .. " GetAuraDataByIndex=" .. tostring(C_UnitAuras and type(C_UnitAuras.GetAuraDataByIndex))
-        .. " UnitBuff=" .. tostring(type(UnitBuff))
-        .. " UnitAura=" .. tostring(type(UnitAura)))
-    if type(C_UnitAuras) == "table" then
-        local funcs = {}
-        for k, v in pairs(C_UnitAuras) do
-            if type(v) == "function" then funcs[#funcs + 1] = tostring(k) end
-        end
-        table.sort(funcs)
-        print("[AP aura] C_UnitAuras funcs=" .. table.concat(funcs, ","))
-        if C_UnitAuras.GetPlayerAuraBySpellID then
-            local okA, auraA = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
-            print("[AP aura] direct GetPlayerAuraBySpellID(" .. tostring(id) .. ") ok="
-                .. tostring(okA) .. " type=" .. type(auraA))
-            if okA and type(auraA) == "table" then
-                print("[AP aura] direct aura spellId=" .. tostring(auraA.spellId)
-                    .. " spellID=" .. tostring(auraA.spellID)
-                    .. " name=" .. tostring(auraA.name)
-                    .. " isHelpful=" .. tostring(auraA.isHelpful))
-            end
-        end
-    end
-    local count = 0
-    local function Dump(fn, label, filter)
-        if type(fn) ~= "function" then return end
-        for i = 1, 40 do
-            local r1, r2, r3, r4
-            local ok
-            if filter then
-                ok, r1, r2, r3, r4 = pcall(fn, "player", i, filter)
-            else
-                ok, r1, r2, r3, r4 = pcall(fn, "player", i)
-            end
-            if i == 1 then
-                print(string.format("[AP aura] %s raw1 ok=%s type(r1)=%s r1=%s r2=%s r3=%s r4=%s",
-                    label, tostring(ok), type(r1), tostring(r1), tostring(r2), tostring(r3), tostring(r4)))
-            end
-            if not ok or type(r1) ~= "string" or r1 == "" then break end
-            count = count + 1
-            if count <= 15 then
-                print(string.format("[AP aura] %s[%d] r1=%s r2=%s r3=%s r4=%s",
-                    label, i, tostring(r1), tostring(r2), tostring(r3), tostring(r4)))
-            end
-        end
-    end
-    Dump(UnitBuff, "UnitBuff")
-    Dump(UnitAura, "UnitAura", "HELPFUL")
-    if type(C_UnitAuras) == "table" and C_UnitAuras.GetAuraDataByIndex then
-        for i = 1, 8 do
-            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
-            if i == 1 then
-                print("[AP aura] GetAuraDataByIndex[1] ok=" .. tostring(ok)
-                    .. " type=" .. type(aura))
-            end
-            if not ok or type(aura) ~= "table" then break end
-            print(string.format("[AP aura] C_UnitAuras[%d] spellId=%s spellID=%s name=%s",
-                i, tostring(aura.spellId), tostring(aura.spellID), tostring(aura.name)))
-        end
-    end
-    print("[AP aura] detected buffs=" .. tostring(count))
-end
 
 AP_Aura = {
     Trigger = Trigger,
-    PrintDebug = PrintAuraDebug,
-    ToggleDebugLog = ToggleAuraDebugLog,
     GetTheme = function(classToken, factionID)
         return (THEMES[classToken] and THEMES[classToken][factionID]) or DEFAULT_THEME
     end,

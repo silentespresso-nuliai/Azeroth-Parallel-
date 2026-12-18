@@ -2843,7 +2843,6 @@ if panel and panel.LeftPage and panel.RightPage then
             inferPanel:Show()
             if inferPanel.Raise then inferPanel:Raise() end
         end
-        AP_OpenAuraInferPanel = OpenAuraInferPanel
     end)()
 
     local function HeadAuraText()
