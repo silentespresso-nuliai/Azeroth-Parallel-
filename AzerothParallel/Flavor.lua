@@ -1888,20 +1888,34 @@ profFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
     if not spellName then return end
 
     local term = GetProfTermMap()[spellName]
-    if not term then return end
+    -- 新规则：核心熟练度单独记账，核心技能可能不在称谓典籍词条里，
+    -- 所以只要这一发是当前核心技能，即使 term 为空也要继续累计核心熟练度。
+    local isCore = false
+    if AP_Spotlight and AP_Spotlight.IsCoreSpell then
+        local okCore, matched = pcall(AP_Spotlight.IsCoreSpell, spellID)
+        isCore = okCore and matched and true or false
+    end
+    if not term and not isCore then return end
     -- 神器破碎时暂停熟练度成长
     if AP_Fate and AP_Fate.IsBroken and AP_Fate.IsBroken() then return end
 
     local db = GetSkillProfTable()
-    local current = db[term.official] or 0
+    local current = term and (db[term.official] or 0) or 0
     local maxProf = GetMaxSkillProf()
-    if current >= maxProf then return end
+    local coreCurrent = 0
+    if isCore and AP_DB.spotlight then
+        coreCurrent = tonumber(AP_DB.spotlight.coreProf) or 0
+    end
+    -- 典籍熟练度和核心熟练度都满了才跳过（两者上限都是角色等级 × 5）
+    if current >= maxProf and coreCurrent >= maxProf then return end
 
     -- 越接近上限越难涨：<100 30%，<200 20%，再往上 10%
+    -- 不在称谓典籍里的核心技能没有 current，就按核心熟练度本身算难度
+    local difficulty = term and current or coreCurrent
     local chance
-    if current < 100 then
+    if difficulty < 100 then
         chance = 0.30
-    elseif current < 200 then
+    elseif difficulty < 200 then
         chance = 0.20
     else
         chance = 0.10
@@ -1934,16 +1948,46 @@ profFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
 
     if math.random() > chance then return end
 
-    current = current + 1
-    db[term.official] = current
+    -- 1) 称谓典籍熟练度（只有词条里的技能才记）
+    local alertName, alertCurrent
+    if term then
+        if current < maxProf then
+            current = current + 1
+            db[term.official] = current
+        end
+        alertName = term.alias or term.official
+        alertCurrent = current
+    end
+
+    -- 2) 核心熟练度（独立一本账，换核心时清零）
+    if isCore and AP_DB.spotlight then
+        if coreCurrent < maxProf then
+            coreCurrent = coreCurrent + 1
+            AP_DB.spotlight.coreProf = coreCurrent
+        end
+        if not alertName then
+            local coreOfficial = AP_DB.spotlight.coreSpell
+            alertName = (AP_Spotlight and AP_Spotlight.GetCoreDisplayLabel
+                and AP_Spotlight.GetCoreDisplayLabel(coreOfficial, coreOfficial)) or coreOfficial or ""
+            alertCurrent = coreCurrent
+        end
+        -- 核心页开着时顺手刷新等级显示
+        local panel4 = AP_Panels and AP_Panels[4]
+        if panel4 and panel4.LeftPage and panel4.LeftPage:IsVisible()
+            and AP_Spotlight and AP_Spotlight.RefreshCoreUI then
+            AP_Spotlight.RefreshCoreUI()
+        end
+    end
 
     -- 熟练度提示不再显示在人物卡上方，改走左侧关键信息悬浮窗
-    local profMsg = string.format(AP_L["FLAVOR_MSG_PROF_UP"],
-        term.alias or term.official, current, maxProf)
-    if AP_Alerts and AP_Alerts.Addon then
-        AP_Alerts.Addon(profMsg, 0, 0.38, 0.78)
+    if alertName then
+        local profMsg = string.format(AP_L["FLAVOR_MSG_PROF_UP"],
+            alertName, alertCurrent, maxProf)
+        if AP_Alerts and AP_Alerts.Addon then
+            AP_Alerts.Addon(profMsg, 0, 0.38, 0.78)
+        end
     end
-    QueueSpellBookRefresh()
+    if term then QueueSpellBookRefresh() end
 end)
 
 -- 登录 / 升级时更新缓存的角色等级（上限 = 等级 × 5）

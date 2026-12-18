@@ -38,6 +38,19 @@ ApplyClientLocale()
 AP_DB = AP_DB or {}
 
 -- ------------------------------------------
+-- 核心技能解锁条件（全插件统一入口）：
+--   角色等级达到 30 级，并且已经完成第三十年的「核心技能」解锁卡。
+--   注意：第 30 年还有一张普通四选一，它单独记在 choices[30]，
+--   所以这里只用 coreCardDone 判断“核心解锁卡做没做”。
+-- ------------------------------------------
+AP_CORE_UNLOCK_LEVEL = 30
+function AP_IsCoreUnlocked()
+    local level = (UnitLevel and UnitLevel("player")) or 1
+    return level >= AP_CORE_UNLOCK_LEVEL
+        and AP_DB and AP_DB.fate and AP_DB.fate.coreCardDone and true or false
+end
+
+-- ------------------------------------------
 -- 角色隔离（小白版）：
 --   同一账号下可能有多个角色，命运抉择、职业流派、核心培养都按角色分开存。
 --   现在用「GUID」作为 key：删除角色再建同名角色，GUID 不同，不会继承旧数据。
@@ -99,6 +112,8 @@ local rebindFrame = CreateFrame("Frame")
 rebindFrame:RegisterEvent("PLAYER_LOGIN")
 rebindFrame:SetScript("OnEvent", function()
     BindCharData(true)
+    -- 核心技能规则旧存档一次性重置（按角色首次登录时执行一次）
+    if AP_Spotlight and AP_Spotlight.MigrateCoreRules then AP_Spotlight.MigrateCoreRules() end
     -- 登录后补跑职业流派的角色初始化，再按命运第五年记录修复流派
     if AP_FlavorManager and AP_FlavorManager.EnsureCharacterData then
         AP_FlavorManager.EnsureCharacterData()
@@ -300,13 +315,10 @@ local function SelectTab(index)
         end
     end
 
-    -- 核心培养书签第十五年才解锁；未解锁时照常进入并显示占位，
+    -- 核心培养书签第三十年核心解锁卡完成后才算解锁；未解锁时照常进入并显示占位，
     -- 但聊天框也给一句提示，和职业流派书签保持一致
     if index == 4 then
-        local level = (UnitLevel and UnitLevel("player")) or 1
-        local unlocked = level >= 15
-            and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
-        if not unlocked then
+        if not AP_IsCoreUnlocked() then
             print("|cffffd700[AP]|r " .. AP_L["HINT_CORE_LOCKED"])
         end
     end
@@ -735,7 +747,7 @@ CheckBrand()
 -- 首次进入默认打开职业流派页；没到 5 级时先停在设定页
 SelectTab(((UnitLevel and UnitLevel("player")) or 1) >= 5 and 2 or 1)
 
--- 书签解锁状态：流派 5 级解锁，核心技能等第十五年命运抉择
+-- 书签解锁状态：流派 5 级解锁，核心技能等第三十年核心解锁卡
 function AP_RefreshFlavorTabLock()
     local level = (UnitLevel and UnitLevel("player")) or 1
     -- 5 级之后还要真的选过第五年流派；清空全部抉择后会重新淡化。
@@ -744,8 +756,7 @@ function AP_RefreshFlavorTabLock()
     local flavorLocked = level < 5 or not hasFactionChoice
     -- 灵魂武器：第十年拿到武器才算解锁
     local weaponUnlocked = AP_DB.fate and AP_DB.fate.weapon
-    local coreUnlocked = level >= 15
-        and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
+    local coreUnlocked = AP_IsCoreUnlocked()
     for i = 1, #AP_Tabs do
         local tab = AP_Tabs[i]
         if tab.pageIndex == 2 then

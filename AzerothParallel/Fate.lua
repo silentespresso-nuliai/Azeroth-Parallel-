@@ -260,9 +260,12 @@ end
 function AP_FateText.GetHistoryEntry(level, title)
     if not title then return nil end
     local texts = AP_FateText[AP_LocaleCode] or AP_FateText.enUS
-    if (level == 10 or level == 15)
-        and texts and texts.weaponStories and texts.weaponStories[level] then
-        return texts.weaponStories[level]
+    if level == 10
+        and texts and texts.weaponStories and texts.weaponStories[10] then
+        return texts.weaponStories[10]
+    end
+    if title == "核心技能" and texts and texts.weaponStories and texts.weaponStories[30] then
+        return texts.weaponStories[30]
     end
     if title == "武器的奇遇" and texts and texts.weaponStories and texts.weaponStories[level] then
         return texts.weaponStories[level]
@@ -479,8 +482,8 @@ local WEAPON_STORIES = {
     Nightclaw = "你从第一年那段「%s」的过去一路走来，身边一直带着这件旧法器。它不锋利，也不漂亮，只是用得顺手。你随手在柄上刻了「%s」，算是给它起了个名字。就到此为止吧，往后的路，还得靠它。",
 }
 
--- 第十五年的故事：旧武器第一次回应，核心技能由此解锁。
-local CORE_STORY = "你从第一年那段「%s」的过去一路走来，手里那件旧武器在这一年第一次回应了你。不是声音，也不是光——只是你握紧它时，胸口有什么东西跟着动了一下。你试着沉下心，某个技能的名字慢慢浮了上来。它一直在那里，等你走到第十五年。就到此为止吧，剩下的路，得你自己选了。"
+-- 第三十年的故事：旧武器第一次回应，核心技能由此解锁。
+local CORE_STORY = "你从第一年那段「%s」的过去一路走来，手里那件旧武器在这一年第一次回应了你。不是声音，也不是光——只是你握紧它时，胸口有什么东西跟着动了一下。你试着沉下心，某个技能的名字慢慢浮了上来。它一直在那里，等你走到第三十年。就到此为止吧，剩下的路，得你自己选了。"
 
 -- 文本只写当前等级的背景故事，不提前透露后面会得到的武器或解锁内容。
 -- 武器系统以后再做，这里先把文本和选择完整记录下来。
@@ -775,11 +778,7 @@ local LEVEL_DATA = {
               text = "你趁他睡着，偷偷拿走了他包裹里的一块稀有矿石。" },
         },
     },
-    [15] = {
-        title = "大战之后 · 第十五年",
-        prompt = "手里的旧武器第一次回应了你。",
-        mode = "core",
-    },
+    -- 第十五年留空：核心解锁卡已改到第三十年；这里以后会补灵魂武器相关文案。
     [16] = {
         title = "大战之后 · 第十六年",
         prompt = "你在荒野深处发现了一处被藤蔓覆盖的上古遗迹。",
@@ -6334,8 +6333,16 @@ local function GetPendingLevel()
     local playerLevel = UnitLevel("player") or 1
     local best = nil
     for level in pairs(C.levels) do
-        -- 第十年只要武器已经获得，就不再要求重做
-        local done = AP_DB.fate.choices[level] or (level == 10 and AP_DB.fate.weapon)
+        -- 第十年只要武器已经获得，就不再要求重做；
+        -- 第三十年分两步：先做核心解锁卡（coreCardDone），再做普通四选一（choices[30]）。
+        local done
+        if level == 10 then
+            done = AP_DB.fate.choices[10] or AP_DB.fate.weapon
+        elseif level == 30 then
+            done = AP_DB.fate.coreCardDone and AP_DB.fate.choices[30]
+        else
+            done = AP_DB.fate.choices[level]
+        end
         -- 出现条件只看等级：到达对应等级、且还没选过，就进入待选
         if level <= playerLevel and not done then
             if not best or level < best then best = level end
@@ -6517,7 +6524,7 @@ end
 -- ==========================================
 -- 核心培养页的「尚未解锁」占位
 -- ==========================================
--- 第十五年之前，整页盖一层接近书页的米黄色，只显示解锁提示。
+-- 第三十年核心解锁卡完成之前，整页盖一层接近书页的米黄色，只显示解锁提示和球池蓄力。
 -- 书签不再拦入口，玩家点进去看到的就是这一页。
 local corePanel = AP_Panels and AP_Panels[4]
 if corePanel then
@@ -6538,14 +6545,16 @@ if corePanel then
         AP_ApplyTheme((AP_DB and AP_DB.ui and AP_DB.ui.theme) or "neutral")
     end
 
+    -- 锁层下方（左页）居中显示球池；标题放在球池上方，说明放在球池下方，避免互相遮挡。
+    -- 坐标相对整本书的左上角（corePanel 的 TOPLEFT）。
     local lockTitle = lockLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-    lockTitle:SetPoint("CENTER", corePanel, "CENTER", -225, 40)
+    lockTitle:SetPoint("TOP", corePanel, "TOP", -217, -168)
     lockTitle:SetFont(lockTitle:GetFont(), 28, "OUTLINE")
     lockTitle:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
     lockTitle:SetText(AP_L["FATE_CORE_LOCK_TITLE"])
 
     local lockDesc = lockLayer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    lockDesc:SetPoint("TOP", lockTitle, "BOTTOM", 0, -18)
+    lockDesc:SetPoint("TOP", corePanel, "TOP", -217, -470)
     lockDesc:SetWidth(340)
     lockDesc:SetJustifyH("CENTER")
     lockDesc:SetSpacing(4)
@@ -6553,11 +6562,42 @@ if corePanel then
     lockDesc:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
     lockDesc:SetText(AP_L["FATE_CORE_LOCK_DESC"])
 
+    -- 右页：可展开的「核心球池说明」（锁层盖住右页时也能点开）
+    local lockPoolToggle = lockLayer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    lockPoolToggle:SetPoint("TOPLEFT", corePanel, "TOPLEFT", 590, -178)
+    lockPoolToggle:SetFont(lockPoolToggle:GetFont(), 15, "")
+    lockPoolToggle:SetTextColor(0.50, 0.30, 0.10)
+
+    local lockPoolText = lockLayer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    lockPoolText:SetPoint("TOPLEFT", corePanel, "TOPLEFT", 590, -206)
+    lockPoolText:SetWidth(300)
+    lockPoolText:SetJustifyH("LEFT")
+    lockPoolText:SetSpacing(4)
+    lockPoolText:SetFont(lockPoolText:GetFont(), 13, "")
+    lockPoolText:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+    lockPoolText:SetText(AP_L["SPOT_CORE_POOL_INTRO_TEXT"])
+    lockPoolText:Hide()
+
+    local lockPoolOpen = false
+    local function RefreshLockPoolIntro()
+        lockPoolToggle:SetText((lockPoolOpen and "[-] " or "[+] ") .. AP_L["SPOT_CORE_POOL_INTRO_TITLE"])
+        lockPoolText:SetShown(lockPoolOpen)
+    end
+    RefreshLockPoolIntro()
+
+    local lockPoolBtn = CreateFrame("Button", nil, lockLayer)
+    lockPoolBtn:SetPoint("TOPLEFT", lockPoolToggle, "TOPLEFT", -4, 4)
+    lockPoolBtn:SetPoint("BOTTOMRIGHT", lockPoolToggle, "BOTTOMRIGHT", 6, -4)
+    lockPoolBtn:SetFrameLevel(lockLayer:GetFrameLevel() + 1)
+    lockPoolBtn:SetScript("OnClick", function()
+        lockPoolOpen = not lockPoolOpen
+        RefreshLockPoolIntro()
+    end)
+
     function AP_RefreshCoreLock()
         EnsureFateDB()
-        local level = UnitLevel("player") or 1
-        local unlocked = level >= 15
-            and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
+        -- 解锁条件：30 级 + 第三十年核心解锁卡（与 Core/Emotes 共用 AP_IsCoreUnlocked）
+        local unlocked = AP_IsCoreUnlocked and AP_IsCoreUnlocked()
         -- 锁层用书页纹理盖住核心 UI，解锁后收起
         lockLayer:SetShown(not unlocked)
     end
@@ -7090,7 +7130,7 @@ acceptWeaponBtn:SetScript("OnClick", function()
 end)
 
 -- ==========================================
--- 第十五年：核心技能解锁故事卡
+-- 第三十年：核心技能解锁故事卡
 -- ==========================================
 coreCard = CreateFrame("Frame", nil, card, "BackdropTemplate")
 coreCard:SetSize(190, 470)
@@ -7130,7 +7170,7 @@ coreStoryFS:SetSpacing(3)
 coreStoryFS:SetFont(coreStoryFS:GetFont(), 14, "")
 coreStoryFS:SetTextColor(0.85, 0.82, 0.75)
 
--- 第十五年核心解锁卡：英文环境悬停显示通用英文说明
+-- 第三十年核心解锁卡：英文环境悬停显示通用英文说明
 coreCard.hover = CreateFrame("Frame", nil, coreCard)
 coreCard.hover:SetPoint("TOPLEFT", coreCard, "TOPLEFT", 6, -6)
 coreCard.hover:SetPoint("TOPRIGHT", coreCard, "TOPRIGHT", -6, -6)
@@ -7182,19 +7222,20 @@ acceptCoreBtn:SetScript("OnClick", function()
     pendingCoreUnlock = false
     EnsureFateDB()
 
-    AP_DB.fate.choices[15] = {
-        title = "核心技能",
-        text = "你第一次听见了核心技能的回应。",
-        time = time(),
-    }
+    -- 核心解锁卡单独标记：第 30 年的普通四选一仍记在 choices[30]，两者互不覆盖
+    AP_DB.fate.coreCardDone = true
+    AP_DB.fate.coreCardTime = time()
 
     CloseFateOverlay()
     RefreshPendingEntry()
     RefreshHistory()
     if AP_RefreshFlavorTabLock then AP_RefreshFlavorTabLock() end
+    if AP_RefreshCoreLock then AP_RefreshCoreLock() end
+    if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
     if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
     print("|cffffd700[AP]|r 你解锁了核心技能培养。")
-    if AP_Fate and AP_Fate.Continue then AP_Fate.Continue() end
+    -- 不调用 Continue：第 30 年的普通四选一和别的年份一样属于待选，
+    -- 让玩家点设定页头像或下次登录时再出现，不强行连续弹出。
 end)
 
 -- ==========================================
@@ -8088,10 +8129,13 @@ local function ShowChoice(level, factionOverride, groupOverride)
         return
     end
 
-    -- 第十五年：核心技能解锁故事卡
-    if d.mode == "core" then
-        ShowCoreStory()
-        return
+    -- 第三十年：先弹核心解锁故事卡；做完后再走下面的普通四选一
+    if level == 30 then
+        EnsureFateDB()
+        if not AP_DB.fate.coreCardDone then
+            ShowCoreStory()
+            return
+        end
     end
 
     -- 第二十年 / 第二十五年：武器奇遇，品质提升
@@ -8221,10 +8265,29 @@ local function SafeAfter(seconds, callback)
     end
 end
 
+-- 展示卡（灵魂武器 10 级 / 品质提升 20、25、35 级 / 核心解锁卡 30 级）
+-- 升级时直接弹出；普通四选一不在这里弹，仍由待选机制处理。
+local function IsShowcasePending(level)
+    local C = GetClassConfig()
+    local d = C and C.levels[level]
+    if not d then return false end
+    EnsureFateDB()
+    if level == 30 then
+        return not AP_DB.fate.coreCardDone
+    end
+    if d.mode == "weapon" then
+        return not (AP_DB.fate.weapon or AP_DB.fate.choices[10])
+    end
+    if d.mode == "upgrade" then
+        return not AP_DB.fate.choices[level]
+    end
+    return false
+end
+
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_LEVEL_UP")
-eventFrame:SetScript("OnEvent", function(_, event)
+eventFrame:SetScript("OnEvent", function(_, event, newLevel)
     if event == "PLAYER_LOGIN" then
         -- 命中注定改成点击后手动翻开；这里只把已经翻开的角色书名同步一下
         if AP_RefreshBirthTraitBox then AP_RefreshBirthTraitBox() end
@@ -8246,6 +8309,14 @@ eventFrame:SetScript("OnEvent", function(_, event)
         AP_DB.fate.durability = GetDurabilityMax()
         if AP_DB.fate.weapon then RefreshWeaponPage() end
         SafeAfter(0.6, NotifyLevelUp)
+        -- 展示卡升级即弹：等提示刷新完，再确认这一级是不是还没做的展示卡
+        local levelNum = tonumber(newLevel) or (UnitLevel("player") or 1)
+        SafeAfter(0.8, function()
+            if overlay:IsShown() then return end
+            if IsShowcasePending(levelNum) then
+                ShowChoice(levelNum)
+            end
+        end)
     end
 end)
 
@@ -8469,6 +8540,24 @@ clearBtn:SetScript("OnClick", function()
     AP_DB.fate.weaponAwaken = nil
     AP_DB.fate.factionChosen = nil
     AP_DB.fate.alienFaction = nil
+    -- 核心技能也一起回到“尚未选择”状态：解锁卡标记、待补发熟练度、已选核心和核心熟练度全清
+    AP_DB.fate.coreCardDone = nil
+    AP_DB.fate.coreCardTime = nil
+    AP_DB.fate.pendingCoreProf = nil
+    if AP_DB.spotlight then
+        AP_DB.spotlight.coreSpell = ""
+        AP_DB.spotlight.customSpell = ""
+        AP_DB.spotlight.coreSpellID = nil
+        AP_DB.spotlight.coreSpellIDs = nil
+        AP_DB.spotlight.coreAlias = ""
+        AP_DB.spotlight.coreDesc = ""
+        AP_DB.spotlight.coreSpec = ""
+        AP_DB.spotlight.coreProf = 0
+        AP_DB.spotlight.coreChosenOnce = false
+    end
+    if AP_TooltipAlias and AP_TooltipAlias.SetEnabled and AP_TooltipAlias.IsEnabled then
+        AP_TooltipAlias.SetEnabled(AP_TooltipAlias.IsEnabled())
+    end
 
     -- 调试产生的 Debuff、耐久、速度修正也一起重置
     AP_DB.fate.debuffs = {}

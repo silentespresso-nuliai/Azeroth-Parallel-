@@ -2542,10 +2542,8 @@ end
 
 -- 从卡片第一个图标打开「核心奥义」页；只打开页面，不播放高光
 function UI.OpenCoreSettings()
-    -- 第十五年命运抉择完成后才解锁核心技能
-    local level = (UnitLevel and UnitLevel("player")) or 1
-    local unlocked = level >= 15
-        and AP_DB and AP_DB.fate and AP_DB.fate.choices and AP_DB.fate.choices[15]
+    -- 第三十年核心解锁卡完成后才解锁核心技能
+    local unlocked = AP_IsCoreUnlocked and AP_IsCoreUnlocked()
     if not unlocked then
         print("|cffffd700[AP]|r " .. AP_L["EMOTE_PRINT_CORE_LOCKED"])
         return
