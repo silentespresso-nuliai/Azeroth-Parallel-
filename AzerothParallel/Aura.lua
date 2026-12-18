@@ -359,13 +359,13 @@ AP_Aura = {
         if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
     end,
     Preview = function(classToken, factionID, duration)
+        -- 流派预览同时展示 40 级施放特效与 50 级头顶特效（不再跳过头顶特效）
         Trigger(
             classToken or CurrentClass(),
             factionID or (AP_DB.flavor and AP_DB.flavor.currentFaction),
             true,
             duration,
-            nil,
-            true -- 流派特效预览不触发 50 级头顶特效
+            nil
         )
     end,
 }

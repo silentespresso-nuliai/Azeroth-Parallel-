@@ -977,7 +977,8 @@ do
 
     -- 显示奥义动画；没有配图的职业直接隐藏，不影响原来的高光面板
     -- 只按职业精确匹配：每个职业只显示自己的图集，不会串图
-    A.Show = function(classToken)
+    -- anchor 可选：{ 锚点, x, y } 与远程队友槽位同一套坐标；不传就用自己的高光位置（左上/右上）
+    A.Show = function(classToken, anchor)
         local sheet = classToken and A.sheets[classToken]
         if not sheet then
             A.playing = false
@@ -1003,10 +1004,13 @@ do
         A.fadeGroup:Stop()
         A.appearGroup:Stop()
         A.tex:SetTexture(sheet.path)
-        -- 跟高光面板用同一个固定位置（右上/左上，跟随「位置」按钮切换）
+        -- 自己的奥义动画跟高光面板用同一个固定位置（右上/左上，跟随「位置」按钮切换）；
+        -- 队友的奥义动画传 anchor 时，直接放在对应队友槽位的位置上
         EnsureDB()
         f:ClearAllPoints()
-        if AP_DB.spotlight.position == "TOPLEFT" then
+        if anchor then
+            f:SetPoint(anchor[1], UIParent, anchor[1], anchor[2], anchor[3])
+        elseif AP_DB.spotlight.position == "TOPLEFT" then
             f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 30, -250)
         else
             f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -30, -250)
@@ -2981,6 +2985,104 @@ if panel and panel.LeftPage and panel.RightPage then
     local lastPreviewSoundAt = 0
     local eggShown = false
 
+    -- 试放时模拟队友的奥义动画用独立帧池：不同队友的 cutin 可以在各自槽位位置上同时播放，
+    -- 不会被同一个 SpotArt 帧互相覆盖。
+    local previewCutinPool = {}
+    local function GetPreviewCutin(index)
+        local inst = previewCutinPool[index]
+        if inst then return inst end
+        local f = CreateFrame("Frame", nil, UIParent)
+        f:SetFrameStrata("HIGH")
+        f:EnableMouse(false)
+        f:Hide()
+        local tex = f:CreateTexture(nil, "ARTWORK")
+        tex:SetAllPoints()
+        inst = { frame = f, tex = tex, elapsed = 0, index = 0, playing = false, fps = 25, frames = 1 }
+        local texInset = SpotArt.texInset or (0.5 / 1024)
+        inst.ApplyFrame = function(idx)
+            idx = math.max(0, math.min(inst.frames - 1, idx))
+            local col = idx % inst.cols
+            local row = math.floor(idx / inst.cols)
+            local cellW = 1 / inst.cols
+            local cellH = 1 / inst.rows
+            local texLeft = col * cellW + inst.cropLeft + texInset
+            local texRight = (col + 1) * cellW - inst.cropRight - texInset
+            local top = row * cellH + inst.cropTop + texInset
+            local bottom = (row + 1) * cellH - inst.cropBottom - texInset
+            bottom = top + (bottom - top) * inst.trimBottom
+            inst.tex:SetTexCoord(texLeft, texRight, top, bottom)
+        end
+        f:SetScript("OnUpdate", function(_, elapsed)
+            if not inst.playing then return end
+            inst.elapsed = inst.elapsed + elapsed
+            local idx = math.floor(inst.elapsed * inst.fps)
+            if idx >= inst.frames - 1 then
+                idx = inst.frames - 1
+                inst.playing = false
+            end
+            if idx ~= inst.index then
+                inst.index = idx
+                inst.ApplyFrame(idx)
+            end
+        end)
+        inst.appear = f:CreateAnimationGroup()
+        local fa = inst.appear:CreateAnimation("Alpha")
+        fa:SetFromAlpha(0)
+        fa:SetToAlpha(1)
+        fa:SetDuration(0.18)
+        inst.appear:SetScript("OnFinished", function()
+            if f:IsShown() then f:SetAlpha(1) end
+        end)
+        inst.fade = f:CreateAnimationGroup()
+        local ff = inst.fade:CreateAnimation("Alpha")
+        ff:SetFromAlpha(1)
+        ff:SetToAlpha(0)
+        ff:SetDuration(0.35)
+        inst.fade:SetScript("OnFinished", function() f:Hide() end)
+        previewCutinPool[index] = inst
+        return inst
+    end
+    local function ShowPreviewCutin(index, classToken, anchor)
+        local sheet = classToken and SpotArt.sheets[classToken]
+        if not sheet then return end
+        local inst = GetPreviewCutin(index)
+        local f = inst.frame
+        local cols = sheet.cols
+        local rows = sheet.rows
+        local frames = sheet.frames or (cols * rows)
+        inst.cols, inst.rows, inst.frames = cols, rows, frames
+        inst.fps = sheet.fps or (sheet.duration and (frames / sheet.duration)) or 25
+        inst.cropTop = sheet.cropTop or 0
+        inst.cropBottom = sheet.cropBottom or 0
+        inst.cropLeft = sheet.cropLeft or 0
+        inst.cropRight = sheet.cropRight or 0
+        inst.trimBottom = sheet.trimBottom or 1
+        f:SetSize(sheet.width, sheet.height)
+        f:ClearAllPoints()
+        if anchor then
+            f:SetPoint(anchor[1], UIParent, anchor[1], anchor[2], anchor[3])
+        end
+        inst.fade:Stop()
+        inst.appear:Stop()
+        inst.tex:SetTexture(sheet.path)
+        inst.elapsed = 0
+        inst.index = 0
+        inst.playing = true
+        inst.ApplyFrame(0)
+        f:SetAlpha(0)
+        f:Show()
+        inst.appear:Play()
+    end
+    local function HidePreviewCutin(index)
+        local inst = previewCutinPool[index]
+        if not inst or not inst.frame:IsShown() then return end
+        inst.playing = false
+        inst.appear:Stop()
+        inst.frame:SetAlpha(1)
+        inst.fade:Stop()
+        inst.fade:Play()
+    end
+
     previewBtn = CreateFrame("Button", nil, left, "UIPanelButtonTemplate")
     previewBtn:SetSize(150, 30)
     previewBtn:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 30, 22)
@@ -3019,19 +3121,68 @@ if panel and panel.LeftPage and panel.RightPage then
             previewID and PORTRAIT_IMAGES[previewID], true)
 
         local order = GetRemoteSlotOrder()
-        local function ShowTeammate(n, delay)
+        local artEnabled = AP_DB.spotlight.artEnabled ~= false
+        if not artEnabled then
+            -- 关闭奥义动画开关时：保持原来的试放节奏，不插动画
+            local function ShowTeammate(n, delay)
+                After(delay, function()
+                    local idx = order[n - 1] or 5
+                    ShowRemoteHighlight(string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], n), displayLabel, classToken, nil, idx)
+                end)
+            end
+            ShowTeammate(2, 0.9)
+            ShowTeammate(3, 1.8)
+            ShowTeammate(4, 2.7)
+            After(3.6, function()
+                ShowRemoteHighlight(AP_L["SPOT_OVERLAY_EGG_NAME"], AP_L["SPOT_OVERLAY_EGG_LABEL"], "DEATHKNIGHT", nil, 5)
+            end)
+            After(6.5, function()
+                if AP_MainFrame then AP_MainFrame:Show() end
+            end)
+            return
+        end
+
+        -- 开启奥义动画时：模拟的其他四位队友前面各加一段奥义动画再出他们的高光槽位。
+        -- 前三位队友的职业随机抽取；最后一位阿尔萨斯的奥义动画固定用圣骑士。
+        -- 槽位本身的职业色/图标/文字完全保持原样。
+        local artClasses = {
+            "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST",
+            "SHAMAN", "MAGE", "WARLOCK", "DRUID",
+        }
+        local teammates = {
+            { name = string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], 2), label = displayLabel,
+              classToken = classToken, idx = order[1] or 5 },
+            { name = string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], 3), label = displayLabel,
+              classToken = classToken, idx = order[2] or 5 },
+            { name = string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], 4), label = displayLabel,
+              classToken = classToken, idx = order[3] or 5 },
+            { name = AP_L["SPOT_OVERLAY_EGG_NAME"], label = AP_L["SPOT_OVERLAY_EGG_LABEL"],
+              classToken = "DEATHKNIGHT", idx = 5, cutinClass = "PALADIN" },
+        }
+        -- 等自己的奥义动画播完（高光面板接上）后，四段队友 cutin 错开出现、可以重叠：
+        -- 每段 cutin 仍是 1.8 秒 + 0.35 秒淡出；间距按 (1.8 + 0.35) / 3 安排，
+        -- 保证第 4 段刚出现时第 1 段刚好淡出消失（ぎりぎり不重叠）。
+        local CUTIN_DURATION = 1.8
+        local CUTIN_FADE = 0.35
+        local startAt = (SpotArt.duration or CUTIN_DURATION) + 0.05
+        local step = (CUTIN_DURATION + CUTIN_FADE) / 3
+        for i, item in ipairs(teammates) do
+            local delay = startAt + (i - 1) * step
+            local cutinClass = item.cutinClass or artClasses[math.random(#artClasses)]
+            -- 奥义动画放在这位队友高光槽位所在的同一位置（右上/右中/左上/左中/顶部中央）
             After(delay, function()
-                local idx = order[n - 1] or 5
-                ShowRemoteHighlight(string.format(AP_L["SPOT_OVERLAY_PREVIEW_TEAMMATE"], n), displayLabel, classToken, nil, idx)
+                local sheet = SpotArt.sheets[cutinClass]
+                local dur = (sheet and sheet.duration) or CUTIN_DURATION
+                ShowPreviewCutin(i, cutinClass, SLOT_POINTS[item.idx])
+                After(dur, function()
+                    HidePreviewCutin(i)
+                    ShowRemoteHighlight(item.name, item.label, item.classToken, nil, item.idx)
+                end)
             end)
         end
-        ShowTeammate(2, 0.9)
-        ShowTeammate(3, 1.8)
-        ShowTeammate(4, 2.7)
-        After(3.6, function()
-            ShowRemoteHighlight(AP_L["SPOT_OVERLAY_EGG_NAME"], AP_L["SPOT_OVERLAY_EGG_LABEL"], "DEATHKNIGHT", nil, 5)
-        end)
-        After(6.5, function()
+        -- 最后一位队友的 cutin 结束、高光槽位出现后，再留 3.4 秒让槽位淡出完再恢复书本
+        local lastSlotDelay = startAt + 3 * step + CUTIN_DURATION
+        After(lastSlotDelay + 3.4, function()
             if AP_MainFrame then AP_MainFrame:Show() end
         end)
     end)
@@ -3140,6 +3291,15 @@ end
 
 AP_Spotlight = {
     Show = ShowHighlight,
+    ApplyPosition = ApplyPosition,
+    -- 登录/重新绑定角色存档后刷新高光位置（否则会沿用加载时的默认右上，和存好的左上对不上）
+    RefreshPosition = function()
+        EnsureDB()
+        ApplyPosition()
+        if posBtn then
+            posBtn:SetText(AP_DB.spotlight.position == "TOPLEFT" and AP_L["SPOT_CORE_POS_LEFT"] or AP_L["SPOT_CORE_POS_RIGHT"])
+        end
+    end,
     GetCoreLevel = GetCoreLevel,
     GetCorePoints = GetCorePoints,
     GetCorePoolRatio = GetCorePoolRatio,
@@ -3175,7 +3335,8 @@ AP_Spotlight = {
     -- 只认精确职业图，没配图的职业不显示；非 admin 不显示。
     PreviewArt = function(classToken)
         EnsureDB()
-        if not IsAdminMode() or AP_DB.spotlight.artEnabled == false then return end
+        -- 流派职业预览也能看奥义动画：不再需要 admin/nuliai 调试身份
+        if AP_DB.spotlight.artEnabled == false then return end
         local token = SpotArt.Show(classToken)
         if not token then return end
         After(3, function()

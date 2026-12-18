@@ -948,7 +948,7 @@ local LEVEL_DATA = {
             { title = "替部族守夜", effect = "rep", hint = "流派声望 +5%",
               icon = "Interface\\Icons\\INV_Misc_Note_01",
               text = "你把这场葬礼办得体面，部族开始把难事交给你。" },
-            { title = "独自练到天亮", effect = "core", hint = "核心修炼 +5%",
+            { title = "独自练到天亮", effect = "core", hint = "技能熟练度 +5%",
               icon = "Interface\\Icons\\INV_Misc_Book_09",
               text = "葬礼之后你练了很久，像是要把什么留住。" },
             { title = "遗物里的信", effect = "attr", hint = "随机属性 +2",
@@ -963,7 +963,7 @@ local LEVEL_DATA = {
             { title = "带回潮水的东西", effect = "rep", hint = "流派声望 +5%",
               icon = "Interface\\Icons\\INV_Misc_Note_01",
               text = "你带回来的东西让部族过了个安稳的冬天。" },
-            { title = "浪声里的练习", effect = "core", hint = "核心修炼 +5%",
+            { title = "浪声里的练习", effect = "core", hint = "技能熟练度 +5%",
               icon = "Interface\\Icons\\INV_Misc_Book_09",
               text = "你在浪声里练到听不见别的，技能更顺了。" },
             { title = "退潮的收获", effect = "attr", hint = "随机属性 +2",
@@ -978,7 +978,7 @@ local LEVEL_DATA = {
             { title = "守住营地", effect = "rep", hint = "流派声望 +5%",
               icon = "Interface\\Icons\\INV_Misc_Note_01",
               text = "营地活下来了，所有人看你的眼神都不一样了。" },
-            { title = "病床边", effect = "core", hint = "核心修炼 +5%",
+            { title = "病床边", effect = "core", hint = "技能熟练度 +5%",
               icon = "Interface\\Icons\\INV_Misc_Book_09",
               text = "你在病床边练着技能，直到它能稳住一口气。" },
             { title = "营地的药草", effect = "attr", hint = "随机属性 +2",
@@ -993,7 +993,7 @@ local LEVEL_DATA = {
             { title = "火塘边的名字", effect = "rep", hint = "流派声望 +5%",
               icon = "Interface\\Icons\\INV_Misc_Note_01",
               text = "部族把你的名字刻在了火塘边。" },
-            { title = "旧武器的教诲", effect = "core", hint = "核心修炼 +5%",
+            { title = "旧武器的教诲", effect = "core", hint = "技能熟练度 +5%",
               icon = "Interface\\Icons\\INV_Misc_Book_09",
               text = "你终于明白那件旧武器想教你的东西。" },
             { title = "遗迹的遗物", effect = "attr", hint = "随机属性 +2",
@@ -6407,7 +6407,12 @@ local function RefreshHistory()
                 if c.effect == "rep" then
                     table.insert(body, "|cffffd700流派声望 +5%|r")
                 elseif c.effect == "core" then
-                    table.insert(body, "|cffffd700核心修炼 +5%|r")
+                    -- 30 级前核心技能还没解锁：这项加成实际作用于技能熟练度，会汇入核心球池影响以后的核心等级
+                    if level < 30 then
+                        table.insert(body, "|cffffd700技能熟练度 +5%|r")
+                    else
+                        table.insert(body, "|cffffd700核心修炼 +5%|r")
+                    end
                 elseif c.effect == "rep10" then
                     table.insert(body, "|cffffd700流派声望 +10%|r")
                 elseif c.effect == "core10" then
@@ -7186,6 +7191,9 @@ end)
 coreCard.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 local pendingCoreUnlock = false
+-- 当前这张卡是不是“连续点击待选抉择”链条里弹出来的（完成上一个抉择后由 Continue 自动接上的）
+-- 用来区分：30 级核心卡的后续四选一要不要继续自动弹。
+local currentChoiceViaContinue = false
 
 local function ShowCoreStory()
     EnsureFateDB()
@@ -7221,6 +7229,8 @@ acceptCoreBtn:SetScript("OnClick", function()
     if not pendingCoreUnlock then return end
     pendingCoreUnlock = false
     EnsureFateDB()
+    -- 记录进入方式：是从攒下来的待选里连续点过来的，还是升级/登录/点头像单独打开的
+    local viaContinue = currentChoiceViaContinue
 
     -- 核心解锁卡单独标记：第 30 年的普通四选一仍记在 choices[30]，两者互不覆盖
     AP_DB.fate.coreCardDone = true
@@ -7234,8 +7244,11 @@ acceptCoreBtn:SetScript("OnClick", function()
     if AP_Spotlight and AP_Spotlight.RefreshCoreUI then AP_Spotlight.RefreshCoreUI() end
     if AP_EmoteUI and AP_EmoteUI.RefreshMiniLocks then AP_EmoteUI.RefreshMiniLocks() end
     print("|cffffd700[AP]|r 你解锁了核心技能培养。")
-    -- 不调用 Continue：第 30 年的普通四选一和别的年份一样属于待选，
-    -- 让玩家点设定页头像或下次登录时再出现，不强行连续弹出。
+    -- 如果是连续点待选抉择（从 1 级一路点过来）就继续接上第 30 年的普通四选一；
+    -- 如果是升级/登录/点头像单独打开的核心卡，则不强制弹，等玩家自己点头像或下次登录。
+    if viaContinue and AP_Fate and AP_Fate.Continue then
+        AP_Fate.Continue()
+    end
 end)
 
 -- ==========================================
@@ -8115,7 +8128,9 @@ local function LayoutOptionButtons(count)
 end
 
 -- 显示指定等级的抉择。正式流程按等级传入；调试面板可以强制预览其他流派。
-local function ShowChoice(level, factionOverride, groupOverride)
+local function ShowChoice(level, factionOverride, groupOverride, viaContinue)
+    -- 记录这次是不是由 Continue 连续弹出的（用于核心卡完成后是否继续接第 30 年四选一）
+    currentChoiceViaContinue = viaContinue and true or false
     local C = GetClassConfig()
     local d = C and C.levels[level]
     if not d then
@@ -8893,7 +8908,7 @@ AP_Fate = {
         SafeAfter(0.25, function()
             if overlay:IsShown() then return end
             local nextLevel = GetPendingLevel()
-            if nextLevel then ShowChoice(nextLevel) end
+            if nextLevel then ShowChoice(nextLevel, nil, nil, true) end
         end)
     end,
     -- 玩家从职业流派页转投时，由 Flavor.lua 调用：

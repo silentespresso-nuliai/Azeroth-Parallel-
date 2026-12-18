@@ -114,6 +114,8 @@ rebindFrame:SetScript("OnEvent", function()
     BindCharData(true)
     -- 核心技能规则旧存档一次性重置（按角色首次登录时执行一次）
     if AP_Spotlight and AP_Spotlight.MigrateCoreRules then AP_Spotlight.MigrateCoreRules() end
+    -- 重新绑定角色存档后，按该角色存好的高光位置（左上/右上）重新定位高光与奥义动画
+    if AP_Spotlight and AP_Spotlight.RefreshPosition then AP_Spotlight.RefreshPosition() end
     -- 登录后补跑职业流派的角色初始化，再按命运第五年记录修复流派
     if AP_FlavorManager and AP_FlavorManager.EnsureCharacterData then
         AP_FlavorManager.EnsureCharacterData()

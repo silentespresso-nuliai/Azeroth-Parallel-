@@ -1176,8 +1176,8 @@ coreJumpBtn:SetScript("OnClick", function()
     if AP_SelectTab then AP_SelectTab(4) end
 end)
 
--- 流派介绍 → 特效预览：收起书本，显示当前预览流派的特效 1.5 秒后恢复
--- admin 调试身份下额外播放 60 级高光特写（约 3.4 秒），所以书本延后一点恢复
+-- 流派介绍 → 特效预览：收起书本，显示当前预览流派的施放特效、头顶特效与奥义动画后恢复
+-- 所有玩家都能预览（不再需要 admin / nuliai 调试身份），时长按奥义动画约 3.6 秒安排
 local auraPreviewBtn = CreateFrame("Button", nil, leftContent, "UIPanelButtonTemplate")
 auraPreviewBtn:SetSize(180, 30)
 auraPreviewBtn:SetPoint("TOP", spellBookBtn, "BOTTOM", 0, -10)
@@ -1185,18 +1185,17 @@ auraPreviewBtn:SetText(AP_L["FLAVOR_AURA_PREVIEW"])
 auraPreviewBtn:SetScript("OnClick", function()
     local classToken = AP_DB.flavor.previewClass
     local factionID = AP_DB.flavor.previewFaction
-    local isAdmin = AP_DB and AP_DB.fate and AP_DB.fate.nuliai
     if AP_MainFrame then AP_MainFrame:Hide() end
+    -- AP_Aura.Preview 内部会同时触发 50 级头顶特效；这里统一预览 3.6 秒
     if AP_Aura and AP_Aura.Preview then
-        AP_Aura.Preview(classToken, factionID, 1.5)
+        AP_Aura.Preview(classToken, factionID, 3.6)
     end
-    -- 非 admin 只预览施放特效；admin 才顺带放 60 级特写
-    if isAdmin and AP_Spotlight and AP_Spotlight.PreviewArt then
+    -- 奥义动画（原 60 级高光特写）：不再限制 admin，所有人预览流派时都能看到
+    if AP_Spotlight and AP_Spotlight.PreviewArt then
         AP_Spotlight.PreviewArt(classToken)
     end
-    local restoreDelay = isAdmin and 3.6 or 1.6
     if C_Timer and C_Timer.After then
-        C_Timer.After(restoreDelay, function()
+        C_Timer.After(3.6, function()
             if AP_MainFrame then AP_MainFrame:Show() end
         end)
     else
@@ -1489,6 +1488,15 @@ local function BoostSigned(v)
     return (v > 0 and "+" or "") .. BoostPercent(v)
 end
 
+-- 30 级前核心技能还没解锁：同样的加速实际作用在技能熟练度上（汇入核心球池，影响以后的核心等级）
+local function IsPreCoreLevel()
+    local level = (UnitLevel and UnitLevel("player")) or 1
+    return level < (AP_CORE_UNLOCK_LEVEL or 30)
+end
+local function CoreBoostLabel()
+    return IsPreCoreLevel() and AP_L["FLAVOR_SKILL_PROF_LABEL"] or AP_L["FLAVOR_CORE_LABEL"]
+end
+
 newUI.boostHit = CreateFrame("Frame", nil, RightPage)
 newUI.boostHit:SetSize(240, 42)
 newUI.boostHit:SetPoint("TOPLEFT", RightPage, "TOPLEFT", 28, -72)
@@ -1509,7 +1517,10 @@ newUI.boostHit:SetScript("OnEnter", function(self)
     if d.rep.fate ~= 0 then
         GameTooltip:AddLine("  " .. AP_L["FLAVOR_FATE_BOOST"] .. BoostSigned(d.rep.fate), 0.92, 0.86, 0.72, true)
     end
-    GameTooltip:AddLine(AP_L["FLAVOR_CORE_LABEL"] .. BoostSigned(d.core.total), 0.85, 0.65, 0.15, true)
+    GameTooltip:AddLine(CoreBoostLabel() .. BoostSigned(d.core.total), 0.85, 0.65, 0.15, true)
+    if IsPreCoreLevel() then
+        GameTooltip:AddLine("  " .. AP_L["FLAVOR_SKILL_PROF_HINT"], 0.92, 0.86, 0.72, true)
+    end
     if d.core.talent ~= 0 then
         GameTooltip:AddLine("  " .. AP_L["FLAVOR_TALENT_PREFIX"] .. traitName .. " " ..
             BoostSigned(d.core.talent), 0.92, 0.86, 0.72, true)
@@ -1592,7 +1603,7 @@ newUI.RefreshLayout = function(previewData, previewClassData, isOwn, isLearning,
             newUI.boostRep:Hide()
         end
         if hasCore then
-            newUI.boostCore:SetText(AP_L["FLAVOR_CORE_LABEL"] .. BoostSigned(boost.core.total))
+            newUI.boostCore:SetText(CoreBoostLabel() .. BoostSigned(boost.core.total))
             newUI.boostCore:Show()
         else
             newUI.boostCore:Hide()
