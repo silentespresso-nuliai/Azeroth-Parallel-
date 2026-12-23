@@ -27,9 +27,6 @@ local function TrimText(text)
     return (text:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
--- 提前声明：下面组装「最近常用」时要检查自定义槽里有没有写过 /表情
-local GetCustomConfig
-
 -- ---------- 可调参数 ----------
 local COLUMNS = 5     -- 每行 5 个，10 个图标正好两行
 local BTN_SIZE = 44   -- 图标大小
@@ -99,11 +96,6 @@ local PHRASES_EN = {
 
 local PHRASES = AP_UseEnglish and PHRASES_EN or PHRASES_ZH
 
--- 预设话术集合：中英文都收进来，用来识别旧存档里“第一格灌进最近常用”的句子并清理
-local PHRASE_LOOKUP = {}
-for _, line in ipairs(PHRASES_ZH) do PHRASE_LOOKUP[line] = true end
-for _, line in ipairs(PHRASES_EN) do PHRASE_LOOKUP[line] = true end
-
 -- 玩家种族图标：用各职业都能认出来的种族天赋图标，避免 RaceIcon_* 缺失时变黑块
 local RACE_ICONS = {
     Human = "Interface\\Icons\\Ability_Racial_Perception",
@@ -131,7 +123,7 @@ end
 -- ---------- 基础动作列表（固定 5 个） ----------
 -- emote = "TOKEN"        -> 调用游戏内置表情（等同于输入 /joke /dance 等）
 -- lines = { ... }        -> 说话用的句子；pick = true 时弹出列表让玩家自己挑
--- recent = true          -> 弹出「最近常用」表情列表
+-- reportIdentity = true  -> 身份通报（自动生成内容）
 -- icon 都是 Interface\Icons 下的图标，哪个显示成绿块/问号就换一个名字
 local EMOTES = {
     {
@@ -142,7 +134,6 @@ local EMOTES = {
         icon = "Interface\\Icons\\INV_Misc_Note_01"
     },
     {
-        -- 原来的「最近常用」记录逻辑已移除，这个位置改为身份通报
         name = AP_L["EMOTE_REPORT_NAME"],
         desc = AP_L["EMOTE_REPORT_DESC"],
         reportIdentity = true,
@@ -182,170 +173,6 @@ local CUSTOM_ICONS = {
     "Interface\\Icons\\INV_Misc_Note_05",
     "Interface\\Icons\\INV_Misc_Note_06",
 }
-
--- 其他图标按钮已经占用的表情：最近常用里不再重复出现
-local RESERVED_EMOTES = {}
-for _, entry in ipairs(EMOTES) do
-    if entry.emote then RESERVED_EMOTES[entry.emote] = true end
-    -- 右键动作也属于固定按钮，同样不再出现在「最近常用」里
-    if entry.right and entry.right.emote then
-        RESERVED_EMOTES[entry.right.emote] = true
-    end
-end
-
--- 判断某个表情是否已被固定按钮或自定义槽（写成 /dance 这种）占用
-local function IsReservedEmote(token)
-    if not token or token == "" then return false end
-    if RESERVED_EMOTES[token] then return true end
-    for i = 1, CUSTOM_COUNT do
-        local text = GetCustomConfig(i).text
-        if text and text:sub(1, 1) == "/" then
-            local cmd = text:match("^/(%S+)")
-            if cmd and cmd:upper() == token then return true end
-        end
-    end
-    return false
-end
-
--- 最近常用表情：没历史记录时用这份默认名单补齐 10 个（不含固定按钮上的三个）
-local RECENT_DEFAULT = {
-    { token = "JOKE",   text = AP_L["EMOTE_NAME_JOKE"] },
-    { token = "LAUGH",  text = AP_L["EMOTE_NAME_LAUGH"] },
-    { token = "DANCE",  text = AP_L["EMOTE_NAME_DANCE"] },
-    { token = "CHEER",  text = AP_L["EMOTE_NAME_CHEER"] },
-    { token = "FLEX",   text = AP_L["EMOTE_NAME_FLEX"] },
-    { token = "ROAR",   text = AP_L["EMOTE_NAME_ROAR"] },
-    { token = "TRAIN",  text = AP_L["EMOTE_NAME_TRAIN"] },
-    { token = "BOW",    text = AP_L["EMOTE_NAME_BOW"] },
-    { token = "SALUTE", text = AP_L["EMOTE_NAME_SALUTE"] },
-    { token = "THANK",  text = AP_L["EMOTE_BTN_THANKS"] },
-    { token = "KISS",   text = AP_L["EMOTE_NAME_KISS"] },
-    { token = "CRY",    text = AP_L["EMOTE_NAME_CRY"] },
-    { token = "FLIRT",  text = AP_L["EMOTE_NAME_FLIRT"] },
-    { token = "PITY",   text = AP_L["EMOTE_NAME_PITY"] },
-}
-
-local EMOTE_NAMES = {}
-for _, item in ipairs(RECENT_DEFAULT) do
-    EMOTE_NAMES[item.token] = item.text
-end
-EMOTE_NAMES["HELLO"] = AP_L["EMOTE_BTN_HELLO"]
-EMOTE_NAMES["BYE"] = AP_L["EMOTE_BTN_BYE"]
-EMOTE_NAMES["OOM"] = AP_L["EMOTE_BTN_OOM"]
-EMOTE_NAMES["HELPME"] = AP_L["EMOTE_BTN_HELP"]
-EMOTE_NAMES["HEALME"] = AP_L["EMOTE_BTN_HEALME"]
-
--- 手动在聊天框输入 /sleep 这类表情时的中文名，用来补进「最近常用」
-local EXTRA_EMOTE_NAMES = {
-    SLEEP = AP_L["EMOTE_NAME_SLEEP"], SIT = AP_L["EMOTE_NAME_SIT"], STAND = AP_L["EMOTE_NAME_STAND"],
-    WAVE = AP_L["EMOTE_NAME_WAVE"], HI = AP_L["EMOTE_NAME_HI"],
-    GREET = AP_L["EMOTE_NAME_GREET"], SMILE = AP_L["EMOTE_NAME_SMILE"], SHY = AP_L["EMOTE_NAME_SHY"],
-    TIRED = AP_L["EMOTE_NAME_TIRED"], YAWN = AP_L["EMOTE_NAME_YAWN"],
-    SIGH = AP_L["EMOTE_NAME_SIGH"], LOL = AP_L["EMOTE_NAME_LOL"], GRIN = AP_L["EMOTE_NAME_GRIN"],
-    ROFL = AP_L["EMOTE_NAME_ROFL"], SILLY = AP_L["EMOTE_NAME_SILLY"],
-    BOW = AP_L["EMOTE_NAME_BOW"], SALUTE = AP_L["EMOTE_NAME_SALUTE"], THANK = AP_L["EMOTE_BTN_THANKS"],
-    KISS = AP_L["EMOTE_NAME_KISS"], CRY = AP_L["EMOTE_NAME_CRY"],
-    FLIRT = AP_L["EMOTE_NAME_FLIRT"], PITY = AP_L["EMOTE_NAME_PITY"], MOON = AP_L["EMOTE_NAME_MOON"],
-    POINT = AP_L["EMOTE_NAME_POINT"], TALK = AP_L["EMOTE_NAME_TALK"],
-    CHICKEN = AP_L["EMOTE_NAME_CHICKEN"], RUDE = AP_L["EMOTE_NAME_RUDE"], SPIT = AP_L["EMOTE_NAME_SPIT"],
-    CONGRATULATE = AP_L["EMOTE_NAME_CONGRATULATE"],
-    HUG = AP_L["EMOTE_NAME_HUG"], WELCOME = AP_L["EMOTE_NAME_WELCOME"], FAREWELL = AP_L["EMOTE_NAME_FAREWELL"],
-    NO = AP_L["EMOTE_NAME_NO"], YES = AP_L["EMOTE_NAME_YES"],
-    WAIT = AP_L["EMOTE_NAME_WAIT"], BECKON = AP_L["EMOTE_NAME_BECKON"], CALM = AP_L["EMOTE_NAME_CALM"],
-    INSULT = AP_L["EMOTE_NAME_INSULT"], MERCY = AP_L["EMOTE_NAME_MERCY"],
-    SHOO = AP_L["EMOTE_NAME_SHOO"], SLAP = AP_L["EMOTE_NAME_SLAP"], STARE = AP_L["EMOTE_NAME_STARE"],
-    THREATEN = AP_L["EMOTE_NAME_THREATEN"], VETO = AP_L["EMOTE_NAME_VETO"],
-    VIOLIN = AP_L["EMOTE_NAME_VIOLIN"], BOAST = AP_L["EMOTE_NAME_BOAST"], BORED = AP_L["EMOTE_NAME_BORED"],
-    COMFORT = AP_L["EMOTE_NAME_COMFORT"],
-    CONFUSED = AP_L["EMOTE_NAME_CONFUSED"], COUGH = AP_L["EMOTE_NAME_COUGH"],
-    CURTSEY = AP_L["EMOTE_NAME_CURTSEY"], DROOL = AP_L["EMOTE_NAME_DROOL"],
-    FLEE = AP_L["EMOTE_NAME_FLEE"], GLOAT = AP_L["EMOTE_NAME_GLOAT"], GROAN = AP_L["EMOTE_NAME_GROAN"],
-    GROVEL = AP_L["EMOTE_NAME_GROVEL"],
-    HUNGRY = AP_L["EMOTE_NAME_HUNGRY"], MOAN = AP_L["EMOTE_NAME_MOAN"], MOURN = AP_L["EMOTE_NAME_MOURN"],
-    PLEAD = AP_L["EMOTE_NAME_PLEAD"], SHOUT = AP_L["EMOTE_NAME_SHOUT"],
-    SHRUG = AP_L["EMOTE_NAME_SHRUG"], SMACK = AP_L["EMOTE_NAME_SMACK"], SURPRISED = AP_L["EMOTE_NAME_SURPRISED"],
-    TAP = AP_L["EMOTE_NAME_TAP"], TEASE = AP_L["EMOTE_NAME_TEASE"],
-    TOAST = AP_L["EMOTE_NAME_TOAST"], THIRSTY = AP_L["EMOTE_NAME_THIRSTY"], VICTORY = AP_L["EMOTE_NAME_VICTORY"],
-    APOLOGIZE = AP_L["EMOTE_NAME_APOLOGIZE"],
-    EXCUSE = AP_L["EMOTE_NAME_EXCUSE"], OFFER = AP_L["EMOTE_NAME_OFFER"], ROAR = AP_L["EMOTE_NAME_ROAR"],
-    TRAIN = AP_L["EMOTE_NAME_TRAIN"], FLEX = AP_L["EMOTE_NAME_FLEX"],
-    DANCE = AP_L["EMOTE_NAME_DANCE"], CHEER = AP_L["EMOTE_NAME_CHEER"], JOKE = AP_L["EMOTE_NAME_JOKE"],
-    LAUGH = AP_L["EMOTE_NAME_LAUGH"],
-}
-for token, name in pairs(EXTRA_EMOTE_NAMES) do
-    if not EMOTE_NAMES[token] then EMOTE_NAMES[token] = name end
-end
-
--- 最近常用统一存字符串数组，最多 10 个。为了同时记住表情和聊天文本，
--- 约定三种写法（旧存档里的纯 token 仍然照常使用）：
---   "DANCE"     -> 内置表情，点击时调用 DoEmote
---   "e:文本"    -> 自定义 /e 表情
---   "s:文本"    -> 说话频道文本（已去掉 RP 前缀）
--- 这个函数只负责“提到最前面 + 截到 10 个”，不判断内容类型。
-local function RecordRecentEntry(key)
-    if type(key) ~= "string" or key == "" then return end
-    local db = EnsureEmoteDB()
-    db.recentEmotes = db.recentEmotes or {}
-    for i = #db.recentEmotes, 1, -1 do
-        if db.recentEmotes[i] == key then
-            table.remove(db.recentEmotes, i)
-        end
-    end
-    table.insert(db.recentEmotes, 1, key)
-    while #db.recentEmotes > 10 do
-        table.remove(db.recentEmotes)
-    end
-end
-
--- 记一次表情使用：固定按钮上的表情不记
-local function RecordEmote(token)
-    if not token or token == "" or IsReservedEmote(token) then return end
-    RecordRecentEntry(token)
-end
-
--- 组装「最近常用」列表：排除其他按钮已定义的表情，最多 10 个
-local function GetRecentItems()
-    local items, seen = {}, {}
-    local db = EnsureEmoteDB()
-    local recent = db.recentEmotes or {}
-
-    -- 旧版本会把第一格「要说的话」的预设句子记进来；这里顺手清掉，
-    -- 只删能对上预设名单的 s: 条目，自定义内容和默认表情不动。
-    for i = #recent, 1, -1 do
-        local key = recent[i]
-        if type(key) == "string" then
-            local kind, value = key:match("^([es]):(.+)$")
-            if kind == "s" and PHRASE_LOOKUP[value] then
-                table.remove(recent, i)
-            end
-        end
-    end
-
-    local function Add(key)
-        if #items >= 10 then return end
-        if type(key) ~= "string" or key == "" or seen[key] then return end
-
-        -- "e:..." 是 /e 文本，"s:..." 是说话文本，点击时按原频道重发
-        local kind, value = key:match("^([es]):(.+)$")
-        if kind then
-            -- 旧存档残留的预设句子不显示
-            if kind == "s" and PHRASE_LOOKUP[value] then return end
-            seen[key] = true
-            local textKind = (kind == "e") and "EMOTE" or "SAY"
-            items[#items + 1] = { text = value, textKind = textKind }
-            return
-        end
-
-        -- 其余按内置表情 token 处理
-        if IsReservedEmote(key) then return end
-        seen[key] = true
-        items[#items + 1] = { text = EMOTE_NAMES[key] or key, token = key }
-    end
-
-    for _, token in ipairs(recent) do Add(token) end
-    for _, item in ipairs(RECENT_DEFAULT) do Add(item.token) end
-    return items
-end
 
 -- ---------- 卡片配色主题（经典 / 烈焰 / 月光 / 森林 / 幽暗 / 任务） ----------
 -- border       = 标题、名牌、话术列表、按钮悬停的强调色
@@ -497,7 +324,7 @@ end
 
 -- 读取（必要时先建立）第 i 个自定义槽的存档。
 -- 存档长这样：AP_DB.emote.custom[1] = { name = "打个招呼", text = "你好呀。" }
-function GetCustomConfig(i)
+local function GetCustomConfig(i)
     local db = EnsureEmoteDB()
     db.custom = db.custom or {}
     -- 槽位第一次出现时只建空表，内容由玩家自己填写
@@ -579,7 +406,7 @@ local function Utf8Truncate(text, maxBytes)
     return text
 end
 
--- 返回实际发出去的文本（可能被截断），自定义槽用它记录「最近常用」。
+-- 返回实际发出去的文本（可能被截断）。
 local function SafeSendChat(text, chatType)
     local msg = Utf8Truncate(text, 200)
     local ok = pcall(SendChatMessage, msg, chatType)
@@ -642,18 +469,17 @@ local function BuildFateStatsText()
     if not ok or type(totals) ~= "table" then return nil end
     return string.format(AP_L["EMOTE_REPORT_ATTRS"],
         totals["幸运"] or 0, totals["魅力"] or 0,
-        totals["勇猛"] or 0, totals["狡诈"] or 0)
+        totals["勇猛"] or 0, totals["狡诈"] or 0) .. " -- from Azeroth Parallel"
 end
 
-local REPORT_SECOND_WINDOW = 5
-local lastReportAt = 0
+local reportState = { window = 5, lastAt = 0 }
 
 local function Perform(entry)
     if entry.reportIdentity then
-        -- 第一下发普通通报，5 秒内再按一下只发四维；不进「最近常用」
+        -- 第一下发普通通报，5 秒内再按一下只发四维
         local now = GetTime()
-        local withStats = lastReportAt > 0 and (now - lastReportAt) <= REPORT_SECOND_WINDOW
-        lastReportAt = withStats and 0 or now
+        local withStats = reportState.lastAt > 0 and (now - reportState.lastAt) <= reportState.window
+        reportState.lastAt = withStats and 0 or now
         local text
         if withStats then
             text = BuildFateStatsText()
@@ -667,7 +493,6 @@ local function Perform(entry)
     elseif entry.emote then
         -- 有友方玩家目标时，表情会带上目标（比如对着某人飞吻）
         pcall(DoEmote, entry.emote, FriendlyTargetUnit())
-        RecordEmote(entry.emote)
     elseif entry.text and entry.text ~= "" then
         if entry.text:sub(1, 1) == "/" then
             -- 以 / 开头：仍然当作表情命令执行
@@ -903,24 +728,24 @@ plateFaction:SetFont(plateFaction:GetFont(), 15, "")
 -- 层级：卡片底 → 光晕(ADD) → 外框主体 → 文字/图标
 -- ==========================================
 local REP_FRAME_PATH = "Interface\\AddOns\\AzerothParallel\\Media\\class\\"
-local REP_FRAME_W, REP_FRAME_H = 340, 146
-local REP_TEX_W, REP_TEX_H = 512, 256 -- TGA 实际尺寸，图像只在左上 340×146
+-- 外框显示尺寸与 TGA 实际尺寸（图像只在左上 340×146）
+local REP = { W = 340, H = 146, TEX_W = 512, TEX_H = 256 }
 
 local repFrameLevel -- 已应用的等级，避免每秒重复换贴图
 
 -- 光晕层：BORDER 在卡片背景之上、外框主体之下
 local repGlow = nameplate:CreateTexture(nil, "BORDER")
 repGlow:SetPoint("TOPLEFT", nameplate, "TOPLEFT", -34, 28)
-repGlow:SetSize(REP_FRAME_W, REP_FRAME_H)
-repGlow:SetTexCoord(0, REP_FRAME_W / REP_TEX_W, 0, REP_FRAME_H / REP_TEX_H)
+repGlow:SetSize(REP.W, REP.H)
+repGlow:SetTexCoord(0, REP.W / REP.TEX_W, 0, REP.H / REP.TEX_H)
 repGlow:SetBlendMode("ADD")
 repGlow:Hide()
 
 -- 外框主体：ARTWORK，位于文字（OVERLAY）之下
 local repArt = nameplate:CreateTexture(nil, "ARTWORK")
 repArt:SetPoint("TOPLEFT", nameplate, "TOPLEFT", -34, 28)
-repArt:SetSize(REP_FRAME_W, REP_FRAME_H)
-repArt:SetTexCoord(0, REP_FRAME_W / REP_TEX_W, 0, REP_FRAME_H / REP_TEX_H)
+repArt:SetSize(REP.W, REP.H)
+repArt:SetTexCoord(0, REP.W / REP.TEX_W, 0, REP.H / REP.TEX_H)
 
 -- 10 级光晕呼吸：0.4 ↔ 1.0，周期 2.4 秒
 local repGlowPulse = false
@@ -1058,14 +883,14 @@ UI.UpdateNameplate = UpdateNameplate
 -- 卡片正上方的浮动提示（声望 / 熟练度提升）
 -- 位置固定在名牌顶部上方约两行处。
 -- ==========================================
-local NOTIFY_W = 420
+local NOTIFY = { W = 420, FONT_SIZE = 16, DURATION = 3.5 }
 local notifyFrame = CreateFrame("Frame", nil, card)
-notifyFrame:SetSize(NOTIFY_W, 24)
+notifyFrame:SetSize(NOTIFY.W, 24)
 notifyFrame:SetPoint("BOTTOM", nameplate, "TOP", 0, 34)
 
 local notifyText = notifyFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 notifyText:SetPoint("CENTER")
-notifyText:SetWidth(NOTIFY_W)
+notifyText:SetWidth(NOTIFY.W)
 notifyText:SetJustifyH("CENTER")
 notifyText:SetFont(notifyText:GetFont(), 16, "")
 notifyText:SetShadowColor(0, 0, 0, 0.9)
@@ -1073,8 +898,6 @@ notifyText:SetShadowOffset(1, -1)
 notifyText:SetAlpha(0)
 
 local notifyToken = 0
-local NOTIFY_FONT_SIZE = 16
-local NOTIFY_DURATION = 3.5
 
 -- fontSize / duration 可选：默认用 16 号、3.5 秒；
 -- 熟练度提示会传更大的字号和更长的停留时间。
@@ -1089,14 +912,14 @@ function UI.Notify(text, r, g, b, fontSize, duration)
 
     notifyToken = notifyToken + 1
     local token = notifyToken
-    notifyText:SetFont(notifyText:GetFont(), fontSize or NOTIFY_FONT_SIZE, "")
+    notifyText:SetFont(notifyText:GetFont(), fontSize or NOTIFY.FONT_SIZE, "")
     notifyText:SetText(text)
     notifyText:SetTextColor(r or 1, g or 1, b or 1)
     notifyText:SetAlpha(1)
 
     -- 默认 3.5 秒后淡出；期间来了新消息就以新消息为准
     if C_Timer and C_Timer.After then
-        C_Timer.After(duration or NOTIFY_DURATION, function()
+        C_Timer.After(duration or NOTIFY.DURATION, function()
             if notifyToken == token then notifyText:SetAlpha(0) end
         end)
     end
@@ -1107,13 +930,11 @@ end
 -- 注意：PlayerModel 的镜头会随窗口高度一起放大，单纯加高只会把脸放得更大、
 -- 并不会显示更多身体，所以这里用屏幕内放得下的高度，改为把镜头拉远。
 -- ==========================================
-local MODEL_W = 720 -- 宽度再放大 0.5 倍（480 → 720）
-local MODEL_H = 660 -- 再高一点，方便 Shift 拖到合适位置
+local MODEL = { W = 720, H = 660, ZOOM = 0.55 }
 -- 镜头缩放：1 = 脸部特写，0 = 全身；0.55 是胸口和手臂的取景，人物比 0.5 稍大一点。
 -- 想只改取景范围就调这个数，数值越小，人物显示得越多。
-local MODEL_PORTRAIT_ZOOM = 0.55
 local modelFrame = CreateFrame("Frame", nil, card, "BackdropTemplate")
-modelFrame:SetSize(MODEL_W, MODEL_H)
+modelFrame:SetSize(MODEL.W, MODEL.H)
 -- 同样用 MEDIUM：暴雪窗口（HIGH/DIALOG）会压住模型，模型本身点击穿透。
 modelFrame:SetFrameStrata("MEDIUM")
 -- 在 MEDIUM 内部用很高的 FrameLevel：
@@ -1241,19 +1062,17 @@ end
 
 -- 施法动作 ID 各客户端不完全一样：按优先级找一个模型确实拥有的
 local castAnimID
-local CAST_ANIM_CANDIDATES = { 53, 54, 32, 31, 11 }
 local modelCasting = false
 
 -- 被动进战时的“哎呀”动作候选：12 = Cry（掩面哭泣），13 = Emote。
 -- 不同客户端模型拥有的动画不一样，FindPassiveAnim 会挑第一个存在的。
 local passiveAnimID
-local PASSIVE_ANIM_CANDIDATES = { 12, 13, 101, 102, 103 }
 local modelPassive = false
 
 local function FindCastAnim()
     castAnimID = nil
     if not playerModel.HasAnimation then return end
-    for _, id in ipairs(CAST_ANIM_CANDIDATES) do
+    for _, id in ipairs({ 53, 54, 32, 31, 11 }) do
         local ok, has = pcall(playerModel.HasAnimation, playerModel, id)
         if ok and has then
             castAnimID = id
@@ -1266,7 +1085,7 @@ end
 local function FindPassiveAnim()
     passiveAnimID = nil
     if not playerModel.HasAnimation then return end
-    for _, id in ipairs(PASSIVE_ANIM_CANDIDATES) do
+    for _, id in ipairs({ 12, 13, 101, 102, 103 }) do
         local ok, has = pcall(playerModel.HasAnimation, playerModel, id)
         if ok and has then
             passiveAnimID = id
@@ -1315,7 +1134,7 @@ local function RefreshModelUnit()
 
     -- 脸部 + 上半身（1 = 脸部特写，数值越小视野越宽）
     -- 0.55：比原来的脖子特写多露胸口和手臂，同时人物稍大一点
-    local okZoom = pcall(playerModel.SetPortraitZoom, playerModel, MODEL_PORTRAIT_ZOOM)
+    local okZoom = pcall(playerModel.SetPortraitZoom, playerModel, MODEL.ZOOM)
     if not okZoom then
         -- 老客户端没有 SetPortraitZoom 时退回脸部镜头
         pcall(playerModel.SetCamera, playerModel, 0)
@@ -1657,61 +1476,114 @@ local function GetDurabilityPercent()
     return total / count * 100
 end
 
--- 七格的标签；desc 有内容的格子鼠标放上去会显示说明
-local STAT_DEFS = {
-    { key = "str",   label = AP_L["EMOTE_STAT_STR"] },
-    { key = "agi",   label = AP_L["EMOTE_STAT_AGI"] },
-    { key = "int",   label = AP_L["EMOTE_STAT_INT"] },
-    { key = "spi",   label = AP_L["EMOTE_STAT_SPI"] },
-    { key = "mana",  label = AP_L["EMOTE_STAT_MANA"], desc = AP_L["EMOTE_STAT_MANA_DESC"] },
-    { key = "armor", label = AP_L["EMOTE_STAT_ARMOR"], desc = AP_L["EMOTE_STAT_ARMOR_DESC"] },
-    { key = "dura",  label = AP_L["EMOTE_STAT_DURA"], desc = AP_L["EMOTE_STAT_DURA_DESC"] },
+-- 属性卡 7 格：前 4 格固定，倒数第三 / 倒数第二格由玩家勾选，最后一格固定耐久。
+-- 集中放在一张表里，避免文件顶层 local 过多（WoW Lua 上限 200 个）
+local STAT = {
+    COUNT = 7,
+    INNER = 4,
+    FIXED_HEAD = { "str", "agi", "int", "spi" },
+    FIXED_TAIL = "dura",
+    -- 可勾选的属性池（最多同时选 2 个）
+    OPTIONAL_ORDER = { "mana", "armor", "atk", "sp", "crit", "haste", "heal", "dodge" },
+    OPTIONAL_SET = {},
+    -- 每个属性的标签与悬停说明（key 与下面 STAT.READERS 对应）
+    DEFS = {
+        str   = { label = AP_L["EMOTE_STAT_STR"] },
+        agi   = { label = AP_L["EMOTE_STAT_AGI"] },
+        int   = { label = AP_L["EMOTE_STAT_INT"] },
+        spi   = { label = AP_L["EMOTE_STAT_SPI"] },
+        dura  = { label = AP_L["EMOTE_STAT_DURA"], desc = AP_L["EMOTE_STAT_DURA_DESC"] },
+        mana  = { label = AP_L["EMOTE_STAT_MANA"], desc = AP_L["EMOTE_STAT_MANA_DESC"] },
+        armor = { label = AP_L["EMOTE_STAT_ARMOR"], desc = AP_L["EMOTE_STAT_ARMOR_DESC"] },
+        atk   = { label = AP_L["EMOTE_STAT_ATK"], desc = AP_L["EMOTE_STAT_ATK_DESC"] },
+        sp    = { label = AP_L["EMOTE_STAT_SP"], desc = AP_L["EMOTE_STAT_SP_DESC"] },
+        crit  = { label = AP_L["EMOTE_STAT_CRIT"], desc = AP_L["EMOTE_STAT_CRIT_DESC"] },
+        haste = { label = AP_L["EMOTE_STAT_HASTE"], desc = AP_L["EMOTE_STAT_HASTE_DESC"] },
+        heal  = { label = AP_L["EMOTE_STAT_HEAL"], desc = AP_L["EMOTE_STAT_HEAL_DESC"] },
+        dodge = { label = AP_L["EMOTE_STAT_DODGE"], desc = AP_L["EMOTE_STAT_DODGE_DESC"] },
+    },
+    CACHE = {},
 }
+for _, key in ipairs(STAT.OPTIONAL_ORDER) do
+    STAT.OPTIONAL_SET[key] = true
+end
 
-local statValues = {}
-local statLabels = {}
-local STAT_INNER = 4
-local statCellW = (FRAME_W - STAT_INNER * 2) / #STAT_DEFS
+-- 读取玩家勾选的两项；旧存档没有 stats 字段时默认还是回蓝 + 护甲
+STAT.GetSelected = function()
+    local db = EnsureEmoteDB()
+    local picked = {}
+    if type(db.stats) == "table" then
+        local seen = {}
+        for _, key in ipairs(db.stats) do
+            if STAT.OPTIONAL_SET[key] and not seen[key] and #picked < 2 then
+                seen[key] = true
+                picked[#picked + 1] = key
+            end
+        end
+    else
+        picked = { "mana", "armor" }
+    end
+    db.stats = picked
+    return picked
+end
 
-for i, def in ipairs(STAT_DEFS) do
+-- 当前 7 格分别显示哪个属性；第 5、6 格（倒数第三 / 倒数第二）是可选格
+STAT.GetCellKeys = function()
+    local picked = STAT.GetSelected()
+    local keys = {}
+    for i, key in ipairs(STAT.FIXED_HEAD) do
+        keys[i] = key
+    end
+    keys[5] = picked[1]
+    keys[6] = picked[2]
+    keys[7] = STAT.FIXED_TAIL
+    return keys
+end
+
+STAT.CELLS = {}
+STAT.CELL_W = (FRAME_W - STAT.INNER * 2) / STAT.COUNT
+
+for i = 1, STAT.COUNT do
     local cell = CreateFrame("Button", nil, statsBar)
-    cell:SetSize(statCellW, 42)
-    cell:SetPoint("TOPLEFT", statsBar, "TOPLEFT", STAT_INNER + (i - 1) * statCellW, -4)
+    cell:SetSize(STAT.CELL_W, 42)
+    cell:SetPoint("TOPLEFT", statsBar, "TOPLEFT", STAT.INNER + (i - 1) * STAT.CELL_W, -4)
 
     local label = cell:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetPoint("TOP", cell, "TOP", 0, 0)
-    label:SetWidth(statCellW - 2)
+    label:SetWidth(STAT.CELL_W - 2)
     label:SetJustifyH("CENTER")
     label:SetFont(label:GetFont(), 13, "")
     label:SetShadowColor(0, 0, 0, 0.75)
     label:SetShadowOffset(1, -1)
     label:SetTextColor(0.65, 0.65, 0.7)
-    label:SetText(def.label)
-    statLabels[def.key] = label
 
     local value = cell:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     value:SetPoint("TOP", label, "BOTTOM", 0, -3)
-    value:SetWidth(statCellW - 2)
+    value:SetWidth(STAT.CELL_W - 2)
     value:SetJustifyH("CENTER")
     value:SetFont(value:GetFont(), 13, "")
     value:SetShadowColor(0, 0, 0, 0.85)
     value:SetShadowOffset(1, -1)
     value:SetTextColor(1, 0.9, 0.6)
     value:SetText("—")
-    statValues[def.key] = value
 
-    if def.desc then
-        cell:SetScript("OnEnter", function(self)
+    cell.label = label
+    cell.value = value
+
+    -- 鼠标放上去按当前格子对应的属性显示说明
+    cell:SetScript("OnEnter", function(self)
+        local def = self.statKey and STAT.DEFS[self.statKey]
+        if def and def.desc then
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:AddLine(def.label, 1, 0.85, 0.3)
             GameTooltip:AddLine(def.desc, 1, 1, 1, true)
             GameTooltip:Show()
-        end)
-        cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
+        end
+    end)
+    cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- 细竖线分隔（最后一格不加）
-    if i < #STAT_DEFS then
+    if i < STAT.COUNT then
         local sep = cell:CreateTexture(nil, "ARTWORK")
         sep:SetColorTexture(0.35, 0.35, 0.4, 0.45)
         sep:SetSize(1, 30)
@@ -1720,10 +1592,19 @@ for i, def in ipairs(STAT_DEFS) do
 
     -- 属性格本身也是拖动把手：按住 Shift 在数值上拖也能移动属性卡
     MakeDragHandle(cell, statsBar, "statsPos")
+    STAT.CELLS[i] = cell
 end
 
--- 上一次在非战斗时读到的值，战斗中被 secret 挡住时拿来顶上
-local statCache = {}
+-- 把最新勾选同步到格子上：更新每格对应的属性与标签
+STAT.Apply = function()
+    local keys = STAT.GetCellKeys()
+    for i, cell in ipairs(STAT.CELLS) do
+        cell.statKey = keys[i]
+        local def = keys[i] and STAT.DEFS[keys[i]]
+        cell.label:SetText(def and def.label or "")
+    end
+end
+STAT.Apply()
 
 -- 尝试直接显示 secret 数值：只做格式化和 SetText，不做比较/运算
 local function TryShowSecret(fontString, raw, fmt)
@@ -1738,12 +1619,12 @@ local function TryShowSecret(fontString, raw, fmt)
 end
 
 -- value = 普通数值；isSecret = true 时 value 为 nil、raw 是 secret 原值
-local function ShowStat(key, value, isSecret, raw, fmt)
-    local fs = statValues[key]
+local function ShowStat(cellIndex, key, value, isSecret, raw, fmt)
+    local fs = STAT.CELLS[cellIndex].value
 
     if isSecret then
         if TryShowSecret(fs, raw, fmt) then return end
-        fs:SetText(statCache[key] or "—")
+        fs:SetText(STAT.CACHE[key] or "—")
         return
     end
 
@@ -1754,60 +1635,106 @@ local function ShowStat(key, value, isSecret, raw, fmt)
         else
             text = tostring(math.floor(value + 0.5))
         end
-        statCache[key] = text
+        STAT.CACHE[key] = text
         fs:SetText(text)
     else
-        fs:SetText(statCache[key] or "—")
+        fs:SetText(STAT.CACHE[key] or "—")
     end
 end
 
+-- 读一个可能返回 secret 值的接口：返回 value / (nil, true, raw)
+STAT.ReadNumber = function(fn, ...)
+    local ok, value = pcall(fn, ...)
+    if not ok then return nil end
+    if IsSecretValue(value) then return nil, true, value end
+    if type(value) == "number" then return value end
+end
+
+-- 每个属性对应的读取函数：返回 value, isSecret, raw, fmt
+STAT.READERS = {
+    str = function() return ReadStat(1) end,
+    agi = function() return ReadStat(2) end,
+    int = function() return ReadStat(4) end,
+    spi = function() return ReadStat(5) end,
+    -- 回蓝：每秒回复量，保留一位小数
+    mana = function()
+        local v, isSecret, raw = STAT.ReadNumber(GetManaRegen)
+        if v ~= nil or isSecret then return v, isSecret, raw, "%.1f" end
+    end,
+    -- 护甲：优先取有效护甲，退回基础护甲
+    armor = function()
+        local ok, baseArmor, effectiveArmor = pcall(UnitArmor, "player")
+        if not ok then return nil end
+        if IsSecretValue(effectiveArmor) then return nil, true, effectiveArmor end
+        if type(effectiveArmor) == "number" then return effectiveArmor end
+        if IsSecretValue(baseArmor) then return nil, true, baseArmor end
+        if type(baseArmor) == "number" then return baseArmor end
+    end,
+    -- 耐久：已装备物品的平均剩余耐久度
+    dura = function()
+        local dura = GetDurabilityPercent()
+        if dura then return dura, false, nil, "%.0f%%" end
+    end,
+    -- 攻强：UnitAttackPower 的最后一个返回值是当前有效攻强
+    atk = function()
+        local ok, base, _, _, effective = pcall(UnitAttackPower, "player")
+        if not ok then return nil end
+        if IsSecretValue(effective) then return nil, true, effective end
+        if type(effective) == "number" then return effective end
+        if IsSecretValue(base) then return nil, true, base end
+        if type(base) == "number" then return base end
+    end,
+    -- 法强：优先 UnitSpellPower，读不到再用 GetSpellBonusDamage 兜底
+    sp = function()
+        if type(UnitSpellPower) == "function" then
+            local v, isSecret, raw = STAT.ReadNumber(UnitSpellPower, "player")
+            if v ~= nil or isSecret then return v, isSecret, raw end
+        end
+        if type(GetSpellBonusDamage) == "function" then
+            local v, isSecret, raw = STAT.ReadNumber(GetSpellBonusDamage, 7)
+            if v ~= nil or isSecret then return v, isSecret, raw end
+        end
+    end,
+    -- 法爆：法术爆击几率
+    crit = function()
+        if type(GetSpellCritChance) == "function" then
+            local v, isSecret, raw = STAT.ReadNumber(GetSpellCritChance, 7)
+            if v ~= nil or isSecret then return v, isSecret, raw, "%.1f%%" end
+        end
+    end,
+    -- 急速：法术急速百分比
+    haste = function()
+        if type(UnitSpellHaste) == "function" then
+            local v, isSecret, raw = STAT.ReadNumber(UnitSpellHaste, "player")
+            if v ~= nil or isSecret then return v, isSecret, raw, "%.1f%%" end
+        end
+    end,
+    -- 治疗：GetSpellBonusHealing 返回治疗强度
+    heal = function()
+        if type(GetSpellBonusHealing) == "function" then
+            local v, isSecret, raw = STAT.ReadNumber(GetSpellBonusHealing)
+            if v ~= nil or isSecret then return v, isSecret, raw end
+        end
+    end,
+    -- 闪避：闪避几率百分比
+    dodge = function()
+        if type(GetDodgeChance) == "function" then
+            local v, isSecret, raw = STAT.ReadNumber(GetDodgeChance)
+            if v ~= nil or isSecret then return v, isSecret, raw, "%.1f%%" end
+        end
+    end,
+}
+
 local function UpdateStats()
-    -- 力量 / 敏捷 / 智力 / 精神
-    local v, isSecret, raw = ReadStat(1)
-    ShowStat("str", v, isSecret, raw)
-    v, isSecret, raw = ReadStat(2)
-    ShowStat("agi", v, isSecret, raw)
-    v, isSecret, raw = ReadStat(4)
-    ShowStat("int", v, isSecret, raw)
-    v, isSecret, raw = ReadStat(5)
-    ShowStat("spi", v, isSecret, raw)
-
-    -- 回蓝：GetManaRegen 返回每秒回复量，保留一位小数
-    local okRegen, regen = pcall(GetManaRegen)
-    local regenValue, regenIsSecret, regenRaw
-    if okRegen then
-        if IsSecretValue(regen) then
-            regenIsSecret, regenRaw = true, regen
-        elseif type(regen) == "number" then
-            regenValue = regen
+    for i, cell in ipairs(STAT.CELLS) do
+        local key = cell.statKey
+        local reader = key and STAT.READERS[key]
+        if reader then
+            local value, isSecret, raw, fmt = reader()
+            ShowStat(i, key, value, isSecret, raw, fmt)
+        else
+            STAT.CELLS[i].value:SetText("—")
         end
-    end
-    ShowStat("mana", regenValue, regenIsSecret, regenRaw, "%.1f")
-
-    -- 护甲：UnitArmor 的第二个返回值是当前有效护甲
-    local okArmor, baseArmor, effectiveArmor = pcall(UnitArmor, "player")
-    local armorValue, armorIsSecret, armorRaw
-    if okArmor then
-        if IsSecretValue(effectiveArmor) then
-            armorIsSecret, armorRaw = true, effectiveArmor
-        elseif type(effectiveArmor) == "number" then
-            armorValue = effectiveArmor
-        elseif IsSecretValue(baseArmor) then
-            armorIsSecret, armorRaw = true, baseArmor
-        elseif type(baseArmor) == "number" then
-            armorValue = baseArmor
-        end
-    end
-    ShowStat("armor", armorValue, armorIsSecret, armorRaw)
-
-    -- 耐久：只认正常数值，读不到就用上次缓存
-    local dura = GetDurabilityPercent()
-    if dura then
-        local text = string.format("%.0f%%", dura)
-        statCache.dura = text
-        statValues.dura:SetText(text)
-    else
-        statValues.dura:SetText(statCache.dura or "—")
     end
 end
 
@@ -1836,10 +1763,9 @@ end)
 -- ==========================================
 -- 姓名下方的小图标：聊天框开关 / 流派 / 属性 / 表情 / 主界面
 -- ==========================================
-local MINI_SIZE = 22
-local MINI_GAP = 6
+local MINI = { SIZE = 22, GAP = 6 }
 local miniRow = CreateFrame("Frame", nil, nameplate)
-miniRow:SetSize(MINI_SIZE * 5 + MINI_GAP * 4, MINI_SIZE)
+miniRow:SetSize(MINI.SIZE * 5 + MINI.GAP * 4, MINI.SIZE)
 miniRow:SetPoint("TOP", plateFaction, "BOTTOM", 0, -4)
 -- 第 5 个聊天框开关在透明主题开关那段代码后面创建，先声明供刷新函数引用
 local chatMiniIcon
@@ -1847,8 +1773,8 @@ local chatMiniIcon
 local miniButtons = {}
 local function MakeMiniButton(index, icon, tooltipText, onClick)
     local btn = CreateFrame("Button", nil, miniRow, "BackdropTemplate")
-    btn:SetSize(MINI_SIZE, MINI_SIZE)
-    btn:SetPoint("LEFT", miniRow, "LEFT", (index - 1) * (MINI_SIZE + MINI_GAP), 0)
+    btn:SetSize(MINI.SIZE, MINI.SIZE)
+    btn:SetPoint("LEFT", miniRow, "LEFT", (index - 1) * (MINI.SIZE + MINI.GAP), 0)
     btn:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8" })
     btn:SetBackdropColor(0, 0, 0, 0.55)
 
@@ -2097,8 +2023,8 @@ for i = 1, #initialEntries do
             if not action then return end
         end
 
-        -- 「要说的话」和「最近常用」：先弹出列表，选完才算真正使用
-        if action.pick or action.recent then
+        -- 「要说的话」：先弹出列表，选完才算真正使用
+        if action.pick then
             if picker:IsShown() then
                 picker:Hide()
             else
@@ -2207,11 +2133,10 @@ chatToggleBtn:SetScript("OnLeave", function()
 end)
 
 -- 设定页的开关也可能改动聊天框状态，这里每 0.5 秒对一次图标，保证两边始终一致。
-local chatToggleElapsed = 0
-chatToggleBtn:SetScript("OnUpdate", function(_, elapsed)
-    chatToggleElapsed = chatToggleElapsed + elapsed
-    if chatToggleElapsed < 0.5 then return end
-    chatToggleElapsed = 0
+chatToggleBtn:SetScript("OnUpdate", function(self, elapsed)
+    self.elapsed = (self.elapsed or 0) + elapsed
+    if self.elapsed < 0.5 then return end
+    self.elapsed = 0
     RefreshChatToggle()
 end)
 
@@ -2221,25 +2146,22 @@ chatMiniIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_Eye_01",
 RefreshChatToggle()
 
 -- 小图标同样每 0.5 秒同步一次状态，和透明主题悬浮按钮保持一致
-local chatMiniElapsed = 0
-chatMiniIcon:SetScript("OnUpdate", function(_, elapsed)
-    chatMiniElapsed = chatMiniElapsed + elapsed
-    if chatMiniElapsed < 0.5 then return end
-    chatMiniElapsed = 0
+chatMiniIcon:SetScript("OnUpdate", function(self, elapsed)
+    self.elapsed = (self.elapsed or 0) + elapsed
+    if self.elapsed < 0.5 then return end
+    self.elapsed = 0
     RefreshChatToggle()
 end)
 
 -- ==========================================
--- 选择列表（「要说的话」和「最近常用」共用，点第 1 / 第 2 个按钮时弹出）
+-- 选择列表（「要说的话」用，点第 1 个按钮时弹出）
 -- ==========================================
-local PICKER_W = 360
-local PICKER_ROW_H = 26
-local PICKER_LIST_TOP = 46 -- 顶部标题占掉的高度
-local PICKER_MAX_ROWS = 10 -- 一屏最多显示几行，多出来的滚动查看
-local PICKER_H = PICKER_LIST_TOP + PICKER_MAX_ROWS * PICKER_ROW_H + 10
+-- 话术列表尺寸：LIST_TOP 是顶部标题占掉的高度，MAX_ROWS 是一屏最多显示几行
+local PICKER = { W = 360, ROW_H = 26, LIST_TOP = 46, MAX_ROWS = 10 }
+PICKER.H = PICKER.LIST_TOP + PICKER.MAX_ROWS * PICKER.ROW_H + 10
 
 picker = CreateFrame("Frame", "AP_EmotePicker", frame, "BackdropTemplate")
-picker:SetSize(PICKER_W, PICKER_H)
+picker:SetSize(PICKER.W, PICKER.H)
 -- 跟卡片一起留在暴雪窗口下方；只抬高自己的层级，保证浮在卡片之上
 picker:SetFrameStrata("MEDIUM")
 picker:SetFrameLevel(6000)
@@ -2265,20 +2187,20 @@ local pickerClose = CreateFrame("Button", nil, picker, "UIPanelCloseButton")
 pickerClose:SetPoint("TOPRIGHT", picker, "TOPRIGHT", 1, 1)
 pickerClose:SetScale(0.7)
 
--- 话术可能很多，这里用滚动框：固定显示 PICKER_MAX_ROWS 行，其余滚动查看。
+-- 话术可能很多，这里用滚动框：固定显示 PICKER.MAX_ROWS 行，其余滚动查看。
 local pickerScroll = CreateFrame("ScrollFrame", "AP_EmotePickerScroll", picker, "UIPanelScrollFrameTemplate")
-pickerScroll:SetPoint("TOPLEFT", picker, "TOPLEFT", 10, -PICKER_LIST_TOP)
+pickerScroll:SetPoint("TOPLEFT", picker, "TOPLEFT", 10, -PICKER.LIST_TOP)
 pickerScroll:SetPoint("BOTTOMRIGHT", picker, "BOTTOMRIGHT", -10, 10)
 pickerScroll:EnableMouseWheel(true)
 
 local pickerContent = CreateFrame("Frame", nil, pickerScroll)
-pickerContent:SetWidth(PICKER_W - 10 - 10 - 18) -- 右侧给滚动条留位置
+pickerContent:SetWidth(PICKER.W - 10 - 10 - 18) -- 右侧给滚动条留位置
 pickerContent:SetHeight(1)
 pickerScroll:SetScrollChild(pickerContent)
 
 local function PickerScrollBy(delta)
     local maxScroll = pickerScroll:GetVerticalScrollRange()
-    local newScroll = pickerScroll:GetVerticalScroll() - delta * (PICKER_ROW_H * 2)
+    local newScroll = pickerScroll:GetVerticalScroll() - delta * (PICKER.ROW_H * 2)
     if newScroll < 0 then
         newScroll = 0
     elseif newScroll > maxScroll then
@@ -2289,14 +2211,13 @@ end
 
 pickerScroll:SetScript("OnMouseWheel", function(_, delta) PickerScrollBy(delta) end)
 
--- 第 1、2 个按钮右上角的小 ×：列表打开时出现，点一下就收起
-local pickerOwnerIndex
+-- 第 1 个按钮右上角的小 ×：列表打开时出现，点一下就收起
 local pickerCloseBtns = {}
 local function UpdatePickerCloseBtns()
     for i = 1, 2 do
         local closeBtn = pickerCloseBtns[i]
         if closeBtn then
-            if picker:IsShown() and pickerOwnerIndex == i then
+            if picker:IsShown() and i == 1 then
                 closeBtn:Show()
             else
                 closeBtn:Hide()
@@ -2351,30 +2272,24 @@ end
 local pickerRows = {}
 
 function UI.OpenPicker(entry)
-    -- 「要说的话」是句子列表；「最近常用」是表情列表，行点击后直接做表情
-    local items
-    if entry.recent then
-        pickerTitle:SetText(AP_L["EMOTE_BTN_RECENT"])
-        items = GetRecentItems()
-    else
-        pickerTitle:SetText(entry.name or AP_L["EMOTE_BTN_PHRASES"])
-        items = {}
-        for _, line in ipairs(entry.lines or {}) do
-            items[#items + 1] = { text = line }
-        end
+    -- 「要说的话」的句子列表，选一行说出去
+    local items = {}
+    pickerTitle:SetText(entry.name or AP_L["EMOTE_BTN_PHRASES"])
+    for _, line in ipairs(entry.lines or {}) do
+        items[#items + 1] = { text = line }
     end
 
     -- 内容总高度按条目数量算；超出一屏的部分靠滚动查看
-    pickerContent:SetHeight(math.max(#items * PICKER_ROW_H, 1))
+    pickerContent:SetHeight(math.max(#items * PICKER.ROW_H, 1))
     pickerScroll:SetVerticalScroll(0)
 
     for i = 1, #items do
         local lineBtn = pickerRows[i]
         if not lineBtn then
             lineBtn = CreateFrame("Button", nil, pickerContent, "BackdropTemplate")
-            lineBtn:SetHeight(PICKER_ROW_H - 2)
-            lineBtn:SetPoint("TOPLEFT", pickerContent, "TOPLEFT", 0, -(i - 1) * PICKER_ROW_H)
-            lineBtn:SetPoint("TOPRIGHT", pickerContent, "TOPRIGHT", 0, -(i - 1) * PICKER_ROW_H)
+            lineBtn:SetHeight(PICKER.ROW_H - 2)
+            lineBtn:SetPoint("TOPLEFT", pickerContent, "TOPLEFT", 0, -(i - 1) * PICKER.ROW_H)
+            lineBtn:SetPoint("TOPRIGHT", pickerContent, "TOPRIGHT", 0, -(i - 1) * PICKER.ROW_H)
             lineBtn:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8" })
             local rowBg = currentTheme.pickerRowBg or { 0.12, 0.12, 0.14, 0.85 }
             lineBtn:SetBackdropColor(rowBg[1], rowBg[2], rowBg[3], rowBg[4])
@@ -2413,7 +2328,6 @@ function UI.OpenPicker(entry)
     end
 
     -- 贴在表情面板左边；屏幕太窄时 SetClampedToScreen 会自动把它拉回屏幕内
-    pickerOwnerIndex = entry.recent and 2 or 1
     picker:ClearAllPoints()
     picker:SetPoint("TOPRIGHT", frame, "TOPLEFT", -12, 0)
     picker:Show()
@@ -2426,22 +2340,7 @@ end
 function UI.PickItem(item)
     if not item then return end
     StartCooldown()
-    if item.token then
-        -- 最近常用：做表情，并记录到最近列表
-        pcall(DoEmote, item.token, FriendlyTargetUnit())
-        RecordEmote(item.token)
-    elseif item.textKind then
-        -- 最近常用里的 /e 或说话文本：按当初捕获的频道重发
-        if item.textKind == "EMOTE" then
-            SafeSendChat(item.text, "EMOTE")
-            RecordRecentEntry("e:" .. item.text)
-        else
-            SafeSendChat(RP_PREFIX .. item.text, "SAY")
-            RecordRecentEntry("s:" .. item.text)
-        end
-    else
-        SafeSendChat(RP_PREFIX .. item.text, "SAY")
-    end
+    SafeSendChat(RP_PREFIX .. item.text, "SAY")
     picker:Hide()
 end
 
@@ -2506,11 +2405,9 @@ local function ApplyTheme(themeID)
         statsBar:SetBackdropColor(bodyBg[1], bodyBg[2], bodyBg[3], bodyBg[4])
         statsBar:SetBackdropBorderColor(t.frameBorder[1], t.frameBorder[2], t.frameBorder[3], 1)
     end
-    for _, label in pairs(statLabels) do
-        label:SetTextColor(muted[1], muted[2], muted[3])
-    end
-    for _, value in pairs(statValues) do
-        value:SetTextColor(t.accent[1], t.accent[2], t.accent[3])
+    for _, cell in ipairs(STAT.CELLS) do
+        cell.label:SetTextColor(muted[1], muted[2], muted[3])
+        cell.value:SetTextColor(t.accent[1], t.accent[2], t.accent[3])
     end
 
     -- 图标按钮
@@ -2785,8 +2682,100 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
         lastBlock = BuildCustomEditor(slot, lastBlock)
     end
 
-    -- 「最近常用」只记录 5 个自定义槽里实际发出的内容（不足时用默认名单补齐）；
-    -- 第一格预设话术和聊天框手动输入都不再进入。原来的「记录手动输入的话」开关已移除。
+    -- ---------- 属性卡可选属性：最多勾选两项 ----------
+    -- 力量 / 敏捷 / 智力 / 精神 / 耐久固定显示，不出现在勾选里
+    local statsBlock = CreateFrame("Frame", nil, page, "BackdropTemplate")
+    statsBlock:SetSize(340, 138)
+    statsBlock:SetPoint("TOP", lastBlock, "BOTTOM", 0, -10)
+    statsBlock:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8x8",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 10,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 },
+    })
+    statsBlock:SetBackdropColor(0.30, 0.19, 0.09, 0.10)
+    statsBlock:SetBackdropBorderColor(AP_Theme.line[1], AP_Theme.line[2], AP_Theme.line[3], 0.45)
+
+    do
+        local statsTitle = statsBlock:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        statsTitle:SetPoint("TOPLEFT", statsBlock, "TOPLEFT", 10, -5)
+        statsTitle:SetFont(statsTitle:GetFont(), 12, "")
+        statsTitle:SetText(AP_L["EMOTE_STAT_PICK_TITLE"])
+        statsTitle:SetTextColor(AP_Theme.accent[1], AP_Theme.accent[2], AP_Theme.accent[3])
+
+        local statsHint = statsBlock:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        statsHint:SetPoint("TOPLEFT", statsBlock, "TOPLEFT", 10, -24)
+        statsHint:SetWidth(320)
+        statsHint:SetJustifyH("LEFT")
+        statsHint:SetFont(statsHint:GetFont(), 11, "")
+        statsHint:SetText(AP_L["EMOTE_STAT_PICK_HINT"])
+        statsHint:SetTextColor(AP_Theme.inkSoft[1], AP_Theme.inkSoft[2], AP_Theme.inkSoft[3])
+    end
+
+    local statCheckBoxes = {}
+    local function RefreshStatChecks()
+        local picked = STAT.GetSelected()
+        local set = {}
+        for _, key in ipairs(picked) do set[key] = true end
+        for key, cb in pairs(statCheckBoxes) do
+            cb:SetChecked(set[key] and true or false)
+        end
+    end
+
+    -- 三列两行，行距 28
+    local STAT_CHECK_COL_X = { 10, 122, 234 }
+    for i, key in ipairs(STAT.OPTIONAL_ORDER) do
+        local cb = CreateFrame("Button", nil, statsBlock)
+        cb:SetSize(24, 24)
+        local col = (i - 1) % 3
+        local row = math.floor((i - 1) / 3)
+        cb:SetPoint("TOPLEFT", statsBlock, "TOPLEFT", STAT_CHECK_COL_X[col + 1], -46 - row * 28)
+        cb:SetNormalTexture("Interface\\Buttons\\UI-CheckBox-Up")
+        cb:SetPushedTexture("Interface\\Buttons\\UI-CheckBox-Down")
+        cb:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
+
+        local check = cb:CreateTexture(nil, "OVERLAY")
+        check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+        check:SetAllPoints()
+        check:Hide()
+        cb.checkTexture = check
+
+        local text = statsBlock:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+        text:SetFont(text:GetFont(), 13, "")
+        text:SetText(STAT.DEFS[key].label)
+        text:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+
+        function cb:SetChecked(value)
+            self.checked = value and true or false
+            check:SetShown(self.checked)
+        end
+        function cb:GetChecked()
+            return self.checked and true or false
+        end
+
+        cb:SetScript("OnClick", function()
+            local picked = STAT.GetSelected()
+            local nextList, found = {}, false
+            for _, k in ipairs(picked) do
+                if k == key then
+                    found = true
+                else
+                    nextList[#nextList + 1] = k
+                end
+            end
+            if not found then
+                -- 最多同时勾选两项：已满时挤掉最早勾选的那项
+                if #nextList >= 2 then table.remove(nextList, 1) end
+                nextList[#nextList + 1] = key
+            end
+            EnsureEmoteDB().stats = nextList
+            RefreshStatChecks()
+            STAT.Apply()
+            UpdateStats()
+        end)
+        statCheckBoxes[key] = cb
+    end
 
     -- 正面形象分页已取消：checkbox 由 Core.lua 创建在左页，
     -- 这里只在登录后把存档里的开关状态同步回那个 checkbox。
@@ -2799,6 +2788,9 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
 
     local function RefreshSettingsPage()
         RefreshCustomEditors()
+        RefreshStatChecks()
+        STAT.Apply()
+        UpdateStats()
         ApplyTheme(EnsureEmoteDB().theme)
         RefreshThemeButtons()
         local aboutToggle = _G.AP_AboutEmoteCardToggle
@@ -2839,5 +2831,3 @@ if settingPanel and settingPanel.LeftPage and settingPanel.RightPage then
     end
 end
 
--- 「最近常用」只由 5 个自定义槽实际发出的内容填充（不足时用默认名单补齐）。
--- 第一格「要说的话」的预设句子、以及聊天框手动输入的内容都不再进入。
