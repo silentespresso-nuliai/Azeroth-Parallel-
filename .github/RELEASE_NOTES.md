@@ -1,3 +1,43 @@
+## 1.0.0-beta.20.1
+
+### 身份通报 🪪
+
+- 表情卡第一行第二个图标改为「身份通报」：点一下向周围的人介绍自己，自动报出设定页右侧展示的资质（命中注定、抉择、主属性称号、阵营称号、逆天改命）和你的 RP 名字。
+- 第一次点击发送身份介绍，5 秒内再点一次只报四维（幸运、魅力、勇猛、狡诈）。
+- 原来的「最近常用」记录功能已移除。
+
+### 属性卡可自选 🎛️
+
+- 力量、敏捷、智力、精神、耐久固定显示。
+- 在 设定 → 表情动作 下方的「属性卡显示」里，可从 回蓝、护甲、攻强、法强、法爆、急速、治疗、闪避 中勾选两项，显示在属性卡倒数第三、倒数第二格；最多勾选两项，默认回蓝 + 护甲。
+
+### 更多便利 🖱️
+
+- 姓名卡片下方的小图标首位新增聊天框开关：睁眼表示聊天框显示中，暗眼表示已隐藏；在透明主题以外的主题显示（透明主题仍使用左侧悬浮眼睛按钮）。
+- 关键信息提醒与聊天弹幕的字体大小现在分开设置：在 聊天设定 下方的「关键信息提醒」区域新增字体大小滑条。
+- 表情动作的自定义说话槽不再预填内容，默认为空白，由你自己填写。
+
+---
+
+### Identity Report 🪪
+
+- The second icon on the first row of the emote card is now "Identity Report": click to introduce yourself to those around you, automatically reporting the traits listed on the right side of the Settings page (Birth Trait, choices, main attribute title, alignment title, Second Birth Trait) and your RP name.
+- The first click sends your identity introduction; clicking again within 5 seconds reports only your four attributes (Luck, Charm, Bravery, Cunning).
+- The former "Recent" feature has been removed.
+
+### Customizable Stat Bar 🎛️
+
+- Str, Agi, Int, Spi and Dur are always shown.
+- Under Settings → Emotes → "Stat bar display", pick up to two from Regen, Armor, Attack Power, Spell Power, Spell Crit, Haste, Healing and Dodge; they appear in the 3rd- and 2nd-to-last cells of the stat bar. Default is Regen + Armor.
+
+### More Convenience 🖱️
+
+- A chat frame toggle is added as the first mini icon below the name card: an open eye means the chat frame is shown, a dim eye means hidden. It appears in every theme except the Clear theme (which keeps its floating eye button on the left).
+- Critical Alerts and Chat Danmaku font sizes are now set separately: a Font size slider is added in the "Critical Alerts" area under Chat Settings.
+- Custom Say slots on the emote card no longer come pre-filled; they start blank for you to fill in.
+
+---
+
 ## 1.0.0-beta.20
 
 ### 解锁顺序调整 🔄

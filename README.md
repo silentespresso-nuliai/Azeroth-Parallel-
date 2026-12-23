@@ -1,7 +1,7 @@
 # 艾泽拉斯平行宇宙 (Azeroth Parallel)
 
 > 给 RP 角色的一本冒险日记。
-> 版本 1.0.0-beta.20 · 作者：怒里哀
+> 版本 1.0.0-beta.20.1 · 作者：怒里哀
 
 ---
 
@@ -21,75 +21,43 @@
 
 ---
 
-## 最近更新（1.0.0-beta.20）
+## 最近更新（1.0.0-beta.20.1）
 
-### 解锁顺序调整 🔄
+### 身份通报 🪪
 
-- 30 / 40 级解锁对调：30 级解锁「施放特效」，40 级解锁「本地音效」，核心页的等级解锁列表已同步更新。
-- 兼修过其他流派时，30 级起即可切换施放特效的来源流派。
+- 表情卡第一行第二个图标改为「身份通报」：点一下向周围的人介绍自己，自动报出设定页右侧展示的资质（命中注定、抉择、主属性称号、阵营称号、逆天改命）和你的 RP 名字。
+- 第一次点击发送身份介绍，5 秒内再点一次只报四维（幸运、魅力、勇猛、狡诈）。
+- 原来的「最近常用」记录功能已移除。
 
-### 头顶特效重做与扩展 ✨
+### 属性卡可自选 🎛️
 
-- 头顶特效改为在战斗中只要核心技能可用就持续显示，核心技能进入冷却或脱战时自动隐藏。
-- 全职业各专精的头顶特效重新设计并明显区分：德鲁伊平衡的月牙与月光光束、野性的抓痕、守护的护盾、恢复的花环全部重做；其余职业新增烈日、闪电、旋风、潮汐、圣光十字、奥术符文、瞄准镜、巨熊掌印等图案。
-- 光效粒子改为柔和星尘并带有呼吸缩放；客户端缺少光效纹理时自动回退，不再出现硬边方块。
+- 力量、敏捷、智力、精神、耐久固定显示。
+- 在 设定 → 表情动作 下方的「属性卡显示」里，可从 回蓝、护甲、攻强、法强、法爆、急速、治疗、闪避 中勾选两项，显示在属性卡倒数第三、倒数第二格；最多勾选两项，默认回蓝 + 护甲。
 
-### 施放特效与光环监视 🎇
+### 更多便利 🖱️
 
-- 施放特效的光点改为柔光星尘，环绕轨道加入前后远近纵深；新增 6 种脚下透视地面图腾，全部 46 个流派各有对应图案。
-- 施放特效的监视对象可切换为「核心奥义」「已关闭」或「光环ID」。
-- 选择「光环ID」后，点击「设置」或右键打开「光环监视推算规则」面板，可填写光环 ID、触发技能、持续秒数、每次触发层数、最大层数、消耗技能，以及是否刷新时间、是否一次清空全部层数。
-- 内置日月之蚀、野蛮咆哮、漩涡武器、奥术冲击预设；技能可填 ID 或名称，同时识别简体与繁体技能名。
-- 光环 ID 模式的施放特效会在战斗中跟随增益光环状态显示与隐藏，同一场战斗可多次出现。
-
-### 预览与体验优化 🖱️
-
-- 职业流派页的「特效预览」按钮显示当前专精简称，左键预览、右键切换专精；预览会同时展示施放特效、头顶特效与奥义动画。
-- 核心试放时，队友与阿尔萨斯会先依次播放各自槽位的出场特写，再显示高光槽位。
-- 修复重新登录后高光窗口位置回到右上角的问题，现在会保留上次的位置。
-- 30 级前，职业流派页原本显示的「核心修炼」加成改为以「技能熟练度」显示，并提示它会汇入核心球池、影响以后的核心技能等级。
-- 修复连续点击待选核心卡后，第三十年的四选一后续卡不出现的问题。
-
-### 繁体客户端适配 🌍
-
-- 台服繁体客户端（zhTW）默认使用英文界面，避免简体文字在繁体字库下显示成方块；中文客户端（zhCN 及其他非英文客户端）仍默认简体中文。
-- 光环监视的施法推算规则补齐繁体技能名，繁体客户端也能正确识别日月之蚀、野蛮咆哮、漩涡武器与奥术冲击。
-- 后续如制作繁体中文文本表会单独更新。
+- 姓名卡片下方的小图标首位新增聊天框开关：睁眼表示聊天框显示中，暗眼表示已隐藏；在透明主题以外的主题显示（透明主题仍使用左侧悬浮眼睛按钮）。
+- 关键信息提醒与聊天弹幕的字体大小现在分开设置：在 聊天设定 下方的「关键信息提醒」区域新增字体大小滑条。
+- 表情动作的自定义说话槽不再预填内容，默认为空白，由你自己填写。
 
 ---
 
-### Swapped Level Unlocks 🔄
+### Identity Report 🪪
 
-- Level 30 / 40 unlocks are swapped: Cast Effect now unlocks at level 30 and Local Sound at level 40; the level unlock list on the Core page is updated to match.
-- If you have dual paths, you can switch the Cast Effect source path from level 30.
+- The second icon on the first row of the emote card is now "Identity Report": click to introduce yourself to those around you, automatically reporting the traits listed on the right side of the Settings page (Birth Trait, choices, main attribute title, alignment title, Second Birth Trait) and your RP name.
+- The first click sends your identity introduction; clicking again within 5 seconds reports only your four attributes (Luck, Charm, Bravery, Cunning).
+- The former "Recent" feature has been removed.
 
-### Overhead Effect Rework & Expansion ✨
+### Customizable Stat Bar 🎛️
 
-- Overhead Effect now stays visible in combat while your core spell is usable, and hides automatically when the core spell goes on cooldown or you leave combat.
-- Overhead effects are redesigned and clearly differentiated for every class specialization: Druid Balance's crescent and moonbeam, Feral's claw marks, Guardian's shield and Restoration's wreath are all reworked; other classes gain new motifs such as sunburst, lightning, vortex, tide, holy cross, arcane rune, scope and bear paw.
-- Light particles now use soft starlight with breathing scale; missing client textures fall back automatically, so hard-edged squares no longer appear.
+- Str, Agi, Int, Spi and Dur are always shown.
+- Under Settings → Emotes → "Stat bar display", pick up to two from Regen, Armor, Attack Power, Spell Power, Spell Crit, Haste, Healing and Dodge; they appear in the 3rd- and 2nd-to-last cells of the stat bar. Default is Regen + Armor.
 
-### Cast Effect & Aura Monitoring 🎇
+### More Convenience 🖱️
 
-- Cast Effect particles now use soft starlight, and orbits have front-to-back depth; six perspective ground totems are added, with a matching pattern for each of the 46 class paths.
-- Cast Effect can now monitor "Core Spell", "Off" or "Aura ID".
-- After choosing "Aura ID", click "Set" or right-click to open the "Aura Monitor Inference Rules" panel, where you can set the aura ID, trigger spells, duration, stacks per trigger, max stacks, consume spells, and whether a retrigger refreshes the duration or a consume spell clears all stacks.
-- Built-in presets include Eclipse, Savage Roar, Maelstrom Weapon and Arcane Blast; spells can be entered by ID or name, and both Simplified and Traditional Chinese names are supported.
-- In Aura ID mode, Cast Effect follows the buff's state in combat and can appear multiple times in the same fight.
-
-### Preview & Quality of Life 🖱️
-
-- The "Preview" button on the Class page shows the current specialization's short name; left-click previews and right-click switches specialization. The preview now shows Cast Effect, Overhead Effect and Core Animation together.
-- During the Core test, party members and Arthas first play their own slot cut-ins, then the highlight slot appears.
-- Fixed the highlight window returning to the top-right corner after relogging; it now keeps its last position.
-- Below level 30, the "Core training" bonus on the Class page is shown as "Skill proficiency", with a note that it feeds the Core Pool and affects your future core spell level.
-- Fixed the Year 30 four-choice card not continuing to appear after repeatedly clicking the pending Core spell card.
-
-### Traditional Chinese Client Support 🌍
-
-- Traditional Chinese clients (zhTW) now default to the English UI, avoiding missing-glyph boxes caused by Simplified Chinese text in the Traditional client font; zhCN and other non-English clients still default to Simplified Chinese.
-- Aura inference rules now include Traditional Chinese spell names, so zhTW clients correctly track Eclipse, Savage Roar, Maelstrom Weapon and Arcane Blast.
-- A dedicated Traditional Chinese text table may be added in a future update.
+- A chat frame toggle is added as the first mini icon below the name card: an open eye means the chat frame is shown, a dim eye means hidden. It appears in every theme except the Clear theme (which keeps its floating eye button on the left).
+- Critical Alerts and Chat Danmaku font sizes are now set separately: a Font size slider is added in the "Critical Alerts" area under Chat Settings.
+- Custom Say slots on the emote card no longer come pre-filled; they start blank for you to fill in.
 
 ---
 ## 安装
@@ -163,13 +131,16 @@
 
 - 左页是插件介绍：简介、版本、作者、原创声明，以及 NGA / XHS 链接（点击可复制）。
 - 聊天弹幕 / 表情动作 / 正面形象 / 奇遇社交 统一从右页顶部的分页按钮进入。
-- **聊天弹幕**：把说、喊、小队、团队、频道、密语、公会消息变成从屏幕边缘飘过的弹幕。可以单独勾选频道，调整飞行时间（5–30 秒）和字号（10–40）。
+- **聊天弹幕**：把说、喊、小队、团队、频道、密语、公会消息变成从屏幕边缘飘过的弹幕。可以单独勾选频道，调整飞行时间（5–30 秒）和字号（10–40）；关键信息提醒的字号在下方「关键信息提醒」区域单独设置。
 - **表情动作卡片**：一个可以常驻屏幕的 RP 快捷卡片。
-  - 8 个基础动作：讲笑话、要说的话、大笑、跳舞、欢呼、秀肌肉、火车、咆哮。
-  - 2 个自定义按钮：名称和内容都能自己填。内容以 `/` 开头时当作表情 / 命令执行，否则当作说话。
+  - 固定动作：要说的话、身份通报、打招呼（右键告别）、呼救（右键道谢）、魔法耗尽（右键呼叫治疗）。
+  - 身份通报：点一下用一句话介绍自己的资质和 RP 名字，5 秒内再点一次只报四维。
+  - 5 个自定义槽：前 2 个是自定义表情（`/e` 内容），后 3 个是自定义说话；说话槽默认为空白，内容以 `/` 开头时当作表情命令执行。
   - 24 条预设话术，点“要说的话”可以滚动挑选。
   - 所有说出口的内容会自动带上 `【RP】` 前缀，方便和普通聊天区分。
-  - 8 套卡片配色：经典、流派、烈焰、月光、森林、幽暗、任务、透明。选「透明」后人物卡 / 属性卡 / 表情卡都没有底色和边框，标题文字、声望外框和人物卡下方的四个小图标也会隐藏。表情卡右上角不再提供 ×，关闭面板用 `/ape`。
+  - 人物卡下方的属性卡固定显示力量、敏捷、智力、精神、耐久，另可在 设定 → 表情动作 →「属性卡显示」里自选两项（回蓝、护甲、攻强、法强、法爆、急速、治疗、闪避），显示在倒数第三、第二格。
+  - 8 套卡片配色：经典、流派、烈焰、月光、森林、幽暗、任务、透明。选「透明」后人物卡 / 属性卡 / 表情卡都没有底色和边框，标题文字、声望外框和人物卡下方的小图标也会隐藏。表情卡右上角不再提供 ×，关闭面板用 `/ape`。
+  - 姓名卡片下方的小图标首位是聊天框开关（睁眼显示中 / 暗眼已隐藏），透明主题以外的主题都会显示。
 - **正面形象**：开启后，战斗中第一次施法时，会在姓名卡片上方显示一个透明背景的 3D 角色正面模型，并播放施法动作。顶部有一条拖动条，窗口主体不挡鼠标。
 
 ### 三、奇遇社交（设定页）

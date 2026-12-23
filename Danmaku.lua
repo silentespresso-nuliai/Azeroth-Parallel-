@@ -589,8 +589,6 @@ sliderSize:SetValue(EnsureDanmakuSetting().fontSize)
 sliderSize:SetScript("OnValueChanged", function(self, value)
     if type(value) == "number" then
         EnsureDanmakuSetting().fontSize = value
-        -- 关键信息悬浮窗的字号也跟随这个滑条，已经显示的行一起变
-        if AP_Alerts and AP_Alerts.RefreshFont then AP_Alerts.RefreshFont() end
     end
 end)
 

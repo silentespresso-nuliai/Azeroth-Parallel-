@@ -86,6 +86,12 @@ local function EnsureAlertDB()
     end
     if type(db.alertFade) ~= "number" then db.alertFade = FADE_SECONDS end
     fadeSeconds = db.alertFade
+    -- 关键信息字号独立于聊天弹幕字号；首次升级时沿用弹幕当前字号作为初始值
+    if type(db.alertFontSize) ~= "number" then
+        local dmSize = tonumber(db.fontSize) or 25
+        if dmSize < 10 then dmSize = 10 elseif dmSize > 40 then dmSize = 40 end
+        db.alertFontSize = dmSize
+    end
     return db
 end
 
@@ -210,13 +216,13 @@ local function PositionEntry(entry, rowHeight)
     entry.fs:SetPoint("BOTTOMLEFT", alertFrame, "BOTTOMLEFT", 0, 4 + entry.slot * rowHeight)
 end
 
--- 悬浮窗字号直接跟随「聊天设定 → 参数 → 字体大小」滑条。
--- 滑条范围是 10~40，行高跟着字号走，避免大字号时上下行叠在一起。
+-- 悬浮窗字号由「关键信息提醒」自己的字体大小滑条（10~40）管理，
+-- 行高跟着字号走，避免大字号时上下行叠在一起。
 local function GetAlertFontSize()
-    EnsureAlertDB()
-    local size = AP_DB and AP_DB.danmaku and AP_DB.danmaku.fontSize
-    if type(size) ~= "number" then size = 14 end
-    if size < 8 then size = 8 elseif size > 40 then size = 40 end
+    local db = EnsureAlertDB()
+    local size = db.alertFontSize
+    if type(size) ~= "number" then size = 25 end
+    if size < 10 then size = 10 elseif size > 40 then size = 40 end
     return size
 end
 
@@ -572,6 +578,7 @@ end
 local lowerBox = AP_DanmakuLowerBox
 local alertCheckBoxes = {}
 local alertFadeSlider
+local alertSizeSlider
 
 if lowerBox then
     local title = lowerBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -667,6 +674,32 @@ if lowerBox then
         end
     end)
 
+    -- 关键信息字体大小滑条：独立于聊天弹幕的字号，范围 10~40 和弹幕一致，
+    -- 拖动时已经显示的行也立刻跟着变。
+    alertSizeSlider = CreateFrame("Slider", "AP_AlertSizeSlider", lowerBox, "OptionsSliderTemplate")
+    alertSizeSlider:SetPoint("TOPLEFT", lowerBox, "TOPLEFT", 232, -113)
+    alertSizeSlider:SetWidth(110)
+    alertSizeSlider:SetMinMaxValues(10, 40)
+    alertSizeSlider:SetValueStep(2)
+    alertSizeSlider:SetObeyStepOnDrag(true)
+    _G[alertSizeSlider:GetName() .. "Low"]:SetText(AP_L["ALERT_SIZE_SMALL"])
+    _G[alertSizeSlider:GetName() .. "High"]:SetText(AP_L["ALERT_SIZE_LARGE"])
+    _G[alertSizeSlider:GetName() .. "Text"]:SetText(AP_L["ALERT_SIZE_LABEL"])
+    for _, suffix in ipairs({ "Low", "High", "Text" }) do
+        local fs = _G[alertSizeSlider:GetName() .. suffix]
+        if fs then
+            fs:SetFont(fs:GetFont(), 12, "")
+            fs:SetTextColor(AP_Theme.ink[1], AP_Theme.ink[2], AP_Theme.ink[3])
+        end
+    end
+    alertSizeSlider:SetValue(EnsureAlertDB().alertFontSize)
+    alertSizeSlider:SetScript("OnValueChanged", function(self, value)
+        if type(value) == "number" then
+            EnsureAlertDB().alertFontSize = value
+            AP_Alerts.RefreshFont()
+        end
+    end)
+
     -- 小字「仅隐藏聊天框时生效」固定在标题下方（创建时已设好），
     -- 不再跟随滑条文字，避免和 20 号大标题重叠。
 
@@ -693,6 +726,9 @@ alertLoginFrame:SetScript("OnEvent", function(self)
     end
     if alertFadeSlider then
         alertFadeSlider:SetValue(db.alertFade or FADE_SECONDS)
+    end
+    if alertSizeSlider then
+        alertSizeSlider:SetValue(db.alertFontSize)
     end
     -- 恢复玩家在预览里拖好的提醒位置
     local pos = db.alertPos
