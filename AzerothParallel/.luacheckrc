@@ -20,7 +20,7 @@ globals = {
     "AP_FateSettingsPage", "AP_FlavorData", "AP_FlavorManager",
     "AP_FlavorUI", "AP_GetBirthTrait", "AP_GetBirthTraitDurabilityBonus",
     "AP_GetBirthTraitRepBonus", "AP_GetBirthTraitSkillBonus",
-    "AP_GetFateAttributeTotals", "AP_GetFateBoost", "AP_GetFateBoostDetail",
+    "AP_GetFateAttributeTotals", "AP_GetFateBoost", "AP_GetFateBoostDetail", "AP_GetFateIdentityTags",
     "AP_GetRaceBaseAttributes", "AP_GetSecondBirthTrait",
     "AP_GetSettingsTab", "AP_HasNeutralFaction", "AP_HeadAura",
     "AP_HideWeaponQuestCards", "AP_IsCoreUnlocked", "AP_IsCrippledTrait", "AP_IsNeutralFactionID",

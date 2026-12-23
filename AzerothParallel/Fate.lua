@@ -6092,6 +6092,56 @@ local function RefreshChronicle(alignKey)
     chronicleFrame:Show()
 end
 
+-- 供 Emotes.lua 的「身份通报」使用：按雷达图右侧 7 个框的显示规则，
+-- 返回当前实际显示出来的条目文字（未翻开、未选择、未解锁的框直接跳过）。
+function AP_GetFateIdentityTags()
+    EnsureFateDB()
+    local tags = {}
+
+    -- 第 1 框：命中注定（翻开后才有资质名）
+    local trait = AP_GetBirthTrait and AP_GetBirthTrait()
+    if trait and trait.name and trait.name ~= "" then
+        tags[#tags + 1] = trait.name
+    end
+
+    -- 第 2~4 框：第一年 / 第二年 / 第五年
+    local choices = AP_DB.fate.choices or {}
+    for _, lv in ipairs(rowLevels) do
+        local rec = choices[lv]
+        local text = rec and (rec.title or rec.factionName)
+        if text and text ~= "" then
+            tags[#tags + 1] = text
+        end
+    end
+
+    -- 第 5 框：主属性称号（欧皇 / 倾城 / 霸王 / 奇谋）
+    local mainAttr = choices[8] and choices[8].attributeName
+    if mainAttr then
+        tags[#tags + 1] = ATTR_TITLES[mainAttr] or mainAttr
+    end
+
+    -- 第 6 框：九宫格阵营短称号，条件和命运页显示一致
+    local totals = AP_GetFateAttributeTotals(true)
+    local noLevelLock = AP_DB.fate.nuliai
+    if choices[30] ~= nil and ((UnitLevel("player") or 0) >= 30 or noLevelLock) then
+        local alignKey = GetFateAlignment(totals)
+        local info = FATE_ALIGNMENTS[alignKey] or FATE_ALIGNMENTS.NN
+        if info and info.title and info.title ~= "" then
+            tags[#tags + 1] = info.title
+        end
+    end
+
+    -- 第 7 框：逆天改命（40 级抉择完成后翻开才有）
+    if choices[40] then
+        local second = AP_GetSecondBirthTrait and AP_GetSecondBirthTrait()
+        if second and second.name and second.name ~= "" then
+            tags[#tags + 1] = second.name
+        end
+    end
+
+    return tags
+end
+
 -- 刷新雷达与右侧条目
 local function RefreshChoiceBoxes()
     EnsureFateDB()

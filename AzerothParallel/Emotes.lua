@@ -142,9 +142,10 @@ local EMOTES = {
         icon = "Interface\\Icons\\INV_Misc_Note_01"
     },
     {
-        name = AP_L["EMOTE_BTN_RECENT"],
-        desc = AP_L["EMOTE_BTN_RECENT_DESC"],
-        recent = true,
+        -- 原来的「最近常用」记录逻辑已移除，这个位置改为身份通报
+        name = AP_L["EMOTE_REPORT_NAME"],
+        desc = AP_L["EMOTE_REPORT_DESC"],
+        reportIdentity = true,
         icon = "Interface\\Icons\\INV_Misc_Book_09"
     },
     {
@@ -605,18 +606,65 @@ local function RunSlashText(text)
         ok = pcall(DoEmote, token)
     end
     if ok then
-        -- 自定义槽里的 /表情 也是玩家自己填的内容，成功后记进最近常用
-        if EMOTE_NAMES[token] and not IsReservedEmote(token) then
-            RecordEmote(token)
-        end
         return
     end
 
     print("|cffffd700[AP]|r " .. string.format(AP_L["EMOTE_SLASH_INVALID"], text))
 end
 
+-- 身份通报正文：大家好，我是 资质1·资质2… 的 RP名 。
+-- 名字取设定页右侧自定义的 RP 名（没设就退回角色名），资质实时读命运系统。
+local function BuildIdentityReportText()
+    local flavor = (AP_DB and AP_DB.flavor) or {}
+    local rpName = flavor.customName
+    if not rpName or rpName == "" then
+        rpName = UnitName("player") or AP_L["EMOTE_ADVENTURER"]
+    end
+
+    local tags = {}
+    if AP_GetFateIdentityTags then
+        local ok, result = pcall(AP_GetFateIdentityTags)
+        if ok and type(result) == "table" then tags = result end
+    end
+
+    local text = AP_L["EMOTE_REPORT_INTRO"]
+    if #tags > 0 then
+        text = text .. table.concat(tags, "·") .. AP_L["EMOTE_REPORT_OF"]
+    end
+    text = text .. rpName .. AP_L["EMOTE_REPORT_END"]
+    return text
+end
+
+-- 四维单独一条通报：只在第一次点击后的 5 秒窗口内第二次点击时发送
+local function BuildFateStatsText()
+    if not AP_GetFateAttributeTotals then return nil end
+    local ok, totals = pcall(AP_GetFateAttributeTotals, true)
+    if not ok or type(totals) ~= "table" then return nil end
+    return string.format(AP_L["EMOTE_REPORT_ATTRS"],
+        totals["幸运"] or 0, totals["魅力"] or 0,
+        totals["勇猛"] or 0, totals["狡诈"] or 0)
+end
+
+local REPORT_SECOND_WINDOW = 5
+local lastReportAt = 0
+
 local function Perform(entry)
-    if entry.emote then
+    if entry.reportIdentity then
+        -- 第一下发普通通报，5 秒内再按一下只发四维；不进「最近常用」
+        local now = GetTime()
+        local withStats = lastReportAt > 0 and (now - lastReportAt) <= REPORT_SECOND_WINDOW
+        lastReportAt = withStats and 0 or now
+        local text
+        if withStats then
+            text = BuildFateStatsText()
+        else
+            text = BuildIdentityReportText()
+        end
+        if text then
+            SafeSendChat(RP_PREFIX .. text, "SAY")
+        end
+        return
+    elseif entry.emote then
         -- 有友方玩家目标时，表情会带上目标（比如对着某人飞吻）
         pcall(DoEmote, entry.emote, FriendlyTargetUnit())
         RecordEmote(entry.emote)
@@ -625,18 +673,11 @@ local function Perform(entry)
             -- 以 / 开头：仍然当作表情命令执行
             RunSlashText(entry.text)
         elseif entry.customIsEmote then
-            -- 自定义表情槽：等同于 /e 文本；只有自定义槽实际发出的内容才进「最近常用」
-            local sentEmote = SafeSendChat(entry.text, "EMOTE")
-            if sentEmote and sentEmote ~= "" then
-                RecordRecentEntry("e:" .. sentEmote)
-            end
+            -- 自定义表情槽：等同于 /e 文本
+            SafeSendChat(entry.text, "EMOTE")
         else
-            -- 自定义说话槽：在说话频道带 RP 前缀；记录时去掉前缀
-            local sentSay = SafeSendChat(RP_PREFIX .. entry.text, "SAY")
-            if sentSay and sentSay ~= "" then
-                local sayBody = sentSay:sub(#RP_PREFIX + 1)
-                if sayBody ~= "" then RecordRecentEntry("s:" .. sayBody) end
-            end
+            -- 自定义说话槽：在说话频道带 RP 前缀
+            SafeSendChat(RP_PREFIX .. entry.text, "SAY")
         end
     elseif entry.lines and #entry.lines > 0 then
         -- 兜底：随机挑一句，并且不和上一句重复（「要说的话」实际走的是选择列表）
