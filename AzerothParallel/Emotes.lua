@@ -40,13 +40,6 @@ local PANEL_TITLE = AP_L["SETTINGS_TAB_EMOTE"]
 local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- 末尾 5 个自定义槽：前 2 个用 /e 发自定义表情，后 3 个在说话频道发自定义内容
 local CUSTOM_COUNT = 5
--- 说话槽的「开箱默认文案」：第一次见到这个槽时自动填进去，玩家可以随手删掉或改成自己的话。
--- 只有槽位从没被创建过才会填；玩家保存过（哪怕是保存成空白）之后就不会再自动恢复。
--- 键是槽位编号：3 = 自定义说话 1，4 = 自定义说话 2。
-local CUSTOM_DEFAULT_TEXT = {
-    [3] = "【艾泽拉斯平行宇宙】插件已上架CurseForge和各大平台，欢迎搜索实装！",
-    [4] = "插件分享【艾泽拉斯平行宇宙】聊天内容弹幕化 角色扮演性格加点 命运抉择 核心技能特效 职业流派 只有你想不到 欢迎搜索体验",
-}
 local RP_PREFIX = AP_UseEnglish and "[RP] " or "【RP】" -- 所有「说出来」的话前面都会带上这个标记
 
 -- ---------- 预设话术（「要说的话」里可选的内容，想加就往里添） ----------
@@ -506,14 +499,9 @@ end
 function GetCustomConfig(i)
     local db = EnsureEmoteDB()
     db.custom = db.custom or {}
-    -- 槽位第一次出现时，如果是说话槽，就顺手放进默认推广文案。
-    -- 注意判断的是「表不存在」，不是「内容为空」：玩家删空后保存，表还在，不会又被填回来。
+    -- 槽位第一次出现时只建空表，内容由玩家自己填写
     if not db.custom[i] then
         db.custom[i] = {}
-        local defaultText = CUSTOM_DEFAULT_TEXT[i]
-        if defaultText then
-            db.custom[i].text = defaultText
-        end
     end
     return db.custom[i]
 end
@@ -1805,13 +1793,15 @@ statsBar:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 -- ==========================================
--- 姓名下方的小图标：流派 / 属性 / 表情 / 主界面
+-- 姓名下方的小图标：聊天框开关 / 流派 / 属性 / 表情 / 主界面
 -- ==========================================
 local MINI_SIZE = 22
 local MINI_GAP = 6
 local miniRow = CreateFrame("Frame", nil, nameplate)
-miniRow:SetSize(MINI_SIZE * 4 + MINI_GAP * 3, MINI_SIZE)
+miniRow:SetSize(MINI_SIZE * 5 + MINI_GAP * 4, MINI_SIZE)
 miniRow:SetPoint("TOP", plateFaction, "BOTTOM", 0, -4)
+-- 第 5 个聊天框开关在透明主题开关那段代码后面创建，先声明供刷新函数引用
+local chatMiniIcon
 
 local miniButtons = {}
 local function MakeMiniButton(index, icon, tooltipText, onClick)
@@ -1847,8 +1837,8 @@ local function MakeMiniButton(index, icon, tooltipText, onClick)
     return btn
 end
 
--- 1) 流派：图标与当前流派图标一致，点击打开职业流派页
-factionMiniIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_QuestionMark",
+-- 2) 流派：图标与当前流派图标一致，点击打开职业流派页
+factionMiniIcon = MakeMiniButton(2, "Interface\\Icons\\INV_Misc_QuestionMark",
     AP_L["EMOTE_MINI_FACTION"], function()
         if not HasFactionIdentity() then return end
         if AP_MainFrame then AP_MainFrame:Show() end
@@ -1857,20 +1847,20 @@ factionMiniIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_QuestionMark",
         end
     end)
 
--- 2) 属性：显示 / 隐藏下面的属性条。
+-- 3) 属性：显示 / 隐藏下面的属性条。
 --    重新打开时保持上次拖走的位置，不重置。
-MakeMiniButton(2, "Interface\\Icons\\Spell_Nature_Strength",
+MakeMiniButton(3, "Interface\\Icons\\Spell_Nature_Strength",
     AP_L["EMOTE_MINI_STATS"], function(self)
         local show = not statsBar:IsShown()
         statsBar:SetShown(show)
         self:SetAlpha(show and 1 or 0.5)
     end)
 
--- 3) 表情动作卡：只切换下面的表情图标面板，
+-- 4) 表情动作卡：只切换下面的表情图标面板，
 --    上面的人物卡/名牌保持显示。
 --    重新打开时保持上次拖走的位置，不重置。
 local emoteToggleIcon
-emoteToggleIcon = MakeMiniButton(3, "Interface\\Icons\\INV_Misc_Note_01",
+emoteToggleIcon = MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Note_01",
     AP_L["EMOTE_MINI_EMOTES"], function(self)
         if frame:IsShown() then
             frame:Hide()
@@ -1889,7 +1879,7 @@ frame:HookScript("OnHide", function()
 end)
 
 -- 5) 主界面：打开 / 关闭 /AP 面板；打开时固定切到「设定」页
-UI.MainMiniIcon = MakeMiniButton(4, "Interface\\Icons\\INV_Misc_Book_09",
+UI.MainMiniIcon = MakeMiniButton(5, "Interface\\Icons\\INV_Misc_Book_09",
     AP_L["EMOTE_MINI_MAIN"], function()
         if AP_MainFrame then
             if AP_MainFrame:IsShown() then
@@ -2129,30 +2119,38 @@ local function IsChatFrameHidden()
     return db and db.hideChatFrame == true
 end
 
--- 按状态刷新图标：图标本身就是状态指示，睁眼表示聊天框可见，暗眼表示已隐藏。
+-- 按状态刷新图标：睁眼 = 聊天框显示中，暗眼 = 聊天框已隐藏
 local function RefreshChatToggle()
     local hidden = IsChatFrameHidden()
-    chatToggleIcon:SetTexture(hidden
+    local iconPath = hidden
         and "Interface\\Icons\\Spell_Shadow_EvilEye"
-        or "Interface\\Icons\\INV_Misc_Eye_01")
+        or "Interface\\Icons\\INV_Misc_Eye_01"
+    local alpha = hidden and 0.75 or 1
+
+    chatToggleIcon:SetTexture(iconPath)
     chatToggleIcon:SetDesaturated(false)
-    -- 隐藏状态稍微压暗一点，和「显示中」区分开
-    chatToggleIcon:SetAlpha(hidden and 0.75 or 1)
+    chatToggleIcon:SetAlpha(alpha)
+
+    -- 姓名卡片下方的小图标也同步同一套状态
+    if chatMiniIcon then
+        chatMiniIcon.texture:SetTexture(iconPath)
+        chatMiniIcon.texture:SetDesaturated(false)
+        chatMiniIcon:SetAlpha(alpha)
+    end
 end
 
-chatToggleBtn:SetScript("OnClick", function()
-    -- 直接调用 Danmaku.lua 提供的统一入口：它会写存档、同步设定页勾选、真正隐藏/显示聊天框。
-    if AP_SetHideChatFrame then
-        AP_SetHideChatFrame(not IsChatFrameHidden())
-        RefreshChatToggle()
-        -- 切换后给一句屏幕提示。用 UIErrorsFrame（屏幕中上方的信息提示条），
-        -- 因为聊天框被藏起来时，写在聊天框里的字玩家根本看不到。
-        if UIErrorsFrame then
-            local msg = IsChatFrameHidden() and AP_L["EMOTE_CHAT_MSG_HIDDEN"] or AP_L["EMOTE_CHAT_MSG_SHOWN"]
-            UIErrorsFrame:AddMessage(msg, 1, 0.82, 0, 1)
-        end
+-- 切换聊天框显隐并刷新图标与屏幕提示（透明主题悬浮按钮和非透明主题小图标共用）
+local function ToggleChatFrame()
+    if not AP_SetHideChatFrame then return end
+    AP_SetHideChatFrame(not IsChatFrameHidden())
+    RefreshChatToggle()
+    if UIErrorsFrame then
+        local msg = IsChatFrameHidden() and AP_L["EMOTE_CHAT_MSG_HIDDEN"] or AP_L["EMOTE_CHAT_MSG_SHOWN"]
+        UIErrorsFrame:AddMessage(msg, 1, 0.82, 0, 1)
     end
-end)
+end
+
+chatToggleBtn:SetScript("OnClick", ToggleChatFrame)
 
 chatToggleBtn:SetScript("OnEnter", function(self)
     RefreshChatToggle()
@@ -2173,6 +2171,20 @@ chatToggleBtn:SetScript("OnUpdate", function(_, elapsed)
     chatToggleElapsed = chatToggleElapsed + elapsed
     if chatToggleElapsed < 0.5 then return end
     chatToggleElapsed = 0
+    RefreshChatToggle()
+end)
+
+-- 姓名卡片下方第 1 个小图标：聊天框开关（只在非透明主题显示，透明主题下整行小图标隐藏）
+chatMiniIcon = MakeMiniButton(1, "Interface\\Icons\\INV_Misc_Eye_01",
+    AP_L["EMOTE_CHAT_TOGGLE"], ToggleChatFrame)
+RefreshChatToggle()
+
+-- 小图标同样每 0.5 秒同步一次状态，和透明主题悬浮按钮保持一致
+local chatMiniElapsed = 0
+chatMiniIcon:SetScript("OnUpdate", function(_, elapsed)
+    chatMiniElapsed = chatMiniElapsed + elapsed
+    if chatMiniElapsed < 0.5 then return end
+    chatMiniElapsed = 0
     RefreshChatToggle()
 end)
 
@@ -2468,7 +2480,7 @@ local function ApplyTheme(themeID)
     for _, btn in ipairs(miniButtons) do
         btn:SetBackdropColor(0, 0, 0, clear and 0 or 0.55)
     end
-    -- 透明主题：人物卡下面的四个小图标也一起隐藏
+    -- 透明主题：人物卡下面的小图标也一起隐藏
     if miniRow then
         if clear then miniRow:Hide() else miniRow:Show() end
     end
